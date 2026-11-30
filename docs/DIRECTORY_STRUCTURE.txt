@@ -69,8 +69,11 @@
 │       │   └── config_test.go
 │       ├── crypto
 │       │   ├── argon2.go
+│       │   ├── argon2_test.go
 │       │   ├── otp.go
-│       │   └── uuid.go
+│       │   ├── otp_test.go
+│       │   ├── uuid.go
+│       │   └── uuid_test.go
 │       ├── database
 │       │   ├── mongo.go
 │       │   ├── mongo_test.go
@@ -78,7 +81,9 @@
 │       │   └── redis_test.go
 │       ├── emailtemplates
 │       │   ├── reset-password-otp.go
-│       │   └── signup-otp.go
+│       │   ├── reset_password_otp_test.go
+│       │   ├── signup-otp.go
+│       │   └── signup_otp_test.go
 │       ├── logger
 │       │   ├── logger.go
 │       │   └── logger_test.go
@@ -102,11 +107,16 @@
 │       │   ├── auth
 │       │   │   ├── constant.go
 │       │   │   ├── handler.go
+│       │   │   ├── handler_test.go
 │       │   │   ├── module.go
 │       │   │   ├── ratelimiter.go
+│       │   │   ├── ratelimiter_test.go
 │       │   │   ├── repository.go
+│       │   │   ├── repository_test.go
 │       │   │   ├── route.go
-│       │   │   └── service.go
+│       │   │   ├── route_test.go
+│       │   │   ├── service.go
+│       │   │   └── service_test.go
 │       │   ├── health
 │       │   │   ├── handler.go
 │       │   │   ├── handler_test.go
@@ -120,12 +130,16 @@
 │       │   │   └── service_test.go
 │       │   ├── root
 │       │   │   ├── handler.go
+│       │   │   ├── handler_test.go
 │       │   │   ├── module.go
 │       │   │   ├── ratelimiter.go
+│       │   │   ├── ratelimiter_test.go
 │       │   │   ├── repository.go
 │       │   │   ├── repository_test.go
 │       │   │   ├── route.go
-│       │   │   └── service.go
+│       │   │   ├── route_test.go
+│       │   │   ├── service.go
+│       │   │   └── service_test.go
 │       │   └── template
 │       │       ├── handler.go
 │       │       ├── module.go
@@ -134,14 +148,17 @@
 │       │       ├── route.go
 │       │       └── service.go
 │       ├── queue
-│       │   └── queue.go
+│       │   ├── queue.go
+│       │   └── queue_test.go
 │       ├── response
 │       │   ├── response.go
 │       │   └── response_test.go
 │       ├── tasks
-│       │   └── email.go
+│       │   ├── email.go
+│       │   └── email_test.go
 │       └── workers
-│           └── email.go
+│           ├── email.go
+│           └── email_test.go
 └── skills-lock.json
 
-38 directories, 107 files
+38 directories, 124 files
