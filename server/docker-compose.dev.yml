@@ -90,6 +90,19 @@ services:
       mongodb:
         condition: service_healthy
 
+  asynqmon:
+    image: hibiken/asynqmon:latest
+    restart: unless-stopped
+    ports:
+      - "5007:5007"
+    command:
+      - "--port=5007"
+      - "--redis-addr=redis:6379"
+      - "--redis-db=0"
+    depends_on:
+      redis:
+        condition: service_healthy
+        
 volumes:
   redis_data:
   mongodb_data:
@@ -97,3 +110,4 @@ volumes:
   mailpit_data:
   redisinsight_data:
   mongo_express_data:
+  asynqmon_data:
