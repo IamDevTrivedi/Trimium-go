@@ -11,7 +11,7 @@ func Register(router gin.IRouter, redis *database.Redis, mongo *database.Mongo, 
 	repo := NewRepository(redis, mongo)
 	svc := NewService(repo, queue)
 	h := NewHandler(svc)
-	signUpInitRL, signUpVerifyRL, createUserRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordRL := NewRateLimiters(redis)
+	signUpInitRL := NewRateLimiter(redis)
 
-	RegisterRoutes(router, signUpInitRL, signUpVerifyRL, createUserRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordRL, h)
+	RegisterRoutes(router, signUpInitRL, h)
 }
