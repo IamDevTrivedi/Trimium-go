@@ -14,7 +14,7 @@ tests {
   test("status is 200", function() {
     expect(res.status).to.equal(200);
   });
-
+  
   test("response indicates app is healthy", function() {
     const body = res.body;
     expect(body).to.be.an("object");

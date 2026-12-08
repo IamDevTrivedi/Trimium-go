@@ -1,6 +1,28 @@
 package auth
 
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"net/mail"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/gin-gonic/gin"
+
+	"server/internal/middleware"
+	"server/internal/response"
+)
+
 type Handler interface {
+	HandleSignUpInit(c *gin.Context)
+	HandleSignUpVerify(c *gin.Context)
+	HandleCreateUser(c *gin.Context)
+	HandleCheckUsernameAvailability(c *gin.Context)
+	HandleResetPasswordInit(c *gin.Context)
+	HandleResetPasswordVerify(c *gin.Context)
+	HandleResetPasswordComplete(c *gin.Context)
 }
 
 type handler struct {
@@ -9,4 +31,396 @@ type handler struct {
 
 func NewHandler(s Service) Handler {
 	return &handler{service: s}
+}
+
+type signUpInitRequest struct {
+	Email string `json:"email"`
+}
+
+type signUpVerifyRequest struct {
+	CID string `json:"cid"`
+}
+
+type createUserRequest struct {
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Username  string `json:"username"`
+	CID       string `json:"cid"`
+	Password  string `json:"password"`
+}
+
+type resetPasswordInitRequest struct {
+	Email string `json:"email"`
+}
+
+type resetPasswordVerifyRequest struct {
+	RID string `json:"rid"`
+}
+
+type resetPasswordCompleteRequest struct {
+	RID      string `json:"rid"`
+	Password string `json:"password"`
+}
+
+var (
+	errEmailAliasNotAllowed = errors.New("email aliases are not allowed")
+	errEmailMustBeLowercase = errors.New("email must be lowercase")
+	errEmailInvalid         = errors.New("invalid email address")
+
+	errFirstNameInvalid = errors.New("first name is invalid")
+	errLastNameInvalid  = errors.New("last name is invalid")
+	errUsernameInvalid  = errors.New("username is invalid")
+	errPasswordInvalid  = errors.New("password is invalid")
+)
+
+func (h *handler) HandleSignUpInit(c *gin.Context) {
+	var req signUpInitRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if err := validateEmail(req.Email); err != nil {
+		response.Error(c, http.StatusBadRequest, emailValidationMessage(err))
+		return
+	}
+
+	input := SignUpInitInput{
+		Email:     req.Email,
+		IP:        middleware.GetStringRequestIP(c),
+		UserAgent: middleware.GetStringRequestUA(c),
+	}
+
+	if err := h.service.SignUpInit(c.Request.Context(), input); err != nil {
+		response.Error(c, http.StatusInternalServerError, "Failed to initiate signup")
+		return
+	}
+
+	response.Success(c, "Verification email sent successfully", nil)
+}
+
+func (h *handler) HandleSignUpVerify(c *gin.Context) {
+	var req signUpVerifyRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	input := SignUpVerifyInput{
+		CID:       req.CID,
+		IP:        middleware.GetStringRequestIP(c),
+		UserAgent: middleware.GetStringRequestUA(c),
+	}
+
+	if err := h.service.SignUpVerify(c.Request.Context(), input); err != nil {
+		switch {
+		case errors.Is(err, ErrSignUpCIDNotFound):
+			response.Error(c, http.StatusBadRequest, "Verification link is invalid or expired")
+		case errors.Is(err, ErrSignUpCIDMismatch):
+			response.Error(c, http.StatusBadRequest, "Verification must be done on the same internet connection and browser used to sign up")
+		default:
+			response.Error(c, http.StatusInternalServerError, "Failed to verify signup")
+		}
+		return
+	}
+
+	response.Success(c, "Email verified successfully", nil)
+}
+
+func (h *handler) HandleCreateUser(c *gin.Context) {
+	var req createUserRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if err := validateCreateUser(req); err != nil {
+		response.Error(c, http.StatusBadRequest, createUserValidationMessage(err))
+		return
+	}
+
+	input := CreateUserInput{
+		CID:       req.CID,
+		FirstName: req.FirstName,
+		LastName:  req.LastName,
+		Username:  req.Username,
+		Password:  req.Password,
+	}
+
+	if err := h.service.CreateUser(c.Request.Context(), input); err != nil {
+		switch {
+		case errors.Is(err, ErrSignUpCIDNotFound):
+			response.Error(c, http.StatusBadRequest, "Verification is invalid or expired")
+		case errors.Is(err, ErrEmailAlreadyRegistered):
+			response.Error(c, http.StatusConflict, "Email is already registered")
+		case errors.Is(err, ErrUsernameAlreadyTaken):
+			response.Error(c, http.StatusConflict, "Username is already taken")
+		default:
+			response.Error(c, http.StatusInternalServerError, "Failed to create account")
+		}
+		return
+	}
+
+	response.Created(c, "User account created successfully", nil)
+}
+
+func (h *handler) HandleCheckUsernameAvailability(c *gin.Context) {
+	username := c.Query("username")
+	if !isValidUsername(username) {
+		response.Error(c, http.StatusBadRequest, usernameValidationMessage())
+		return
+	}
+
+	data, err := h.service.CheckUsernameAvailability(c.Request.Context(), CheckUsernameAvailabilityInput{
+		Username: username,
+	})
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "Failed to check username availability")
+		return
+	}
+
+	msg := "Username is already taken"
+	if data.Available {
+		msg = "Username is available"
+	}
+
+	response.Success(c, msg, data)
+}
+
+func (h *handler) HandleResetPasswordInit(c *gin.Context) {
+	var req resetPasswordInitRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if err := validateEmail(req.Email); err != nil {
+		response.Error(c, http.StatusBadRequest, emailValidationMessage(err))
+		return
+	}
+
+	input := ResetPasswordInitInput{
+		Email:     req.Email,
+		IP:        middleware.GetStringRequestIP(c),
+		UserAgent: middleware.GetStringRequestUA(c),
+	}
+
+	if err := h.service.ResetPasswordInit(c.Request.Context(), input); err != nil {
+		response.Error(c, http.StatusInternalServerError, "Failed to initiate password reset")
+		return
+	}
+
+	response.Success(c, "If an account exists for this email, further instructions will be sent to it", nil)
+}
+
+func (h *handler) HandleResetPasswordVerify(c *gin.Context) {
+	var req resetPasswordVerifyRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	input := ResetPasswordVerifyInput{
+		RID:       req.RID,
+		IP:        middleware.GetStringRequestIP(c),
+		UserAgent: middleware.GetStringRequestUA(c),
+	}
+
+	if err := h.service.ResetPasswordVerify(c.Request.Context(), input); err != nil {
+		switch {
+		case errors.Is(err, ErrResetRIDNotFound):
+			response.Error(c, http.StatusBadRequest, "Reset link is invalid or expired")
+		case errors.Is(err, ErrResetRIDMismatch):
+			response.Error(c, http.StatusBadRequest, "Password reset must be done on the same internet connection and browser used to request it")
+		default:
+			response.Error(c, http.StatusInternalServerError, "Failed to verify password reset")
+		}
+		return
+	}
+
+	response.Success(c, "Reset link verified successfully", nil)
+}
+
+func (h *handler) HandleResetPasswordComplete(c *gin.Context) {
+	var req resetPasswordCompleteRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if !isValidPassword(req.Password) {
+		response.Error(c, http.StatusBadRequest, passwordValidationMessage())
+		return
+	}
+
+	input := ResetPasswordCompleteInput{
+		RID:       req.RID,
+		Password:  req.Password,
+		IP:        middleware.GetStringRequestIP(c),
+		UserAgent: middleware.GetStringRequestUA(c),
+	}
+
+	if err := h.service.ResetPasswordComplete(c.Request.Context(), input); err != nil {
+		switch {
+		case errors.Is(err, ErrResetRIDNotFound):
+			response.Error(c, http.StatusBadRequest, "Reset link is invalid or expired")
+		case errors.Is(err, ErrPasswordUnchanged):
+			response.Error(c, http.StatusBadRequest, "New password must be different from the current password")
+		default:
+			response.Error(c, http.StatusInternalServerError, "Failed to reset password")
+		}
+		return
+	}
+
+	response.Success(c, "Password reset successfully", nil)
+}
+
+func validateEmail(raw string) error {
+	for i := 0; i < len(raw); i++ {
+		if raw[i] >= utf8.RuneSelf {
+			return errEmailInvalid
+		}
+	}
+
+	if strings.Contains(raw, "+") {
+		return errEmailAliasNotAllowed
+	}
+
+	if raw != strings.ToLower(raw) {
+		return errEmailMustBeLowercase
+	}
+
+	addr, err := mail.ParseAddress(raw)
+	if err != nil || addr.Address != raw {
+		return errEmailInvalid
+	}
+
+	return nil
+}
+
+func emailValidationMessage(err error) string {
+	switch {
+	case errors.Is(err, errEmailAliasNotAllowed):
+		return "Email aliases are not allowed"
+	case errors.Is(err, errEmailMustBeLowercase):
+		return "Email must be lowercase"
+	default:
+		return "Invalid email address"
+	}
+}
+
+func validateCreateUser(req createUserRequest) error {
+	if !isValidName(req.FirstName) {
+		return errFirstNameInvalid
+	}
+	if !isValidName(req.LastName) {
+		return errLastNameInvalid
+	}
+	if !isValidUsername(req.Username) {
+		return errUsernameInvalid
+	}
+	if !isValidPassword(req.Password) {
+		return errPasswordInvalid
+	}
+
+	return nil
+}
+
+func isValidName(name string) bool {
+	length := utf8.RuneCountInString(name)
+	if length < minNameLength || length > maxNameLength {
+		return false
+	}
+	if name != strings.TrimSpace(name) {
+		return false
+	}
+
+	hasLetter := false
+	for _, r := range name {
+		switch {
+		case unicode.IsLetter(r):
+			hasLetter = true
+		case unicode.IsMark(r), r == ' ', r == '-', r == '\'':
+		default:
+			return false
+		}
+	}
+
+	return hasLetter
+}
+
+func isValidUsername(username string) bool {
+	length := utf8.RuneCountInString(username)
+	if length < minUsernameLength || length > maxUsernameLength {
+		return false
+	}
+
+	for _, r := range username {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '_':
+		default:
+			return false
+		}
+	}
+
+	return true
+}
+
+func isValidPassword(password string) bool {
+	length := utf8.RuneCountInString(password)
+	if length < minPasswordLength || length > maxPasswordLength {
+		return false
+	}
+
+	var hasLower, hasUpper, hasDigit, hasSpecial bool
+	for _, r := range password {
+		switch {
+		case unicode.IsLower(r):
+			hasLower = true
+		case unicode.IsUpper(r):
+			hasUpper = true
+		case unicode.IsDigit(r):
+			hasDigit = true
+		case unicode.IsSpace(r):
+		default:
+			hasSpecial = true
+		}
+	}
+
+	return hasLower && hasUpper && hasDigit && hasSpecial
+}
+
+func createUserValidationMessage(err error) string {
+	switch {
+	case errors.Is(err, errFirstNameInvalid):
+		return fmt.Sprintf(
+			"First name must be %d-%d characters and contain only letters, spaces, hyphens and apostrophes",
+			minNameLength, maxNameLength,
+		)
+	case errors.Is(err, errLastNameInvalid):
+		return fmt.Sprintf(
+			"Last name must be %d-%d characters and contain only letters, spaces, hyphens and apostrophes",
+			minNameLength, maxNameLength,
+		)
+	case errors.Is(err, errUsernameInvalid):
+		return usernameValidationMessage()
+	case errors.Is(err, errPasswordInvalid):
+		return passwordValidationMessage()
+	default:
+		return "Invalid request body"
+	}
+}
+
+func usernameValidationMessage() string {
+	return fmt.Sprintf(
+		"Username must be %d-%d characters and contain only letters, numbers and underscores",
+		minUsernameLength, maxUsernameLength,
+	)
+}
+
+func passwordValidationMessage() string {
+	return fmt.Sprintf(
+		"Password must be %d-%d characters and include an uppercase letter, a lowercase letter, a number and a special character",
+		minPasswordLength, maxPasswordLength,
+	)
 }

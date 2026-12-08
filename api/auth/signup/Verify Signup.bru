@@ -1,0 +1,88 @@
+meta {
+  name: Verify Signup
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{appURL}}/api/v1/auth/signup/verify
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "cid": "01a2578e-6524-70cc-9e90-d9dab1ddd0bf"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response indicates the email is verified", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("Email verified successfully");
+    expect(body.metadata).to.be.null;
+  });
+}
+
+docs {
+  # Verify Signup Email
+  
+  Confirms the email address behind a creation ID (`cid`) issued by `Init Signup`. The request must come from the same IP address and browser that started the signup. On success the `cid` becomes verified, which gives the user 10 minutes to finish with `Create User`.
+  
+  ## Request
+  - **Method:** `POST`
+  - **Endpoint:** `/api/v1/auth/signup/verify`
+  - **Authentication:** None
+  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:signup:verify:<ip>`)
+  
+  ## Request Body
+  | Field | Type | Required | Description |
+  |---|---|---|---|
+  | `cid` | `string` | Yes | Creation ID from the `cid` query parameter of the magic link. |
+  
+  ```json
+  {
+    "cid": "019a3c2e-7b1d-7c4a-9f3e-6d2b5a8c1e0f"
+  }
+  ```
+  
+  ## Behaviour
+  - The `cid` must exist under `signup:cid:NON_VERIFIED:<cid>`. It expires 5 minutes after `Init Signup`.
+  - The request IP and user agent must match the values stored with the record.
+  - On success the record is moved in a single Redis transaction and keeps its value:
+    - Removed: `signup:cid:NON_VERIFIED:<cid>`
+    - Added: `signup:cid:VERIFIED:<cid>` with a 10-minute TTL
+  
+  The magic link opens `{FRONTEND_APP_URL}/auth/signup/verify?cid=<cid>`. The frontend reads `cid` from the URL and calls this endpoint from the same browser before showing the account form.
+  
+  ## Responses
+  - **200 OK:** The `cid` is verified. No data is returned; the email address stays on the server.
+    ```json
+    {
+      "success": true,
+      "msg": "Email verified successfully",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), the `cid` is unknown or expired (`Verification link is invalid or expired`), or the request comes from another IP address or browser (`Verification must be done on the same internet connection and browser used to sign up`).
+    ```json
+    {
+      "success": false,
+      "msg": "Verification link is invalid or expired",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **500 Internal Server Error:** A dependency failed (`Failed to verify signup`).
+}

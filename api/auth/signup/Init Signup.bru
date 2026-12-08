@@ -1,0 +1,87 @@
+meta {
+  name: Init Signup
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{appURL}}/api/v1/auth/signup/init
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "john.3.doe@example.com"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response indicates verification email is sent", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("Verification email sent successfully");
+    expect(body.metadata).to.be.null;
+  });
+}
+
+docs {
+  # Initiate User Signup
+  
+  Starts the user registration flow with an email address. The response is identical whether or not the email is already registered, so it cannot be used to probe which emails have accounts.
+  
+  ## Request
+  - **Method:** `POST`
+  - **Endpoint:** `/api/v1/auth/signup/init`
+  - **Authentication:** None
+  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:signup:init:<ip>`)
+  
+  ## Request Body
+  | Field | Type | Required | Description |
+  |---|---|---|---|
+  | `email` | `string` | Yes | Valid email address. Must be lowercase and must not contain `+` (no aliases). |
+  
+  ```json
+  {
+    "email": "john.doe@example.com"
+  }
+  ```
+  
+  ## Behaviour
+  - **Email is not registered:** a creation ID (`cid`, a UUID) is generated and stored in Redis with a 5-minute TTL.
+    - Key: `signup:cid:NON_VERIFIED:<cid>`
+    - Value: `{"email": "...", "IP": "...", "UA": "..."}`
+  
+    A verification email is queued with a magic link: `{FRONTEND_APP_URL}/auth/signup/verify?cid=<cid>`. The link must be opened on the same internet connection and in the same browser used to request it. In development the email lands in Mailpit (`{{mailpitURL}}`).
+  - **Email is already registered:** nothing is stored. An email is queued to the account owner naming the person, the email address, the request IP and the device, telling them about the attempt and to ignore it if not relevant.
+  
+  ## Responses
+  - **200 OK:** Request accepted in both cases.
+    ```json
+    {
+      "success": true,
+      "msg": "Verification email sent successfully",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`) or the email is rejected (`Email aliases are not allowed`, `Email must be lowercase`, `Invalid email address`).
+    ```json
+    {
+      "success": false,
+      "msg": "Email must be lowercase",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **500 Internal Server Error:** A dependency failed (`Failed to initiate signup`).
+}

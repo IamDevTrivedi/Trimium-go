@@ -1,0 +1,119 @@
+meta {
+  name: Create User
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{appURL}}/api/v1/auth/signup/create
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "first_name": "John",
+    "last_name": "Doe",
+    "username": "john_doe_2",
+    "cid": "01a2578e-6524-70cc-9e90-d9dab1ddd0bf",
+    "password": "S3curePassw0rd!"
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.status).to.equal(201);
+  });
+  
+  test("response indicates the account is created", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("User account created successfully");
+    expect(body.metadata).to.be.null;
+  });
+}
+
+docs {
+  # Create User Account
+  
+  Final step of the signup flow. Creates the account for the email address behind a verified `cid`, then deletes the `cid` so it can be used only once. Must be called within 10 minutes of `Verify Signup`.
+  
+  ## Request
+  - **Method:** `POST`
+  - **Endpoint:** `/api/v1/auth/signup/create`
+  - **Authentication:** None
+  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:signup:create:<ip>`)
+  
+  ## Request Body
+  | Field | Type | Required | Description |
+  |---|---|---|---|
+  | `first_name` | `string` | Yes | 1-50 characters: letters, spaces, hyphens (`-`) and apostrophes (`'`) only. Must contain a letter and cannot start or end with a space. |
+  | `last_name` | `string` | Yes | Same rules as `first_name`. |
+  | `username` | `string` | Yes | 3-30 characters: uppercase letters, lowercase letters, numbers and underscores (`_`) only. Unique. |
+  | `cid` | `string` | Yes | Creation ID verified with `Verify Signup`. |
+  | `password` | `string` | Yes | 10-128 characters. Must include an uppercase letter, a lowercase letter, a number and a special character. |
+  
+  The email address is not sent. It is taken from the verified `cid`.
+  
+  ```json
+  {
+    "first_name": "John",
+    "last_name": "Doe",
+    "username": "john_doe",
+    "cid": "019a3c2e-7b1d-7c4a-9f3e-6d2b5a8c1e0f",
+    "password": "S3curePassw0rd!"
+  }
+  ```
+  
+  ## Behaviour
+  Each failed step leaves the verified `cid` in place, so the request can be corrected and retried within the remaining time.
+  
+  1. The `cid` must exist under `signup:cid:VERIFIED:<cid>`. It expires 10 minutes after `Verify Signup`.
+  2. The email address stored with the record must still be unregistered.
+  3. The username must not be in use. The comparison is a case-sensitive exact match, so `John_Doe` and `john_doe` are distinct usernames.
+  4. The account is inserted into the `users` collection in MongoDB. The password is hashed with Argon2id.
+  5. The verified record `signup:cid:VERIFIED:<cid>` is deleted.
+  
+  User document created in step 4:
+  
+  ```json
+  {
+    "first_name": "John",
+    "last_name": "Doe",
+    "email": "john.doe@example.com",
+    "username": "john_doe",
+    "password_hash": "$argon2id$v=19$m=...,t=...,p=...$...$...",
+    "created_at": 1732550000000,
+    "updated_at": 1732550000000
+  }
+  ```
+  
+  `created_at` and `updated_at` are epoch milliseconds.
+  
+  ## Responses
+  - **201 Created:** The account is created and the `cid` is deleted.
+    ```json
+    {
+      "success": true,
+      "msg": "User account created successfully",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), a field breaks its rule (the `msg` names the field and its rule), or the `cid` is unknown or expired (`Verification is invalid or expired`).
+    ```json
+    {
+      "success": false,
+      "msg": "Username must be 3-30 characters and contain only letters, numbers and underscores",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **409 Conflict:** The email address got registered in the meantime (`Email is already registered`) or the username is in use (`Username is already taken`).
+  - **500 Internal Server Error:** A dependency failed (`Failed to create account`).
+}

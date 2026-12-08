@@ -3,25 +3,86 @@ package auth
 import (
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"server/internal/database"
 	"server/internal/middleware"
-
-	"github.com/gin-gonic/gin"
 )
 
 const (
-	indexRateLimitPerMinute = 50
+	signUpInitRateLimitPerMinute                 = 50
+	signUpVerifyRateLimitPerMinute               = 50
+	signUpCreateRateLimitPerMinute               = 50
+	signUpUsernameAvailabilityRateLimitPerMinute = 50
+
+	resetPasswordInitRateLimitPerMinute     = 50
+	resetPasswordVerifyRateLimitPerMinute   = 50
+	resetPasswordCompleteRateLimitPerMinute = 50
 )
 
-func NewRateLimiter(store *database.Redis) (signUpInitRL gin.HandlerFunc) {
+func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL gin.HandlerFunc) {
 	signUpInitRL = middleware.RateLimiter(middleware.RateLimiterConfig{
 		Client: store.Client(),
-		Limit:  indexRateLimitPerMinute,
+		Limit:  signUpInitRateLimitPerMinute,
 		Window: 1 * time.Minute,
 		KeyGen: func(c *gin.Context) string {
-			return "template:index:" + middleware.GetRequestIP(c)
+			return "auth:signup:init:" + middleware.GetRequestIP(c)
 		},
 	})
 
-	return signUpInitRL
+	signUpVerifyRL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  signUpVerifyRateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "auth:signup:verify:" + middleware.GetRequestIP(c)
+		},
+	})
+
+	signUpCreateRL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  signUpCreateRateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "auth:signup:create:" + middleware.GetRequestIP(c)
+		},
+	})
+
+	signUpUsernameAvailabilityRL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  signUpUsernameAvailabilityRateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "auth:signup:username-availability:" + middleware.GetRequestIP(c)
+		},
+	})
+
+	resetPasswordInitRL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  resetPasswordInitRateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "auth:reset-password:init:" + middleware.GetRequestIP(c)
+		},
+	})
+
+	resetPasswordVerifyRL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  resetPasswordVerifyRateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "auth:reset-password:verify:" + middleware.GetRequestIP(c)
+		},
+	})
+
+	resetPasswordCompleteRL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  resetPasswordCompleteRateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "auth:reset-password:complete:" + middleware.GetRequestIP(c)
+		},
+	})
+
+	return signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL
 }

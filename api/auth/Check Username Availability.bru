@@ -1,0 +1,94 @@
+meta {
+  name: Check Username Availability
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{appURL}}/api/v1/auth/signup/username-availability?username=john_doe_2
+  body: none
+  auth: none
+}
+
+params:query {
+  username: john_doe_2
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response returns username availability", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.metadata).to.be.an("object");
+    expect(body.metadata.username).to.equal("john_doe");
+    expect(body.metadata.available).to.be.a("boolean");
+    expect(body.msg).to.equal(
+      body.metadata.available ? "Username is available" : "Username is already taken"
+    );
+  });
+}
+
+docs {
+  # Check Username Availability
+  
+  Checks whether a username is valid and free to use before submitting `Create User`. Intended for live feedback on the signup form.
+  
+  ## Request
+  - **Method:** `GET`
+  - **Endpoint:** `/api/v1/auth/signup/username-availability`
+  - **Authentication:** None
+  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:signup:username-availability:<ip>`)
+  
+  ## Query Parameters
+  | Parameter | Type | Required | Description |
+  |---|---|---|---|
+  | `username` | `string` | Yes | 3-30 characters: uppercase letters, lowercase letters, numbers and underscores (`_`) only. |
+  
+  ## Behaviour
+  1. Validates `username` with the same rule enforced by `Create User`. Missing or invalid values return `400 Bad Request` without querying MongoDB.
+  2. Checks the `users` collection in MongoDB with a case-sensitive exact match, so `John_Doe` and `john_doe` are treated as distinct usernames.
+  3. Returns `200 OK` whether the username is available or already taken. `metadata.username` echoes the checked value so the frontend can ignore stale out-of-order responses while typing.
+  
+  Availability at check time is advisory — `Create User` still enforces uniqueness on submit.
+  
+  ## Responses
+  - **200 OK (available):**
+    ```json
+    {
+      "success": true,
+      "msg": "Username is available",
+      "metadata": {
+        "username": "john_doe",
+        "available": true
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+  - **200 OK (taken):**
+    ```json
+    {
+      "success": true,
+      "msg": "Username is already taken",
+      "metadata": {
+        "username": "john_doe",
+        "available": false
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** Missing or invalid username.
+    ```json
+    {
+      "success": false,
+      "msg": "Username must be 3-30 characters and contain only letters, numbers and underscores",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header). The frontend should treat this as an error rather than as a taken username.
+  - **500 Internal Server Error:** A dependency failed (`Failed to check username availability`).
+}

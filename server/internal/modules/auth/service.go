@@ -1,18 +1,392 @@
 package auth
 
-import "server/internal/queue"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"server/internal/crypto"
+	"server/internal/emailtemplates"
+	"server/internal/logger"
+	"server/internal/queue"
+	"server/internal/tasks"
+)
+
+type SignUpInitInput struct {
+	Email     string
+	IP        string
+	UserAgent string
+}
+
+type SignUpVerifyInput struct {
+	CID       string
+	IP        string
+	UserAgent string
+}
+
+type CreateUserInput struct {
+	CID       string
+	FirstName string
+	LastName  string
+	Username  string
+	Password  string
+}
+
+type CheckUsernameAvailabilityInput struct {
+	Username string
+}
+
+type UsernameAvailabilityResponse struct {
+	Username  string `json:"username"`
+	Available bool   `json:"available"`
+}
+
+type ResetPasswordInitInput struct {
+	Email     string
+	IP        string
+	UserAgent string
+}
+
+type ResetPasswordVerifyInput struct {
+	RID       string
+	IP        string
+	UserAgent string
+}
+
+type ResetPasswordCompleteInput struct {
+	RID       string
+	Password  string
+	IP        string
+	UserAgent string
+}
+
+var (
+	ErrSignUpCIDNotFound      = errors.New("auth: signup cid not found")
+	ErrSignUpCIDMismatch      = errors.New("auth: signup cid does not match the request")
+	ErrEmailAlreadyRegistered = errors.New("auth: email already registered")
+	ErrUsernameAlreadyTaken   = errors.New("auth: username already taken")
+
+	ErrResetRIDNotFound  = errors.New("auth: reset rid not found")
+	ErrResetRIDMismatch  = errors.New("auth: reset rid does not match the request")
+	ErrPasswordUnchanged = errors.New("auth: new password is the same as the current password")
+	ErrUserNotFound      = errors.New("auth: user not found")
+)
 
 type Service interface {
+	SignUpInit(ctx context.Context, input SignUpInitInput) error
+	SignUpVerify(ctx context.Context, input SignUpVerifyInput) error
+	CreateUser(ctx context.Context, input CreateUserInput) error
+	CheckUsernameAvailability(ctx context.Context, input CheckUsernameAvailabilityInput) (*UsernameAvailabilityResponse, error)
+	ResetPasswordInit(ctx context.Context, input ResetPasswordInitInput) error
+	ResetPasswordVerify(ctx context.Context, input ResetPasswordVerifyInput) error
+	ResetPasswordComplete(ctx context.Context, input ResetPasswordCompleteInput) error
 }
 
 type service struct {
-	repo  Repository
-	queue queue.Queue
+	repo           Repository
+	queue          queue.Queue
+	frontendAppURL string
 }
 
-func NewService(repo Repository, queue queue.Queue) Service {
+func NewService(repo Repository, q queue.Queue, frontendAppURL string) Service {
 	return &service{
-		repo:  repo,
-		queue: queue,
+		repo:           repo,
+		queue:          q,
+		frontendAppURL: frontendAppURL,
 	}
+}
+
+func (s *service) SignUpInit(ctx context.Context, input SignUpInitInput) error {
+	user, err := s.repo.GetUserByEmail(ctx, input.Email)
+	if err != nil {
+		return fmt.Errorf("auth: get user by email: %w", err)
+	}
+
+	if user != nil {
+		subject, htmlBody, err := emailtemplates.SignUpAttemptEmail(emailtemplates.SignUpAttemptData{
+			FirstName: user.FirstName,
+			LastName:  user.LastName,
+			Email:     input.Email,
+			IP:        input.IP,
+			UserAgent: input.UserAgent,
+		})
+		if err != nil {
+			return fmt.Errorf("auth: render signup attempt email: %w", err)
+		}
+
+		if err := s.queue.SendEmail(ctx, tasks.EmailPayload{
+			ToEmail:  []string{input.Email},
+			Subject:  subject,
+			HTMLBody: htmlBody,
+		}); err != nil {
+			return fmt.Errorf("auth: enqueue signup attempt email: %w", err)
+		}
+
+		return nil
+	}
+
+	cid, err := crypto.NewUUID()
+	if err != nil {
+		return fmt.Errorf("auth: generate signup cid: %w", err)
+	}
+
+	record := signUpCID{
+		Email: input.Email,
+		IP:    input.IP,
+		UA:    input.UserAgent,
+	}
+	if err := s.repo.StoreSignUpCID(ctx, cid, record, accountVerificationTTL); err != nil {
+		return fmt.Errorf("auth: store signup cid: %w", err)
+	}
+
+	subject, htmlBody, err := emailtemplates.SignUpVerifyEmail(emailtemplates.SignUpVerifyData{
+		Email:     input.Email,
+		IP:        input.IP,
+		UserAgent: input.UserAgent,
+		VerifyURL: strings.TrimSuffix(s.frontendAppURL, "/") + "/auth/signup/verify?cid=" + cid,
+	})
+	if err != nil {
+		return fmt.Errorf("auth: render signup verify email: %w", err)
+	}
+
+	if err := s.queue.SendEmail(ctx, tasks.EmailPayload{
+		ToEmail:  []string{input.Email},
+		Subject:  subject,
+		HTMLBody: htmlBody,
+	}); err != nil {
+		return fmt.Errorf("auth: enqueue signup verify email: %w", err)
+	}
+
+	return nil
+}
+
+func (s *service) SignUpVerify(ctx context.Context, input SignUpVerifyInput) error {
+	record, err := s.repo.GetSignUpCID(ctx, input.CID)
+	if err != nil {
+		return fmt.Errorf("auth: get signup cid: %w", err)
+	}
+	if record == nil {
+		return ErrSignUpCIDNotFound
+	}
+
+	if record.IP != input.IP || record.UA != input.UserAgent {
+		return ErrSignUpCIDMismatch
+	}
+
+	if err := s.repo.MarkSignUpCIDVerified(ctx, input.CID, *record, accountCreationTTL); err != nil {
+		return fmt.Errorf("auth: mark signup cid verified: %w", err)
+	}
+
+	return nil
+}
+
+func (s *service) CreateUser(ctx context.Context, input CreateUserInput) error {
+	record, err := s.repo.GetVerifiedSignUpCID(ctx, input.CID)
+	if err != nil {
+		return fmt.Errorf("auth: get verified signup cid: %w", err)
+	}
+	if record == nil {
+		return ErrSignUpCIDNotFound
+	}
+
+	existing, err := s.repo.GetUserByEmail(ctx, record.Email)
+	if err != nil {
+		return fmt.Errorf("auth: get user by email: %w", err)
+	}
+	if existing != nil {
+		return ErrEmailAlreadyRegistered
+	}
+
+	taken, err := s.repo.UsernameExists(ctx, input.Username)
+	if err != nil {
+		return fmt.Errorf("auth: check username: %w", err)
+	}
+	if taken {
+		return ErrUsernameAlreadyTaken
+	}
+
+	passwordHash, err := crypto.HashPassword(input.Password)
+	if err != nil {
+		return fmt.Errorf("auth: hash password: %w", err)
+	}
+
+	now := time.Now().UnixMilli()
+
+	err = s.repo.CreateUser(ctx, user{
+		FirstName:    input.FirstName,
+		LastName:     input.LastName,
+		Email:        record.Email,
+		Username:     input.Username,
+		PasswordHash: passwordHash,
+		CreatedAt:    now,
+		UpdatedAt:    now,
+	})
+	if err != nil {
+		return err
+	}
+
+	// The account exists now, so a leftover record only lives until its TTL
+	// and cannot create a second account.
+	if err := s.repo.DeleteVerifiedSignUpCID(ctx, input.CID); err != nil {
+		logger.Get().Error("auth: delete verified signup cid", "cid", input.CID, "error", err)
+	}
+
+	return nil
+}
+
+func (s *service) CheckUsernameAvailability(ctx context.Context, input CheckUsernameAvailabilityInput) (*UsernameAvailabilityResponse, error) {
+	taken, err := s.repo.UsernameExists(ctx, input.Username)
+	if err != nil {
+		return nil, fmt.Errorf("auth: check username availability: %w", err)
+	}
+
+	return &UsernameAvailabilityResponse{
+		Username:  input.Username,
+		Available: !taken,
+	}, nil
+}
+
+func (s *service) ResetPasswordInit(ctx context.Context, input ResetPasswordInitInput) error {
+	existing, err := s.repo.GetUserByEmail(ctx, input.Email)
+	if err != nil {
+		return fmt.Errorf("auth: get user by email: %w", err)
+	}
+
+	// An unknown email gets the same response as a registered one, so nothing is sent.
+	if existing == nil {
+		return nil
+	}
+
+	allowed, err := s.repo.SetPasswordResetEmailCooldown(ctx, input.Email, passwordResetEmailCooldown)
+	if err != nil {
+		return fmt.Errorf("auth: set password reset email cooldown: %w", err)
+	}
+	if !allowed {
+		return nil
+	}
+
+	rid, err := crypto.NewUUID()
+	if err != nil {
+		return fmt.Errorf("auth: generate reset rid: %w", err)
+	}
+
+	record := resetRID{
+		Email: input.Email,
+		IP:    input.IP,
+		UA:    input.UserAgent,
+	}
+	if err := s.repo.StoreResetRID(ctx, rid, record, passwordResetVerificationTTL); err != nil {
+		return fmt.Errorf("auth: store reset rid: %w", err)
+	}
+
+	subject, htmlBody, err := emailtemplates.PasswordResetEmail(emailtemplates.PasswordResetData{
+		FirstName: existing.FirstName,
+		LastName:  existing.LastName,
+		Email:     input.Email,
+		IP:        input.IP,
+		UserAgent: input.UserAgent,
+		VerifyURL: strings.TrimSuffix(s.frontendAppURL, "/") + "/auth/reset-password/verify?rid=" + rid,
+	})
+	if err != nil {
+		return fmt.Errorf("auth: render password reset email: %w", err)
+	}
+
+	if err := s.queue.SendEmail(ctx, tasks.EmailPayload{
+		ToEmail:  []string{input.Email},
+		Subject:  subject,
+		HTMLBody: htmlBody,
+	}); err != nil {
+		return fmt.Errorf("auth: enqueue password reset email: %w", err)
+	}
+
+	return nil
+}
+
+func (s *service) ResetPasswordVerify(ctx context.Context, input ResetPasswordVerifyInput) error {
+	record, err := s.repo.GetResetRID(ctx, input.RID)
+	if err != nil {
+		return fmt.Errorf("auth: get reset rid: %w", err)
+	}
+	if record == nil {
+		return ErrResetRIDNotFound
+	}
+
+	if record.IP != input.IP || record.UA != input.UserAgent {
+		return ErrResetRIDMismatch
+	}
+
+	if err := s.repo.MarkResetRIDVerified(ctx, input.RID, *record, passwordResetCompletionTTL); err != nil {
+		return fmt.Errorf("auth: mark reset rid verified: %w", err)
+	}
+
+	return nil
+}
+
+func (s *service) ResetPasswordComplete(ctx context.Context, input ResetPasswordCompleteInput) error {
+	record, err := s.repo.GetVerifiedResetRID(ctx, input.RID)
+	if err != nil {
+		return fmt.Errorf("auth: get verified reset rid: %w", err)
+	}
+	if record == nil {
+		return ErrResetRIDNotFound
+	}
+
+	existing, err := s.repo.GetUserByEmail(ctx, record.Email)
+	if err != nil {
+		return fmt.Errorf("auth: get user by email: %w", err)
+	}
+	if existing == nil {
+		return ErrResetRIDNotFound
+	}
+
+	unchanged, err := crypto.VerifyPassword(input.Password, existing.PasswordHash)
+	if err != nil {
+		return fmt.Errorf("auth: verify current password: %w", err)
+	}
+	if unchanged {
+		return ErrPasswordUnchanged
+	}
+
+	passwordHash, err := crypto.HashPassword(input.Password)
+	if err != nil {
+		return fmt.Errorf("auth: hash password: %w", err)
+	}
+
+	err = s.repo.UpdateUserPassword(ctx, existing.Email, passwordHash, time.Now().UnixMilli())
+	if err != nil {
+		if errors.Is(err, ErrUserNotFound) {
+			return ErrResetRIDNotFound
+		}
+		return fmt.Errorf("auth: update user password: %w", err)
+	}
+
+	// The password is already changed, so a leftover record only lives until its TTL.
+	if err := s.repo.DeleteVerifiedResetRID(ctx, input.RID); err != nil {
+		logger.Get().Error("auth: delete verified reset rid", "rid", input.RID, "error", err)
+	}
+
+	// The password is already changed, so a failed notice must not fail the request.
+	subject, htmlBody, err := emailtemplates.PasswordResetAcknowledgementEmail(emailtemplates.PasswordResetAcknowledgementData{
+		FirstName: existing.FirstName,
+		LastName:  existing.LastName,
+		Email:     existing.Email,
+		IP:        input.IP,
+		UserAgent: input.UserAgent,
+	})
+	if err != nil {
+		logger.Get().Error("auth: render password reset acknowledgement email", "error", err)
+		return nil
+	}
+
+	if err := s.queue.SendEmail(ctx, tasks.EmailPayload{
+		ToEmail:  []string{existing.Email},
+		Subject:  subject,
+		HTMLBody: htmlBody,
+	}); err != nil {
+		logger.Get().Error("auth: enqueue password reset acknowledgement email", "error", err)
+	}
+
+	return nil
 }
