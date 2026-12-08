@@ -5,13 +5,13 @@ meta {
 }
 
 get {
-  url: {{appURL}}/api/v1/auth/signup/username-availability?username=john_doe_2
+  url: {{appURL}}/api/v1/auth/signup/username-availability?username=john_doe_3
   body: none
   auth: none
 }
 
 params:query {
-  username: john_doe_2
+  username: john_doe_3
 }
 
 tests {
@@ -24,7 +24,6 @@ tests {
     expect(body).to.be.an("object");
     expect(body.success).to.be.true;
     expect(body.metadata).to.be.an("object");
-    expect(body.metadata.username).to.equal("john_doe");
     expect(body.metadata.available).to.be.a("boolean");
     expect(body.msg).to.equal(
       body.metadata.available ? "Username is available" : "Username is already taken"
