@@ -21,6 +21,7 @@ type Handler interface {
 	HandleCreateUser(c *gin.Context)
 	HandleCheckUsernameAvailability(c *gin.Context)
 	HandleSignIn(c *gin.Context)
+	HandleRefresh(c *gin.Context)
 	HandleResetPasswordInit(c *gin.Context)
 	HandleResetPasswordVerify(c *gin.Context)
 	HandleResetPasswordComplete(c *gin.Context)
@@ -244,6 +245,48 @@ func (h *handler) HandleSignIn(c *gin.Context) {
 	}
 
 	response.Success(c, msg, data)
+}
+
+func (h *handler) HandleRefresh(c *gin.Context) {
+	refreshToken, err := c.Cookie(refreshCookieName)
+	if err != nil || refreshToken == "" {
+		response.Error(c, http.StatusUnauthorized, "Refresh token is missing")
+		return
+	}
+
+	data, err := h.service.Refresh(c.Request.Context(), RefreshInput{
+		RefreshToken: refreshToken,
+	})
+	if err != nil {
+		if errors.Is(err, ErrRefreshTokenInvalid) || errors.Is(err, ErrRefreshTokenReused) {
+			http.SetCookie(c.Writer, &http.Cookie{ // #nosec G124 -- Secure is off only in development, where the API runs on plain http
+				Name:     refreshCookieName,
+				Value:    "",
+				Path:     refreshCookiePath,
+				MaxAge:   -1,
+				HttpOnly: true,
+				Secure:   h.secureCookies,
+				SameSite: http.SameSiteLaxMode,
+			})
+			response.Error(c, http.StatusUnauthorized, "Refresh token is invalid or expired")
+			return
+		}
+
+		response.Error(c, http.StatusInternalServerError, "Failed to refresh access token")
+		return
+	}
+
+	http.SetCookie(c.Writer, &http.Cookie{ // #nosec G124 -- Secure is off only in development, where the API runs on plain http
+		Name:     refreshCookieName,
+		Value:    data.RefreshToken,
+		Path:     refreshCookiePath,
+		MaxAge:   int(data.RefreshTokenTTL.Seconds()),
+		HttpOnly: true,
+		Secure:   h.secureCookies,
+		SameSite: http.SameSiteLaxMode,
+	})
+
+	response.Success(c, "Access token refreshed successfully", data)
 }
 
 func (h *handler) HandleResetPasswordInit(c *gin.Context) {

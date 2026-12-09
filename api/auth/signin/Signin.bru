@@ -17,7 +17,13 @@ headers {
 body:json {
   {
     "email": "john.doe@example.com",
-    "password": "Prime@12345"
+    "password": "Pass@12345"
+  }
+}
+
+script:post-response {
+  if (res.body && res.body.metadata && res.body.metadata.access_token) {
+    bru.setVar("accessToken", res.body.metadata.access_token);
   }
 }
 

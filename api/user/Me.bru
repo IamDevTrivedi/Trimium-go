@@ -1,0 +1,93 @@
+meta {
+  name: Me
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{appURL}}/api/v1/user/me
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response returns the account", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("User profile fetched successfully");
+    expect(body.metadata.id).to.be.a("string").and.not.empty;
+    expect(body.metadata.email).to.be.a("string").and.not.empty;
+    expect(body.metadata.username).to.be.a("string").and.not.empty;
+    expect(body.metadata.password_hash).to.be.undefined;
+  });
+}
+
+docs {
+  # Me
+  
+  Returns the account of the signed-in user. The request must carry a valid access token, which the `AuthGuard` middleware verifies.
+  
+  ## Request
+  - **Method:** `GET`
+  - **Endpoint:** `/api/v1/user/me`
+  - **Authentication:** `Authorization: Bearer <access token>` from `Signin` or `Refresh`
+  - **Rate Limit:** 50 requests/minute per IP (Key: `user:me:<ip>`)
+  
+  ```http
+  GET /api/v1/user/me
+  Authorization: Bearer <access_token>
+  ```
+  
+  No body and no query parameters.
+  
+  ## Behaviour
+  1. `AuthGuard` reads the `Authorization` header. It must start with `Bearer ` followed by a token.
+  2. The signature of the token is checked with `ACCESS_TOKEN_SECRET`, and the token must not be past its `exp`. Only HS256 is accepted.
+  3. The user id from the `sub` claim is looked up by `_id` in the `users` collection.
+  4. The account is returned. `password_hash` is never read, and `_id` is returned as `id`.
+  
+  `AuthGuard` only checks the token. It does not read the session, so an access token keeps working until it expires even if its session was closed in the meantime. An access token lives 15 minutes.
+  
+  ## Responses
+  - **200 OK:** The account of the user named by the token.
+    ```json
+    {
+      "success": true,
+      "msg": "User profile fetched successfully",
+      "metadata": {
+        "id": "6751a3b9c2d4e5f60718293a",
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "username": "john_doe",
+        "created_at": 1732550400000,
+        "updated_at": 1732550400000
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+  - **401 Unauthorized:** The `Authorization` header is missing or does not start with `Bearer ` (`Access token is missing`), the signature or the expiry check fails (`Access token is invalid or expired`), or the account behind the token no longer exists (`User not found`).
+    ```json
+    {
+      "success": false,
+      "msg": "Access token is invalid or expired",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** A dependency failed (`Failed to fetch profile`).
+  
+  ## Notes
+  - `Signin` and `Refresh` store the access token in the `accessToken` variable. This request sends it.
+  - When the access token has expired, run `Refresh` first. It stores the new access token in the same variable.
+}

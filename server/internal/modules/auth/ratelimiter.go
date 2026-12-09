@@ -17,12 +17,14 @@ const (
 
 	signInRateLimitPerMinute = 50
 
+	refreshRateLimitPerMinute = 50
+
 	resetPasswordInitRateLimitPerMinute     = 50
 	resetPasswordVerifyRateLimitPerMinute   = 50
 	resetPasswordCompleteRateLimitPerMinute = 50
 )
 
-func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL gin.HandlerFunc) {
+func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, refreshRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL gin.HandlerFunc) {
 	signUpInitRL = middleware.RateLimiter(middleware.RateLimiterConfig{
 		Client: store.Client(),
 		Limit:  signUpInitRateLimitPerMinute,
@@ -68,6 +70,15 @@ func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signU
 		},
 	})
 
+	refreshRL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  refreshRateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "auth:refresh:" + middleware.GetRequestIP(c)
+		},
+	})
+
 	resetPasswordInitRL = middleware.RateLimiter(middleware.RateLimiterConfig{
 		Client: store.Client(),
 		Limit:  resetPasswordInitRateLimitPerMinute,
@@ -95,5 +106,5 @@ func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signU
 		},
 	})
 
-	return signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL
+	return signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, refreshRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL
 }

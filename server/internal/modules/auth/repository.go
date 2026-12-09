@@ -43,21 +43,25 @@ type mfa struct {
 }
 
 type session struct {
-	ID           string
-	UserID       string
-	UserAgent    string
-	IP           string
-	Geolocation  string
-	AbsExpiry    int64
-	CreatedAt    int64
-	LastActiveAt int64
+	ID            string
+	UserID        string
+	UserAgent     string
+	IP            string
+	Geolocation   string
+	AbsExpiry     int64
+	CreatedAt     int64
+	LastActiveAt  int64
+	RevokedAt     *int64
+	RevokedReason *string
 }
 
 type refreshToken struct {
+	ID        string
 	SessionID string
 	TokenHash string
 	CreatedAt int64
 	ExpiresAt int64
+	UsedAt    *int64
 }
 
 // The MongoDB form of the records above. Only the repository works with these.
@@ -114,9 +118,16 @@ type Repository interface {
 	UsernameExists(ctx context.Context, username string) (bool, error)
 	CreateUser(ctx context.Context, u user) error
 	GetMFAByUserID(ctx context.Context, userID string) (*mfa, error)
+	GetRefreshTokenByHash(ctx context.Context, tokenHash string) (*refreshToken, error)
+	GetSessionByID(ctx context.Context, sessionID string) (*session, error)
 	NewSessionID() string
+	NewRefreshTokenID() string
 	CreateRefreshToken(ctx context.Context, token refreshToken) error
 	CreateSession(ctx context.Context, s session) error
+	MarkRefreshTokenUsed(ctx context.Context, tokenHash string, usedAt int64) (bool, error)
+	MarkRefreshTokenReplaced(ctx context.Context, tokenHash, replacedBy string) error
+	RevokeSession(ctx context.Context, sessionID string, revokedAt int64, reason string) error
+	UpdateSessionLastActiveAt(ctx context.Context, sessionID string, lastActiveAt int64) error
 	UpdateUserPassword(ctx context.Context, email, passwordHash string, updatedAt int64) error
 	StoreResetRID(ctx context.Context, rid string, record resetRID, ttl time.Duration) error
 	GetResetRID(ctx context.Context, rid string) (*resetRID, error)
@@ -214,18 +225,80 @@ func (r *repository) GetMFAByUserID(ctx context.Context, userID string) (*mfa, e
 	return record, nil
 }
 
+// GetRefreshTokenByHash returns a nil record when no token has the hash.
+func (r *repository) GetRefreshTokenByHash(ctx context.Context, tokenHash string) (*refreshToken, error) {
+	var doc refreshTokenDocument
+
+	err := r.mongo.Collection(refreshTokensCollection).FindOne(ctx, bson.M{"token_hash": tokenHash}).Decode(&doc)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("auth: get refresh token by hash: %w", err)
+	}
+
+	return &refreshToken{
+		ID:        doc.ID.Hex(),
+		SessionID: doc.SessionID.Hex(),
+		TokenHash: doc.TokenHash,
+		CreatedAt: doc.CreatedAt,
+		ExpiresAt: doc.ExpiresAt,
+		UsedAt:    doc.UsedAt,
+	}, nil
+}
+
+// GetSessionByID returns a nil session when the id is unknown.
+func (r *repository) GetSessionByID(ctx context.Context, sessionID string) (*session, error) {
+	id, err := objectIDFromHex(sessionID)
+	if err != nil {
+		return nil, err
+	}
+
+	var doc sessionDocument
+
+	err = r.mongo.Collection(sessionsCollection).FindOne(ctx, bson.M{"_id": id}).Decode(&doc)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("auth: get session by id: %w", err)
+	}
+
+	return &session{
+		ID:            doc.ID.Hex(),
+		UserID:        doc.UserID.Hex(),
+		UserAgent:     doc.UserAgent,
+		IP:            doc.IP,
+		Geolocation:   doc.Geolocation,
+		AbsExpiry:     doc.AbsExpiry,
+		CreatedAt:     doc.CreatedAt,
+		LastActiveAt:  doc.LastActiveAt,
+		RevokedAt:     doc.RevokedAt,
+		RevokedReason: doc.RevokedReason,
+	}, nil
+}
+
 func (r *repository) NewSessionID() string {
 	return bson.NewObjectID().Hex()
 }
 
+func (r *repository) NewRefreshTokenID() string {
+	return bson.NewObjectID().Hex()
+}
+
 func (r *repository) CreateRefreshToken(ctx context.Context, token refreshToken) error {
+	id, err := objectIDFromHex(token.ID)
+	if err != nil {
+		return err
+	}
+
 	sessionID, err := objectIDFromHex(token.SessionID)
 	if err != nil {
 		return err
 	}
 
 	doc := refreshTokenDocument{
-		ID:        bson.NewObjectID(),
+		ID:        id,
 		SessionID: sessionID,
 		TokenHash: token.TokenHash,
 		CreatedAt: token.CreatedAt,
@@ -263,6 +336,78 @@ func (r *repository) CreateSession(ctx context.Context, s session) error {
 
 	if _, err := r.mongo.Collection(sessionsCollection).InsertOne(ctx, doc); err != nil {
 		return fmt.Errorf("auth: create session: %w", err)
+	}
+
+	return nil
+}
+
+// MarkRefreshTokenUsed sets used_at only while the token is still unused. It returns false when the token was already used.
+func (r *repository) MarkRefreshTokenUsed(ctx context.Context, tokenHash string, usedAt int64) (bool, error) {
+	err := r.mongo.Collection(refreshTokensCollection).FindOneAndUpdate(
+		ctx,
+		bson.M{"token_hash": tokenHash, "used_at": nil},
+		bson.M{"$set": bson.M{"used_at": usedAt}},
+	).Err()
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("auth: mark refresh token used: %w", err)
+	}
+
+	return true, nil
+}
+
+func (r *repository) MarkRefreshTokenReplaced(ctx context.Context, tokenHash, replacedBy string) error {
+	replacedByID, err := objectIDFromHex(replacedBy)
+	if err != nil {
+		return err
+	}
+
+	_, err = r.mongo.Collection(refreshTokensCollection).UpdateOne(
+		ctx,
+		bson.M{"token_hash": tokenHash},
+		bson.M{"$set": bson.M{"replaced_by": replacedByID}},
+	)
+	if err != nil {
+		return fmt.Errorf("auth: mark refresh token replaced: %w", err)
+	}
+
+	return nil
+}
+
+// RevokeSession keeps the reason of an earlier revocation.
+func (r *repository) RevokeSession(ctx context.Context, sessionID string, revokedAt int64, reason string) error {
+	id, err := objectIDFromHex(sessionID)
+	if err != nil {
+		return err
+	}
+
+	_, err = r.mongo.Collection(sessionsCollection).UpdateOne(
+		ctx,
+		bson.M{"_id": id, "revoked_at": nil},
+		bson.M{"$set": bson.M{"revoked_at": revokedAt, "revoked_reason": reason}},
+	)
+	if err != nil {
+		return fmt.Errorf("auth: revoke session: %w", err)
+	}
+
+	return nil
+}
+
+func (r *repository) UpdateSessionLastActiveAt(ctx context.Context, sessionID string, lastActiveAt int64) error {
+	id, err := objectIDFromHex(sessionID)
+	if err != nil {
+		return err
+	}
+
+	_, err = r.mongo.Collection(sessionsCollection).UpdateOne(
+		ctx,
+		bson.M{"_id": id},
+		bson.M{"$set": bson.M{"last_active_at": lastActiveAt}},
+	)
+	if err != nil {
+		return fmt.Errorf("auth: update session last active at: %w", err)
 	}
 
 	return nil

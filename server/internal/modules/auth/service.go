@@ -59,6 +59,16 @@ type SignInResponse struct {
 	RefreshToken string `json:"-"`
 }
 
+type RefreshInput struct {
+	RefreshToken string
+}
+
+type RefreshResponse struct {
+	AccessToken     string        `json:"access_token"`
+	RefreshToken    string        `json:"-"`
+	RefreshTokenTTL time.Duration `json:"-"`
+}
+
 type ResetPasswordInitInput struct {
 	Email     string
 	IP        string
@@ -88,6 +98,9 @@ var (
 
 	ErrInvalidCredentials = errors.New("auth: invalid email or password")
 
+	ErrRefreshTokenInvalid = errors.New("auth: refresh token is invalid or expired")
+	ErrRefreshTokenReused  = errors.New("auth: refresh token was already used")
+
 	ErrResetRIDNotFound  = errors.New("auth: reset rid not found")
 	ErrResetRIDMismatch  = errors.New("auth: reset rid does not match the request")
 	ErrPasswordUnchanged = errors.New("auth: new password is the same as the current password")
@@ -100,6 +113,7 @@ type Service interface {
 	CreateUser(ctx context.Context, input CreateUserInput) error
 	CheckUsernameAvailability(ctx context.Context, input CheckUsernameAvailabilityInput) (*UsernameAvailabilityResponse, error)
 	SignIn(ctx context.Context, input SignInInput) (*SignInResponse, error)
+	Refresh(ctx context.Context, input RefreshInput) (*RefreshResponse, error)
 	ResetPasswordInit(ctx context.Context, input ResetPasswordInitInput) error
 	ResetPasswordVerify(ctx context.Context, input ResetPasswordVerifyInput) error
 	ResetPasswordComplete(ctx context.Context, input ResetPasswordCompleteInput) error
@@ -328,6 +342,7 @@ func (s *service) SignIn(ctx context.Context, input SignInInput) (*SignInRespons
 	// The token is stored first: without its session it can never be used,
 	// while a session without a token would look alive.
 	err = s.repo.CreateRefreshToken(ctx, refreshToken{
+		ID:        s.repo.NewRefreshTokenID(),
 		SessionID: sessionID,
 		TokenHash: crypto.SHA256Hex(token),
 		CreatedAt: now,
@@ -380,6 +395,95 @@ func (s *service) SignIn(ctx context.Context, input SignInInput) (*SignInRespons
 	}
 
 	return data, nil
+}
+
+func (s *service) Refresh(ctx context.Context, input RefreshInput) (*RefreshResponse, error) {
+	tokenHash := crypto.SHA256Hex(input.RefreshToken)
+
+	existing, err := s.repo.GetRefreshTokenByHash(ctx, tokenHash)
+	if err != nil {
+		return nil, fmt.Errorf("auth: get refresh token by hash: %w", err)
+	}
+	if existing == nil {
+		return nil, ErrRefreshTokenInvalid
+	}
+
+	now := time.Now().UnixMilli()
+
+	// A real client sends each token once, because every refresh replaces it.
+	// A second use means the token was copied, so the whole session is closed.
+	if existing.UsedAt != nil {
+		err = s.repo.RevokeSession(ctx, existing.SessionID, now, sessionRevokedReasonReuseDetected)
+		if err != nil {
+			return nil, fmt.Errorf("auth: revoke session: %w", err)
+		}
+		logger.Get().Warn("auth: refresh token reuse detected", "session_id", existing.SessionID)
+
+		return nil, ErrRefreshTokenReused
+	}
+
+	current, err := s.repo.GetSessionByID(ctx, existing.SessionID)
+	if err != nil {
+		return nil, fmt.Errorf("auth: get session by id: %w", err)
+	}
+	if current == nil || current.RevokedAt != nil || now >= existing.ExpiresAt || now >= current.AbsExpiry {
+		return nil, ErrRefreshTokenInvalid
+	}
+
+	accessToken, err := crypto.NewAccessToken(current.UserID, current.ID, s.accessTokenSecret, accessTokenExpiry)
+	if err != nil {
+		return nil, fmt.Errorf("auth: create access token: %w", err)
+	}
+
+	token, err := crypto.NewToken(refreshTokenByteLength)
+	if err != nil {
+		return nil, fmt.Errorf("auth: create refresh token: %w", err)
+	}
+
+	expiresAt := min(now+refreshTokenExpiry.Milliseconds(), current.AbsExpiry)
+
+	// Only the request that moves used_at off null gets past this point.
+	used, err := s.repo.MarkRefreshTokenUsed(ctx, tokenHash, now)
+	if err != nil {
+		return nil, fmt.Errorf("auth: mark refresh token used: %w", err)
+	}
+	if !used {
+		err = s.repo.RevokeSession(ctx, existing.SessionID, now, sessionRevokedReasonReuseDetected)
+		if err != nil {
+			return nil, fmt.Errorf("auth: revoke session: %w", err)
+		}
+		logger.Get().Warn("auth: refresh token reuse detected", "session_id", existing.SessionID)
+
+		return nil, ErrRefreshTokenReused
+	}
+
+	tokenID := s.repo.NewRefreshTokenID()
+
+	err = s.repo.CreateRefreshToken(ctx, refreshToken{
+		ID:        tokenID,
+		SessionID: existing.SessionID,
+		TokenHash: crypto.SHA256Hex(token),
+		CreatedAt: now,
+		ExpiresAt: expiresAt,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// The old token is consumed, so a failed write from here on must not fail the request:
+	// the client would retry with the consumed token and trip the reuse check.
+	if err := s.repo.MarkRefreshTokenReplaced(ctx, tokenHash, tokenID); err != nil {
+		logger.Get().Error("auth: mark refresh token replaced", "error", err)
+	}
+	if err := s.repo.UpdateSessionLastActiveAt(ctx, existing.SessionID, now); err != nil {
+		logger.Get().Error("auth: update session last active at", "error", err)
+	}
+
+	return &RefreshResponse{
+		AccessToken:     accessToken,
+		RefreshToken:    token,
+		RefreshTokenTTL: time.Duration(expiresAt-now) * time.Millisecond,
+	}, nil
 }
 
 func (s *service) ResetPasswordInit(ctx context.Context, input ResetPasswordInitInput) error {

@@ -1,0 +1,114 @@
+meta {
+  name: Refresh
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{appURL}}/api/v1/auth/refresh
+  body: none
+  auth: none
+}
+
+script:post-response {
+  bru.setVar("accessToken", res.body.metadata.access_token);
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response returns a new access token", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("Access token refreshed successfully");
+    expect(body.metadata.access_token).to.be.a("string").and.not.empty;
+  });
+  
+  test("refresh token cookie is rotated", function() {
+    const setCookie = String(res.headers["set-cookie"]);
+    expect(setCookie).to.include("refresh_token=");
+    expect(setCookie).to.include("HttpOnly");
+  });
+}
+
+docs {
+  # Refresh Access Token
+  
+  Replaces the refresh token in the `refresh_token` cookie and returns a new access token. The request has no body. A refresh token that is sent a second time closes its session.
+  
+  ## Request
+  - **Method:** `POST`
+  - **Endpoint:** `/api/v1/auth/refresh`
+  - **Authentication:** None. The `refresh_token` cookie set by `Signin` or by an earlier `Refresh`
+  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:refresh:<ip>`)
+  
+  ```http
+  POST /api/v1/auth/refresh
+  Cookie: refresh_token=<token>
+  ```
+  
+  ## Behaviour
+  1. The refresh token is read from the cookie.
+  2. Its SHA-256 hex is looked up in `refresh_tokens`. An unknown hash is rejected.
+  3. **The token was already used:** the session is closed with `revoked_at` = now and `revoked_reason` = `reuse_detected`, one warning is logged with the session id, and the request is rejected with the same response as any other dead token. A real client sends each token once, because every refresh replaces it. A second use means the token was copied.
+  4. The session is loaded. It must exist and must not be revoked. The token must be before its `expires_at` and the session before its `abs_expiry`. Otherwise the request is rejected and nothing is changed.
+  5. A new access token is signed and a new refresh token is generated.
+  6. The old token is marked used in one atomic step. The document with this `token_hash` and `used_at` of `null` gets `used_at` = now. If no document matches, another request with the same token got there first, and that request is handled like step 3.
+  7. The new token is stored. Its `expires_at` is the earlier of now + 7 days and the session `abs_expiry`.
+  8. `replaced_by` on the old token is set to the `_id` of the new token. A failed write is logged only.
+  9. `last_active_at` on the session is set to now. A failed write is logged only.
+  10. The response carries the new access token and a new `refresh_token` cookie.
+  
+  Every rejection except a missing cookie clears the cookie, so the browser drops a dead token.
+  
+  ## Cookie
+  On success the cookie is replaced:
+  
+  ```http
+  Set-Cookie: refresh_token=<new token>; Path=/api/v1/auth; Max-Age=<seconds left on the new token>; HttpOnly; SameSite=Lax
+  ```
+  
+  `Max-Age` is the remaining lifetime of the new token, so it gets shorter towards the end of the session.
+  
+  On a `401` the cookie is cleared:
+  
+  ```http
+  Set-Cookie: refresh_token=; Path=/api/v1/auth; Max-Age=0; HttpOnly; SameSite=Lax
+  ```
+  
+  In production `Secure` is appended to both. The refresh token never appears in the JSON body.
+  
+  ## Responses
+  - **200 OK:** A new access token. It has the same `sub` and `sid` as the one from `Signin`.
+    ```json
+    {
+      "success": true,
+      "msg": "Access token refreshed successfully",
+      "metadata": {
+        "access_token": "<jwt>"
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+  - **401 Unauthorized, no cookie:** `Refresh token is missing`. The cookie is left as it is.
+  - **401 Unauthorized, any other rejection:** `Refresh token is invalid or expired`, and the cookie is cleared. The cases are an unknown token, a token past its `expires_at`, a session that is missing, revoked or past its `abs_expiry`, and a token that was already used. The last case also closes the session. The response is the same for all of them.
+    ```json
+    {
+      "success": false,
+      "msg": "Refresh token is invalid or expired",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** A dependency failed (`Failed to refresh access token`). The cookie is left as it is.
+  
+  ## Notes
+  - Run `Signin` first. Bruno keeps the refresh cookie from its response and sends it here.
+  - Every successful run replaces the cookie, so running this request again uses the newest token.
+  - Sending an old cookie on purpose closes the session with `revoked_reason` `reuse_detected`. The next `Refresh` then gets `401`.
+  - The frontend must send one refresh at a time. Two requests that carry the same token close the session, as in step 6.
+}

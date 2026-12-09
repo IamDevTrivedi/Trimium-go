@@ -11,7 +11,7 @@ func Register(router gin.IRouter, frontendAppURL, accessTokenSecret string, secu
 	repo := NewRepository(redis, mongo)
 	svc := NewService(repo, queue, frontendAppURL, accessTokenSecret)
 	h := NewHandler(svc, secureCookies)
-	signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL := NewRateLimiters(redis)
+	signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, refreshRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL := NewRateLimiters(redis)
 
-	RegisterRoutes(router, signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL, h)
+	RegisterRoutes(router, signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, refreshRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL, h)
 }
