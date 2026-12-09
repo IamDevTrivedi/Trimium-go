@@ -56,7 +56,7 @@
 │   │   │   └── main.go
 │   │   ├── geoipupdate
 │   │   │   └── main.go
-│   │   └── worker
+│   │   └── emailworker
 │   │       └── main.go
 │   ├── data
 │   │   └── geoip

@@ -12,7 +12,7 @@ AIR_VERSION           ?= v1.67.4
 
 COMPOSE_FILE := docker-compose.dev.yml
 
-.PHONY: help tools build dev run-worker test fmt lint lint-check govulncheck \
+.PHONY: help tools build dev run-email-worker test fmt lint lint-check govulncheck \
 	    tidy tidy-check ci check up down geoip-update geoip-check
 
 help:
@@ -23,7 +23,7 @@ help:
 	@echo "  tools         Install pinned dev tooling (golangci-lint, govulncheck, air)"
 	@echo "  build         Compile all packages"
 	@echo "  dev           Run the API with live reload (air)"
-	@echo "  run-worker    Run the worker in development mode"
+	@echo "  run-email-worker  Run the email worker in development mode"
 	@echo "  test          Run tests with race detector and coverage"
 	@echo "  fmt           Format Go source files"
 	@echo "  lint          Run golangci-lint with automatic fixes"
@@ -47,11 +47,11 @@ tools:
 build:
 	go build ./...
 
-dev:
+run-api:
 	air
 
-run-worker:
-	APP_ENV=$(DEV_ENV) go run ./cmd/worker
+run-email-worker:
+	APP_ENV=$(DEV_ENV) go run ./cmd/emailworker
 
 test:
 	go test ./... -race -cover
