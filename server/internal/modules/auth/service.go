@@ -17,6 +17,7 @@ import (
 type SignUpInitInput struct {
 	Email     string
 	IP        string
+	Location  string
 	UserAgent string
 }
 
@@ -43,9 +44,25 @@ type UsernameAvailabilityResponse struct {
 	Available bool   `json:"available"`
 }
 
+type SignInInput struct {
+	Email     string
+	Password  string
+	IP        string
+	Location  string
+	UserAgent string
+}
+
+type SignInResponse struct {
+	DeviceName   string `json:"device_name,omitempty"`
+	Flow         string `json:"flow"`
+	AccessToken  string `json:"access_token,omitempty"`
+	RefreshToken string `json:"-"`
+}
+
 type ResetPasswordInitInput struct {
 	Email     string
 	IP        string
+	Location  string
 	UserAgent string
 }
 
@@ -59,6 +76,7 @@ type ResetPasswordCompleteInput struct {
 	RID       string
 	Password  string
 	IP        string
+	Location  string
 	UserAgent string
 }
 
@@ -67,6 +85,8 @@ var (
 	ErrSignUpCIDMismatch      = errors.New("auth: signup cid does not match the request")
 	ErrEmailAlreadyRegistered = errors.New("auth: email already registered")
 	ErrUsernameAlreadyTaken   = errors.New("auth: username already taken")
+
+	ErrInvalidCredentials = errors.New("auth: invalid email or password")
 
 	ErrResetRIDNotFound  = errors.New("auth: reset rid not found")
 	ErrResetRIDMismatch  = errors.New("auth: reset rid does not match the request")
@@ -79,22 +99,25 @@ type Service interface {
 	SignUpVerify(ctx context.Context, input SignUpVerifyInput) error
 	CreateUser(ctx context.Context, input CreateUserInput) error
 	CheckUsernameAvailability(ctx context.Context, input CheckUsernameAvailabilityInput) (*UsernameAvailabilityResponse, error)
+	SignIn(ctx context.Context, input SignInInput) (*SignInResponse, error)
 	ResetPasswordInit(ctx context.Context, input ResetPasswordInitInput) error
 	ResetPasswordVerify(ctx context.Context, input ResetPasswordVerifyInput) error
 	ResetPasswordComplete(ctx context.Context, input ResetPasswordCompleteInput) error
 }
 
 type service struct {
-	repo           Repository
-	queue          queue.Queue
-	frontendAppURL string
+	repo              Repository
+	queue             queue.Queue
+	frontendAppURL    string
+	accessTokenSecret string
 }
 
-func NewService(repo Repository, q queue.Queue, frontendAppURL string) Service {
+func NewService(repo Repository, q queue.Queue, frontendAppURL, accessTokenSecret string) Service {
 	return &service{
-		repo:           repo,
-		queue:          q,
-		frontendAppURL: frontendAppURL,
+		repo:              repo,
+		queue:             q,
+		frontendAppURL:    frontendAppURL,
+		accessTokenSecret: accessTokenSecret,
 	}
 }
 
@@ -110,6 +133,7 @@ func (s *service) SignUpInit(ctx context.Context, input SignUpInitInput) error {
 			LastName:  user.LastName,
 			Email:     input.Email,
 			IP:        input.IP,
+			Location:  input.Location,
 			UserAgent: input.UserAgent,
 		})
 		if err != nil {
@@ -144,6 +168,7 @@ func (s *service) SignUpInit(ctx context.Context, input SignUpInitInput) error {
 	subject, htmlBody, err := emailtemplates.SignUpVerifyEmail(emailtemplates.SignUpVerifyData{
 		Email:     input.Email,
 		IP:        input.IP,
+		Location:  input.Location,
 		UserAgent: input.UserAgent,
 		VerifyURL: strings.TrimSuffix(s.frontendAppURL, "/") + "/auth/signup/verify?cid=" + cid,
 	})
@@ -248,6 +273,115 @@ func (s *service) CheckUsernameAvailability(ctx context.Context, input CheckUser
 	}, nil
 }
 
+func (s *service) SignIn(ctx context.Context, input SignInInput) (*SignInResponse, error) {
+	existing, err := s.repo.GetUserByEmail(ctx, input.Email)
+	if err != nil {
+		return nil, fmt.Errorf("auth: get user by email: %w", err)
+	}
+
+	// An unknown email costs the same Argon2id work as a wrong password,
+	// so the response time does not reveal which emails have accounts.
+	if existing == nil {
+		if _, err := crypto.HashPassword(dummyPassword); err != nil {
+			return nil, fmt.Errorf("auth: hash dummy password: %w", err)
+		}
+
+		return nil, ErrInvalidCredentials
+	}
+
+	match, err := crypto.VerifyPassword(input.Password, existing.PasswordHash)
+	if err != nil {
+		return nil, fmt.Errorf("auth: verify password: %w", err)
+	}
+	if !match {
+		return nil, ErrInvalidCredentials
+	}
+
+	mfaRecord, err := s.repo.GetMFAByUserID(ctx, existing.ID)
+	if err != nil {
+		return nil, fmt.Errorf("auth: get mfa by user id: %w", err)
+	}
+
+	// An account has at most one MFA device by design.
+	if mfaRecord != nil && mfaRecord.VerifiedAt > 0 {
+		return &SignInResponse{
+			DeviceName: mfaRecord.DeviceName,
+			Flow:       signInFlowShowMFA,
+		}, nil
+	}
+
+	sessionID := s.repo.NewSessionID()
+
+	accessToken, err := crypto.NewAccessToken(existing.ID, sessionID, s.accessTokenSecret, accessTokenExpiry)
+	if err != nil {
+		return nil, fmt.Errorf("auth: create access token: %w", err)
+	}
+
+	token, err := crypto.NewToken(refreshTokenByteLength)
+	if err != nil {
+		return nil, fmt.Errorf("auth: create refresh token: %w", err)
+	}
+
+	now := time.Now().UnixMilli()
+	absExpiry := now + sessionAbsoluteExpiry.Milliseconds()
+
+	// The token is stored first: without its session it can never be used,
+	// while a session without a token would look alive.
+	err = s.repo.CreateRefreshToken(ctx, refreshToken{
+		SessionID: sessionID,
+		TokenHash: crypto.SHA256Hex(token),
+		CreatedAt: now,
+		ExpiresAt: min(now+refreshTokenExpiry.Milliseconds(), absExpiry),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	err = s.repo.CreateSession(ctx, session{
+		ID:           sessionID,
+		UserID:       existing.ID,
+		UserAgent:    input.UserAgent,
+		IP:           input.IP,
+		Geolocation:  input.Location,
+		AbsExpiry:    absExpiry,
+		CreatedAt:    now,
+		LastActiveAt: now,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	data := &SignInResponse{
+		Flow:         signInFlowAccessGranted,
+		AccessToken:  accessToken,
+		RefreshToken: token,
+	}
+
+	// The session already exists, so a failed notice must not fail the request.
+	subject, htmlBody, err := emailtemplates.SignInAcknowledgementEmail(emailtemplates.SignInAcknowledgementData{
+		FirstName: existing.FirstName,
+		LastName:  existing.LastName,
+		Email:     existing.Email,
+		IP:        input.IP,
+		Location:  input.Location,
+		UserAgent: input.UserAgent,
+	})
+	if err != nil {
+		logger.Get().Error("auth: render sign-in acknowledgement email", "error", err)
+		return data, nil
+	}
+
+	if err := s.queue.SendEmail(ctx, tasks.EmailPayload{
+		ToEmail:  []string{existing.Email},
+		Subject:  subject,
+		HTMLBody: htmlBody,
+	}); err != nil {
+		logger.Get().Error("auth: enqueue sign-in acknowledgement email", "error", err)
+	}
+
+	return data, nil
+}
+
 func (s *service) ResetPasswordInit(ctx context.Context, input ResetPasswordInitInput) error {
 	existing, err := s.repo.GetUserByEmail(ctx, input.Email)
 	if err != nil {
@@ -286,6 +420,7 @@ func (s *service) ResetPasswordInit(ctx context.Context, input ResetPasswordInit
 		LastName:  existing.LastName,
 		Email:     input.Email,
 		IP:        input.IP,
+		Location:  input.Location,
 		UserAgent: input.UserAgent,
 		VerifyURL: strings.TrimSuffix(s.frontendAppURL, "/") + "/auth/reset-password/verify?rid=" + rid,
 	})
@@ -373,6 +508,7 @@ func (s *service) ResetPasswordComplete(ctx context.Context, input ResetPassword
 		LastName:  existing.LastName,
 		Email:     existing.Email,
 		IP:        input.IP,
+		Location:  input.Location,
 		UserAgent: input.UserAgent,
 	})
 	if err != nil {

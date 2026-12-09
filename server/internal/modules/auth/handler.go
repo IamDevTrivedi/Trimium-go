@@ -20,17 +20,19 @@ type Handler interface {
 	HandleSignUpVerify(c *gin.Context)
 	HandleCreateUser(c *gin.Context)
 	HandleCheckUsernameAvailability(c *gin.Context)
+	HandleSignIn(c *gin.Context)
 	HandleResetPasswordInit(c *gin.Context)
 	HandleResetPasswordVerify(c *gin.Context)
 	HandleResetPasswordComplete(c *gin.Context)
 }
 
 type handler struct {
-	service Service
+	service       Service
+	secureCookies bool
 }
 
-func NewHandler(s Service) Handler {
-	return &handler{service: s}
+func NewHandler(s Service, secureCookies bool) Handler {
+	return &handler{service: s, secureCookies: secureCookies}
 }
 
 type signUpInitRequest struct {
@@ -47,6 +49,11 @@ type createUserRequest struct {
 	Username  string `json:"username"`
 	CID       string `json:"cid"`
 	Password  string `json:"password"`
+}
+
+type signInRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
 }
 
 type resetPasswordInitRequest struct {
@@ -88,6 +95,7 @@ func (h *handler) HandleSignUpInit(c *gin.Context) {
 	input := SignUpInitInput{
 		Email:     req.Email,
 		IP:        middleware.GetStringRequestIP(c),
+		Location:  middleware.GetStringRequestLocation(c),
 		UserAgent: middleware.GetStringRequestUA(c),
 	}
 
@@ -187,6 +195,57 @@ func (h *handler) HandleCheckUsernameAvailability(c *gin.Context) {
 	response.Success(c, msg, data)
 }
 
+func (h *handler) HandleSignIn(c *gin.Context) {
+	var req signInRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if err := validateEmail(req.Email); err != nil {
+		response.Error(c, http.StatusBadRequest, emailValidationMessage(err))
+		return
+	}
+
+	if req.Password == "" || utf8.RuneCountInString(req.Password) > maxPasswordLength {
+		response.Error(c, http.StatusBadRequest, "Invalid email or password")
+		return
+	}
+
+	data, err := h.service.SignIn(c.Request.Context(), SignInInput{
+		Email:     req.Email,
+		Password:  req.Password,
+		IP:        middleware.GetStringRequestIP(c),
+		Location:  middleware.GetStringRequestLocation(c),
+		UserAgent: middleware.GetStringRequestUA(c),
+	})
+	if err != nil {
+		if errors.Is(err, ErrInvalidCredentials) {
+			response.Error(c, http.StatusUnauthorized, "Invalid email or password")
+			return
+		}
+
+		response.Error(c, http.StatusInternalServerError, "Failed to sign in")
+		return
+	}
+
+	msg := "MFA verification required"
+	if data.Flow == signInFlowAccessGranted {
+		http.SetCookie(c.Writer, &http.Cookie{ // #nosec G124 -- Secure is off only in development, where the API runs on plain http
+			Name:     refreshCookieName,
+			Value:    data.RefreshToken,
+			Path:     refreshCookiePath,
+			MaxAge:   int(refreshTokenExpiry.Seconds()),
+			HttpOnly: true,
+			Secure:   h.secureCookies,
+			SameSite: http.SameSiteLaxMode,
+		})
+		msg = "Signed in successfully"
+	}
+
+	response.Success(c, msg, data)
+}
+
 func (h *handler) HandleResetPasswordInit(c *gin.Context) {
 	var req resetPasswordInitRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -202,6 +261,7 @@ func (h *handler) HandleResetPasswordInit(c *gin.Context) {
 	input := ResetPasswordInitInput{
 		Email:     req.Email,
 		IP:        middleware.GetStringRequestIP(c),
+		Location:  middleware.GetStringRequestLocation(c),
 		UserAgent: middleware.GetStringRequestUA(c),
 	}
 
@@ -257,6 +317,7 @@ func (h *handler) HandleResetPasswordComplete(c *gin.Context) {
 		RID:       req.RID,
 		Password:  req.Password,
 		IP:        middleware.GetStringRequestIP(c),
+		Location:  middleware.GetStringRequestLocation(c),
 		UserAgent: middleware.GetStringRequestUA(c),
 	}
 

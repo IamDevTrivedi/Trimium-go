@@ -23,6 +23,7 @@ func validEnvValues(geoIPPath string) map[string]string {
 		"BACKEND_URL":           "http://localhost:8080",
 		"FRONTEND_LANDER_URL":   "http://localhost:3000",
 		"FRONTEND_APP_URL":      "http://localhost:3001",
+		"ACCESS_TOKEN_SECRET":   "access-token-secret-for-config-tests",
 		"SMTP_HOST":             "127.0.0.1",
 		"SMTP_PORT":             "587",
 		"SMTP_USERNAME":         "smtp-user",

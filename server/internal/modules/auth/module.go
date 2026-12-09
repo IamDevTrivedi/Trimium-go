@@ -7,11 +7,11 @@ import (
 	"server/internal/queue"
 )
 
-func Register(router gin.IRouter, frontendAppURL string, redis *database.Redis, mongo *database.Mongo, queue queue.Queue) {
+func Register(router gin.IRouter, frontendAppURL, accessTokenSecret string, secureCookies bool, redis *database.Redis, mongo *database.Mongo, queue queue.Queue) {
 	repo := NewRepository(redis, mongo)
-	svc := NewService(repo, queue, frontendAppURL)
-	h := NewHandler(svc)
-	signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL := NewRateLimiters(redis)
+	svc := NewService(repo, queue, frontendAppURL, accessTokenSecret)
+	h := NewHandler(svc, secureCookies)
+	signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL := NewRateLimiters(redis)
 
-	RegisterRoutes(router, signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL, h)
+	RegisterRoutes(router, signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL, h)
 }

@@ -15,13 +15,14 @@ import (
 )
 
 type user struct {
-	FirstName    string `bson:"first_name"`
-	LastName     string `bson:"last_name"`
-	Email        string `bson:"email"`
-	Username     string `bson:"username"`
-	PasswordHash string `bson:"password_hash"`
-	CreatedAt    int64  `bson:"created_at"`
-	UpdatedAt    int64  `bson:"updated_at"`
+	ID           string
+	FirstName    string
+	LastName     string
+	Email        string
+	Username     string
+	PasswordHash string
+	CreatedAt    int64
+	UpdatedAt    int64
 }
 
 type signUpCID struct {
@@ -36,6 +37,73 @@ type resetRID struct {
 	UA    string `json:"UA"`
 }
 
+type mfa struct {
+	DeviceName string
+	VerifiedAt int64
+}
+
+type session struct {
+	ID           string
+	UserID       string
+	UserAgent    string
+	IP           string
+	Geolocation  string
+	AbsExpiry    int64
+	CreatedAt    int64
+	LastActiveAt int64
+}
+
+type refreshToken struct {
+	SessionID string
+	TokenHash string
+	CreatedAt int64
+	ExpiresAt int64
+}
+
+// The MongoDB form of the records above. Only the repository works with these.
+type userDocument struct {
+	ID           bson.ObjectID `bson:"_id"`
+	FirstName    string        `bson:"first_name"`
+	LastName     string        `bson:"last_name"`
+	Email        string        `bson:"email"`
+	Username     string        `bson:"username"`
+	PasswordHash string        `bson:"password_hash"`
+	CreatedAt    int64         `bson:"created_at"`
+	UpdatedAt    int64         `bson:"updated_at"`
+}
+
+type mfaDocument struct {
+	ID              bson.ObjectID `bson:"_id"`
+	UserID          bson.ObjectID `bson:"user_id"`
+	DeviceName      string        `bson:"device_name"`
+	EncryptedSecret string        `bson:"encrypted_secret"`
+	CreatedAt       int64         `bson:"created_at"`
+	VerifiedAt      *int64        `bson:"verified_at"`
+}
+
+type sessionDocument struct {
+	ID            bson.ObjectID `bson:"_id"`
+	UserID        bson.ObjectID `bson:"user_id"`
+	UserAgent     string        `bson:"useragent"`
+	IP            string        `bson:"ip"`
+	Geolocation   string        `bson:"geolocation"`
+	AbsExpiry     int64         `bson:"abs_expiry"`
+	CreatedAt     int64         `bson:"created_at"`
+	LastActiveAt  int64         `bson:"last_active_at"`
+	RevokedAt     *int64        `bson:"revoked_at"`
+	RevokedReason *string       `bson:"revoked_reason"`
+}
+
+type refreshTokenDocument struct {
+	ID         bson.ObjectID  `bson:"_id"`
+	SessionID  bson.ObjectID  `bson:"session_id"`
+	TokenHash  string         `bson:"token_hash"`
+	CreatedAt  int64          `bson:"created_at"`
+	ExpiresAt  int64          `bson:"expires_at"`
+	UsedAt     *int64         `bson:"used_at"`
+	ReplacedBy *bson.ObjectID `bson:"replaced_by"`
+}
+
 type Repository interface {
 	GetUserByEmail(ctx context.Context, email string) (*user, error)
 	StoreSignUpCID(ctx context.Context, cid string, record signUpCID, ttl time.Duration) error
@@ -45,6 +113,10 @@ type Repository interface {
 	DeleteVerifiedSignUpCID(ctx context.Context, cid string) error
 	UsernameExists(ctx context.Context, username string) (bool, error)
 	CreateUser(ctx context.Context, u user) error
+	GetMFAByUserID(ctx context.Context, userID string) (*mfa, error)
+	NewSessionID() string
+	CreateRefreshToken(ctx context.Context, token refreshToken) error
+	CreateSession(ctx context.Context, s session) error
 	UpdateUserPassword(ctx context.Context, email, passwordHash string, updatedAt int64) error
 	StoreResetRID(ctx context.Context, rid string, record resetRID, ttl time.Duration) error
 	GetResetRID(ctx context.Context, rid string) (*resetRID, error)
@@ -65,9 +137,9 @@ func NewRepository(redis *database.Redis, mongo *database.Mongo) Repository {
 
 // GetUserByEmail returns a nil user when no account uses the email address.
 func (r *repository) GetUserByEmail(ctx context.Context, email string) (*user, error) {
-	var u user
+	var doc userDocument
 
-	err := r.mongo.Collection(usersCollection).FindOne(ctx, bson.M{"email": email}).Decode(&u)
+	err := r.mongo.Collection(usersCollection).FindOne(ctx, bson.M{"email": email}).Decode(&doc)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return nil, nil
 	}
@@ -75,7 +147,16 @@ func (r *repository) GetUserByEmail(ctx context.Context, email string) (*user, e
 		return nil, fmt.Errorf("auth: get user by email: %w", err)
 	}
 
-	return &u, nil
+	return &user{
+		ID:           doc.ID.Hex(),
+		FirstName:    doc.FirstName,
+		LastName:     doc.LastName,
+		Email:        doc.Email,
+		Username:     doc.Username,
+		PasswordHash: doc.PasswordHash,
+		CreatedAt:    doc.CreatedAt,
+		UpdatedAt:    doc.UpdatedAt,
+	}, nil
 }
 
 func (r *repository) UsernameExists(ctx context.Context, username string) (bool, error) {
@@ -88,8 +169,100 @@ func (r *repository) UsernameExists(ctx context.Context, username string) (bool,
 }
 
 func (r *repository) CreateUser(ctx context.Context, u user) error {
-	if _, err := r.mongo.Collection(usersCollection).InsertOne(ctx, u); err != nil {
+	doc := userDocument{
+		ID:           bson.NewObjectID(),
+		FirstName:    u.FirstName,
+		LastName:     u.LastName,
+		Email:        u.Email,
+		Username:     u.Username,
+		PasswordHash: u.PasswordHash,
+		CreatedAt:    u.CreatedAt,
+		UpdatedAt:    u.UpdatedAt,
+	}
+
+	if _, err := r.mongo.Collection(usersCollection).InsertOne(ctx, doc); err != nil {
 		return fmt.Errorf("auth: create user: %w", err)
+	}
+
+	return nil
+}
+
+// GetMFAByUserID returns the user's MFA device, or nil when the user has none.
+func (r *repository) GetMFAByUserID(ctx context.Context, userID string) (*mfa, error) {
+	id, err := objectIDFromHex(userID)
+	if err != nil {
+		return nil, err
+	}
+
+	var doc mfaDocument
+
+	err = r.mongo.Collection(mfaCollection).FindOne(ctx, bson.M{"user_id": id}).Decode(&doc)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("auth: get mfa by user id: %w", err)
+	}
+
+	record := &mfa{
+		DeviceName: doc.DeviceName,
+	}
+	if doc.VerifiedAt != nil {
+		record.VerifiedAt = *doc.VerifiedAt
+	}
+
+	return record, nil
+}
+
+func (r *repository) NewSessionID() string {
+	return bson.NewObjectID().Hex()
+}
+
+func (r *repository) CreateRefreshToken(ctx context.Context, token refreshToken) error {
+	sessionID, err := objectIDFromHex(token.SessionID)
+	if err != nil {
+		return err
+	}
+
+	doc := refreshTokenDocument{
+		ID:        bson.NewObjectID(),
+		SessionID: sessionID,
+		TokenHash: token.TokenHash,
+		CreatedAt: token.CreatedAt,
+		ExpiresAt: token.ExpiresAt,
+	}
+
+	if _, err := r.mongo.Collection(refreshTokensCollection).InsertOne(ctx, doc); err != nil {
+		return fmt.Errorf("auth: create refresh token: %w", err)
+	}
+
+	return nil
+}
+
+func (r *repository) CreateSession(ctx context.Context, s session) error {
+	id, err := objectIDFromHex(s.ID)
+	if err != nil {
+		return err
+	}
+
+	userID, err := objectIDFromHex(s.UserID)
+	if err != nil {
+		return err
+	}
+
+	doc := sessionDocument{
+		ID:           id,
+		UserID:       userID,
+		UserAgent:    s.UserAgent,
+		IP:           s.IP,
+		Geolocation:  s.Geolocation,
+		AbsExpiry:    s.AbsExpiry,
+		CreatedAt:    s.CreatedAt,
+		LastActiveAt: s.LastActiveAt,
+	}
+
+	if _, err := r.mongo.Collection(sessionsCollection).InsertOne(ctx, doc); err != nil {
+		return fmt.Errorf("auth: create session: %w", err)
 	}
 
 	return nil
@@ -110,6 +283,15 @@ func (r *repository) UpdateUserPassword(ctx context.Context, email, passwordHash
 	}
 
 	return nil
+}
+
+func objectIDFromHex(hex string) (bson.ObjectID, error) {
+	id, err := bson.ObjectIDFromHex(hex)
+	if err != nil {
+		return bson.ObjectID{}, fmt.Errorf("auth: parse object id: %w", err)
+	}
+
+	return id, nil
 }
 
 func (r *repository) StoreSignUpCID(ctx context.Context, cid string, record signUpCID, ttl time.Duration) error {

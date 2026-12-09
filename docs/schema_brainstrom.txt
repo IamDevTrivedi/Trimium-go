@@ -1,29 +1,49 @@
-_id            ObjectId
-first_name     string   (non-empty)
-last_name      string   (non-empty)
-email          string   (lowercased, trimmed, regex-validated; UNIQUE index)
-username       string   (lowercased + "_" + num)
-password_hash  string   (argon2id; salt and params embedded)
-created_at     int      (epoch ms)
-updated_at     int      (epoch ms)
+---
+Table: users
+---
+_id            ObjectId   (PK)
+first_name     string     (non-empty)
+last_name      string     (non-empty)
+email          string     (lowercased, trimmed, regex-validated; UNIQUE index)
+username       string     (lowercased + "_" + num; UNIQUE index)
+password_hash  string     (argon2id; salt and params embedded)
+created_at     int        (epoch ms)
+updated_at     int        (epoch ms; set on every write)
 
-_id                  ObjectId     (the "sid")
-user_id              ObjectId     (-> users._id)
-useragent            object       { raw, browser, os, device_type }
-ip                   string       (login IP)
-geolocation          object       { country, city }
-status               string       (active | revoked)
-absolute_expires_at  int          (hard cap, epoch ms)
-created_at           int          (login time)
-last_active_at       int          (updated on each successful refresh)
-revoked_at           int | null
-revoked_reason       string | null
-                     (logout | user_revoked | reuse_detected | password_change | admin | evicted)
 
-_id          ObjectId
-session_id   ObjectId        (-> sessions._id)
-token_hash   string          (SHA-256 hex of the raw token; UNIQUE index)
-created_at   int
-expires_at   int             (min(created_at + TOKEN_TTL, session.absolute_expires_at))
-used_at      int | null      (null = current live token; non-null = spent)
-replaced_by  ObjectId | null (successor token; audit only)
+---
+Table: mfa
+---
+_id                ObjectId   (PK)
+user_id            ObjectId   (-> users._id; index)
+device_name        string     (user label, e.g. "Pixel 8 Authenticator")
+encrypted_secret   string     (TOTP secret, AES-256-GCM; key held in KMS/env, never in DB)
+created_at         int        (epoch ms)
+verified_at        int        (epoch ms)
+
+
+---
+Table: sessions
+---
+_id              ObjectId   (the "sid"; PK)
+user_id          ObjectId   (-> users._id; compound index)
+useragent        string     (readble UA)
+ip               string     (login IP)
+geolocation      string     (e.g. "IN, Mumbai"; derived from IP at login)
+abs_expiry       int        (hard cap, epoch ms; refresh fails after this)
+created_at       int        (login time, epoch ms)
+last_active_at   int        (updated on each successful refresh)
+revoked_at       int|null   (epoch ms; null while alive)
+revoked_reason   string|null    (logout | user_revoked | reuse_detected | password_change | evicted; empty while alive)
+
+
+---
+Table: refresh_tokens
+---
+_id            ObjectId        (PK)
+session_id     ObjectId        (-> sessions._id; index)
+token_hash     string          (SHA-256 hex of raw token; UNIQUE index)
+created_at     int             (epoch ms)
+expires_at     int             (min(created_at + TOKEN_TTL, session.abs_expiry); TTL index for cleanup)
+used_at        int|null        (null = live token; non-null = spent)
+replaced_by    ObjectId|null   (successor token; audit only)

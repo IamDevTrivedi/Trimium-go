@@ -15,7 +15,20 @@ const passwordResetCompletionTTL = 10 * time.Minute
 
 const passwordResetEmailCooldown = 1 * time.Minute
 
+const signInFlowShowMFA = "SHOW_MFA_PAGE"
+const signInFlowAccessGranted = "ACCESS_GRANTED"
+
+const accessTokenExpiry = 15 * time.Minute
+const refreshTokenExpiry = 7 * 24 * time.Hour
+const sessionAbsoluteExpiry = 30 * 24 * time.Hour
+
+const dummyPassword = "dummy-password"
+const refreshTokenByteLength = 32
+
 const usersCollection = "users"
+const mfaCollection = "mfa"
+const sessionsCollection = "sessions"
+const refreshTokensCollection = "refresh_tokens"
 
 const nonVerifiedCIDKeyPrefix = "signup:cid:" + nonVerified + ":"
 const verifiedCIDKeyPrefix = "signup:cid:" + verified + ":"
@@ -24,6 +37,9 @@ const nonVerifiedRIDKeyPrefix = "reset:rid:" + nonVerified + ":"
 const verifiedRIDKeyPrefix = "reset:rid:" + verified + ":"
 
 const passwordResetEmailCooldownKeyPrefix = "reset:email:cooldown:"
+
+const refreshCookieName = "refresh_token"
+const refreshCookiePath = "/api/v1/auth"
 
 const (
 	minNameLength     = 1

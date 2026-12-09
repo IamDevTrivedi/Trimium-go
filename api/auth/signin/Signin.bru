@@ -1,0 +1,156 @@
+meta {
+  name: Signin
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{appURL}}/api/v1/auth/signin
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "john.doe@example.com",
+    "password": "Prime@12345"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response grants access", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("Signed in successfully");
+    expect(body.metadata.flow).to.equal("ACCESS_GRANTED");
+    expect(body.metadata.access_token).to.be.a("string").and.not.empty;
+    expect(body.metadata.device_name).to.be.undefined;
+  });
+  
+  test("refresh token cookie is set", function() {
+    const setCookie = String(res.headers["set-cookie"]);
+    expect(setCookie).to.include("refresh_token=");
+    expect(setCookie).to.include("HttpOnly");
+  });
+}
+
+docs {
+  # Sign In
+  
+  Signs a user in with an email address and a password. The response is identical for an unknown email and a wrong password, so it cannot be used to probe which emails have accounts.
+  
+  ## Request
+  - **Method:** `POST`
+  - **Endpoint:** `/api/v1/auth/signin`
+  - **Authentication:** None
+  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:signin:<ip>`)
+  
+  ## Request Body
+  | Field | Type | Required | Description |
+  |---|---|---|---|
+  | `email` | `string` | Yes | Valid email address. Must be lowercase and must not contain `+` (no aliases). |
+  | `password` | `string` | Yes | Non-empty, at most 128 characters. |
+  
+  ```json
+  {
+    "email": "john.doe@example.com",
+    "password": "S3curePassw0rd!"
+  }
+  ```
+  
+  ## Behaviour
+  1. The email and the password are checked against the rules above.
+  2. The user is looked up by email in the `users` collection.
+  3. **The email is not registered:** a hardcoded dummy password is hashed with Argon2id, only so that this case takes as long as a wrong password. The request is rejected.
+  4. **The password does not match:** the request is rejected with the same response.
+  5. **MFA is enabled** (the user's `mfa` document exists and its `verified_at` is set): the response asks for the MFA page. Nothing is stored, no cookie is set and no email is sent. An account has at most one MFA device by design.
+  6. **MFA is not enabled:** a refresh token and a session are created, an access token is issued and a sign-in acknowledgement email is queued.
+  
+  What step 6 writes, in this order:
+  
+  - `refresh_tokens`: one document. `token_hash` is the SHA-256 hex of the refresh token. `expires_at` is `created_at` + 7 days, capped at the session `abs_expiry`. `used_at` and `replaced_by` are `null`.
+  - `sessions`: one document with the IP address, location and device of this request. `abs_expiry` is `created_at` + 30 days. `last_active_at` equals `created_at`. `revoked_at` and `revoked_reason` are `null`.
+  
+  | Lifetime | Value | Constant |
+  |---|---|---|
+  | Access token | 15 minutes | `accessTokenExpiry` |
+  | Refresh token | 7 days | `refreshTokenExpiry` |
+  | Session (hard cap) | 30 days | `sessionAbsoluteExpiry` |
+  
+  ## Access Token
+  A JWT signed with HS256 using `ACCESS_TOKEN_SECRET`.
+  
+  | Claim | Value |
+  |---|---|
+  | `sub` | `users._id` |
+  | `sid` | `sessions._id` |
+  | `iat` | Issue time, epoch seconds |
+  | `exp` | Expiry time, epoch seconds |
+  
+  ## Cookie
+  Set only when access is granted. The refresh token never appears in the JSON body.
+  
+  ```http
+  Set-Cookie: refresh_token=<token>; Path=/api/v1/auth; Max-Age=604800; HttpOnly; SameSite=Lax
+  ```
+  
+  In production `Secure` is added.
+  
+  ## Email
+  When access is granted, a "New sign-in to your Trimium account" email is queued to the account owner with the IP address, location and device of this request. It is not sent when MFA is required. A failed email does not fail the request.
+  
+  ## Responses
+  - **200 OK (MFA enabled):** The client shows the MFA page for the named device.
+    ```json
+    {
+      "success": true,
+      "msg": "MFA verification required",
+      "metadata": {
+        "device_name": "Pixel 8 Authenticator",
+        "flow": "SHOW_MFA_PAGE"
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+  - **200 OK (access granted):** The access token goes in the `Authorization` header of later requests.
+    ```json
+    {
+      "success": true,
+      "msg": "Signed in successfully",
+      "metadata": {
+        "flow": "ACCESS_GRANTED",
+        "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NzUxYTNiOWMyZDRlNWY2MDcxODI5M2EiLCJzaWQiOiI2NzUxYTNiOWMyZDRlNWY2MDcxODI5M2IiLCJpYXQiOjE3MzI1NTA0MDAsImV4cCI6MTczMjU1MTMwMH0.9K4kG8bZxQvQzY7rTqMmYvG3oQ2Z9v2aVhBZm2mSxTs"
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), the email breaks its rule (`Email aliases are not allowed`, `Email must be lowercase`, `Invalid email address`), or the password is empty or longer than 128 characters (`Invalid email or password`).
+    ```json
+    {
+      "success": false,
+      "msg": "Email must be lowercase",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **401 Unauthorized:** No account has this email, or the password is wrong. Both cases return the same response.
+    ```json
+    {
+      "success": false,
+      "msg": "Invalid email or password",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** A dependency failed (`Failed to sign in`).
+}

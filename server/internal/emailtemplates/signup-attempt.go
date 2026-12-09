@@ -10,6 +10,7 @@ type SignUpAttemptData struct {
 	LastName  string
 	Email     string
 	IP        string
+	Location  string
 	UserAgent string
 }
 
@@ -54,6 +55,10 @@ var signUpAttemptTemplate = template.Must(template.New("signup-attempt").Parse(`
                   <tr>
                     <td style="padding:2px 0;color:#6b7280;width:90px;">IP Address:</td>
                     <td style="padding:2px 0;font-weight:500;">{{.IP}}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:2px 0;color:#6b7280;">Location:</td>
+                    <td style="padding:2px 0;font-weight:500;">{{.Location}}</td>
                   </tr>
                   <tr>
                     <td style="padding:2px 0;color:#6b7280;">Device:</td>
