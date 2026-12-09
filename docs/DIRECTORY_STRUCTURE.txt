@@ -8,16 +8,17 @@
 ├── README.md
 ├── api
 │   ├── auth
+│   │   ├── Check Username Availability.bru
 │   │   ├── folder.bru
 │   │   ├── reset-password
+│   │   │   ├── Complete Reset Password.bru
 │   │   │   ├── Init Reset Password.bru
-│   │   │   ├── Reset Password.bru
-│   │   │   ├── Verify OTP.bru
+│   │   │   ├── Verify Reset Password.bru
 │   │   │   └── folder.bru
 │   │   └── signup
 │   │       ├── Create User.bru
 │   │       ├── Init Signup.bru
-│   │       ├── Verify OTP.bru
+│   │       ├── Verify Signup.bru
 │   │       └── folder.bru
 │   ├── bruno.json
 │   ├── environments
@@ -80,10 +81,10 @@
 │       │   ├── redis.go
 │       │   └── redis_test.go
 │       ├── emailtemplates
-│       │   ├── reset-password-otp.go
-│       │   ├── reset_password_otp_test.go
-│       │   ├── signup-otp.go
-│       │   └── signup_otp_test.go
+│       │   ├── password-reset-acknowledgement.go
+│       │   ├── password-reset.go
+│       │   ├── signup-attempt.go
+│       │   └── signup-verify.go
 │       ├── logger
 │       │   ├── logger.go
 │       │   └── logger_test.go
@@ -107,16 +108,11 @@
 │       │   ├── auth
 │       │   │   ├── constant.go
 │       │   │   ├── handler.go
-│       │   │   ├── handler_test.go
 │       │   │   ├── module.go
 │       │   │   ├── ratelimiter.go
-│       │   │   ├── ratelimiter_test.go
 │       │   │   ├── repository.go
-│       │   │   ├── repository_test.go
 │       │   │   ├── route.go
-│       │   │   ├── route_test.go
-│       │   │   ├── service.go
-│       │   │   └── service_test.go
+│       │   │   └── service.go
 │       │   ├── health
 │       │   │   ├── handler.go
 │       │   │   ├── handler_test.go
@@ -161,4 +157,4 @@
 │           └── email_test.go
 └── skills-lock.json
 
-38 directories, 124 files
+38 directories, 120 files
