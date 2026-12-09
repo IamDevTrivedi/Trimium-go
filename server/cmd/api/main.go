@@ -161,11 +161,13 @@ func run() error {
 		),
 	)
 
+	authGuard := middleware.AuthGuard(middleware.AuthGuardConfig{AccessTokenSecret: cfg.AccessTokenSecret})
+
 	// registering routes
 	root.Register(router, redisStore, mongoStore, taskQueue)
 	health.Register(router, redisStore, mongoStore, taskQueue)
-	auth.Register(router, cfg.FrontendAppURL, cfg.AccessTokenSecret, cfg.AppEnv == "production", redisStore, mongoStore, taskQueue)
-	user.Register(router, middleware.AuthGuard(middleware.AuthGuardConfig{AccessTokenSecret: cfg.AccessTokenSecret}), redisStore, mongoStore)
+	auth.Register(router, authGuard, cfg.FrontendAppURL, cfg.AccessTokenSecret, cfg.MFAEncryptionKey, cfg.AppEnv == "production", redisStore, mongoStore, taskQueue)
+	user.Register(router, authGuard, redisStore, mongoStore)
 
 	// starting the HTTP server
 	srv := &http.Server{

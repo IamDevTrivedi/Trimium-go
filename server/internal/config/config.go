@@ -20,6 +20,7 @@ type Config struct {
 	FrontendLanderURL   string        `env:"FRONTEND_LANDER_URL,required,notEmpty" validate:"http_url"`
 	BackendURL          string        `env:"BACKEND_URL,required,notEmpty"       validate:"http_url"`
 	AccessTokenSecret   string        `env:"ACCESS_TOKEN_SECRET,required,notEmpty" validate:"min=32"`
+	MFAEncryptionKey    string        `env:"MFA_ENCRYPTION_KEY,required,notEmpty" validate:"min=32"`
 	SMTPHost            string        `env:"SMTP_HOST,required,notEmpty"     validate:"hostname|ip"`
 	SMTPPort            int           `env:"SMTP_PORT,required,notEmpty"     validate:"min=1,max=65535"`
 	SMTPUsername        string        `env:"SMTP_USERNAME,required"`

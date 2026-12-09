@@ -43,6 +43,15 @@ const passwordResetEmailCooldownKeyPrefix = "reset:email:cooldown:"
 const refreshCookieName = "refresh_token"
 const refreshCookiePath = "/api/v1/auth"
 
+const mfaEnrollmentTTL = 10 * time.Minute
+
+const mfaIssuer = "Trimium"
+
+const recoveryCodeCount = 8
+const recoveryCodeLength = 10
+
+const maxMFADeviceNameLength = 50
+
 const (
 	minNameLength     = 1
 	maxNameLength     = 50

@@ -19,12 +19,15 @@ const (
 
 	refreshRateLimitPerMinute = 50
 
+	mfaInitRateLimitPerMinute   = 50
+	mfaVerifyRateLimitPerMinute = 50
+
 	resetPasswordInitRateLimitPerMinute     = 50
 	resetPasswordVerifyRateLimitPerMinute   = 50
 	resetPasswordCompleteRateLimitPerMinute = 50
 )
 
-func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, refreshRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL gin.HandlerFunc) {
+func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, refreshRL, mfaInitRL, mfaVerifyRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL gin.HandlerFunc) {
 	signUpInitRL = middleware.RateLimiter(middleware.RateLimiterConfig{
 		Client: store.Client(),
 		Limit:  signUpInitRateLimitPerMinute,
@@ -79,6 +82,24 @@ func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signU
 		},
 	})
 
+	mfaInitRL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  mfaInitRateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "auth:mfa:init:" + middleware.GetRequestIP(c)
+		},
+	})
+
+	mfaVerifyRL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  mfaVerifyRateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "auth:mfa:verify:" + middleware.GetRequestIP(c)
+		},
+	})
+
 	resetPasswordInitRL = middleware.RateLimiter(middleware.RateLimiterConfig{
 		Client: store.Client(),
 		Limit:  resetPasswordInitRateLimitPerMinute,
@@ -106,5 +127,5 @@ func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signU
 		},
 	})
 
-	return signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, refreshRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL
+	return signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, refreshRL, mfaInitRL, mfaVerifyRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL
 }

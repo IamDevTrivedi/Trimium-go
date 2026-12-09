@@ -1,0 +1,114 @@
+meta {
+  name: Verify MFA
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{appURL}}/api/v1/auth/mfa/verify
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "code": "941926"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response returns 8 recovery codes", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("MFA enabled successfully");
+    expect(body.metadata.recovery_codes).to.be.an("array").with.lengthOf(8);
+    body.metadata.recovery_codes.forEach(function(code) {
+      expect(code).to.be.a("string").and.to.have.lengthOf(10);
+    });
+  });
+}
+
+docs {
+  # Verify MFA
+  
+  Completes the MFA setup. Checks a 6-digit code from the user's authenticator against the secret issued by `Init MFA`. On success MFA is on and 8 recovery codes are returned once.
+  
+  ## Request
+  - **Method:** `POST`
+  - **Endpoint:** `/api/v1/auth/mfa/verify`
+  - **Authentication:** `Authorization: Bearer <access token>` from `Signin` or `Refresh`
+  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:mfa:verify:<ip>`)
+  
+  ## Request Body
+  | Field | Type | Required | Description |
+  |---|---|---|---|
+  | `code` | `string` | Yes | The current 6-digit code of the authenticator. |
+  
+  ```json
+  {
+    "code": "123456"
+  }
+  ```
+  
+  ## Behaviour
+  1. `AuthGuard` verifies the access token.
+  2. The `mfa` record of the user is loaded. Missing: `400 MFA setup has not started`. Verified: `409 MFA is already enabled`.
+  3. The request must arrive within 10 minutes of the `Init MFA` that created the current secret. Otherwise: `400 MFA setup has expired, start again`.
+  4. The secret is decrypted and the code is checked with TOTP: HMAC-SHA1, 6 digits, 30-second steps. The codes of the previous and the next step are accepted. A wrong code gives `400 Invalid authentication code`.
+  5. Eight recovery codes are generated. Each has 10 characters from an alphabet without `0`, `O`, `1`, `I` and `L`.
+  6. One update, which only matches while `verified_at` is 0, sets `verified_at` = now and stores the SHA-256 hex of every recovery code in `recovery_codes`. If no record matched, another request verified first: `409`.
+  7. The 8 recovery codes are returned in clear.
+  8. A "MFA is now enabled on your Trimium account" email is queued to the account owner with the IP address, location and device of this request. A failed email does not fail the request.
+  
+  Nothing is changed when any check fails.
+  
+  ## Responses
+  - **200 OK:** MFA is on. The recovery codes are shown once and cannot be requested again.
+    ```json
+    {
+      "success": true,
+      "msg": "MFA enabled successfully",
+      "metadata": {
+        "recovery_codes": [
+          "K7M2XQ9RTP",
+          "B4N8WCH6ZE",
+          "F2JV5YD3SA",
+          "H9QX7KRT4M",
+          "P3C6ZBG2ND",
+          "T8RW4EF7YU",
+          "A5NX9MQ1KP",
+          "E2HS6VD8JC"
+        ]
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), the code is not 6 digits (`Authentication code must be 6 digits`), there is no setup (`MFA setup has not started`), the setup is older than 10 minutes (`MFA setup has expired, start again`), or the code is wrong (`Invalid authentication code`).
+    ```json
+    {
+      "success": false,
+      "msg": "Invalid authentication code",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **401 Unauthorized:** No or bad access token (from `AuthGuard`), or the account behind the token no longer exists (`User not found`).
+  - **409 Conflict:** MFA was already enabled (`MFA is already enabled`).
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** A dependency failed (`Failed to verify MFA code`).
+  
+  ## Notes
+  - The code has to be live. Add the `mfaSecret` variable to an authenticator app, or run `oathtool --totp -b <secret>`, and put the 6 digits into the body right before sending.
+  - From now on `Signin` answers with `SHOW_MFA_PAGE` for this account.
+  - There is no endpoint to turn MFA off yet. To run this flow again, delete the document of the user in the `mfa` collection in Mongo Express (`{{mongoExpressURL}}`), then start with `Init MFA`.
+}

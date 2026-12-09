@@ -22,6 +22,8 @@ type Handler interface {
 	HandleCheckUsernameAvailability(c *gin.Context)
 	HandleSignIn(c *gin.Context)
 	HandleRefresh(c *gin.Context)
+	HandleMFAInit(c *gin.Context)
+	HandleMFAVerify(c *gin.Context)
 	HandleResetPasswordInit(c *gin.Context)
 	HandleResetPasswordVerify(c *gin.Context)
 	HandleResetPasswordComplete(c *gin.Context)
@@ -68,6 +70,14 @@ type resetPasswordVerifyRequest struct {
 type resetPasswordCompleteRequest struct {
 	RID      string `json:"rid"`
 	Password string `json:"password"`
+}
+
+type mfaInitRequest struct {
+	DeviceName string `json:"device_name"`
+}
+
+type mfaVerifyRequest struct {
+	Code string `json:"code"`
 }
 
 var (
@@ -289,6 +299,77 @@ func (h *handler) HandleRefresh(c *gin.Context) {
 	response.Success(c, "Access token refreshed successfully", data)
 }
 
+func (h *handler) HandleMFAInit(c *gin.Context) {
+	var req mfaInitRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if !isValidMFADeviceName(req.DeviceName) {
+		response.Error(c, http.StatusBadRequest, fmt.Sprintf("Device name must be 1-%d characters", maxMFADeviceNameLength))
+		return
+	}
+
+	data, err := h.service.MFAInit(c.Request.Context(), MFAInitInput{
+		UserID:     middleware.GetRequestUserID(c),
+		DeviceName: req.DeviceName,
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrMFAAlreadyEnabled):
+			response.Error(c, http.StatusConflict, "MFA is already enabled")
+		case errors.Is(err, ErrUserNotFound):
+			response.Error(c, http.StatusUnauthorized, "User not found")
+		default:
+			response.Error(c, http.StatusInternalServerError, "Failed to start MFA setup")
+		}
+		return
+	}
+
+	response.Success(c, "MFA setup started successfully", data)
+}
+
+func (h *handler) HandleMFAVerify(c *gin.Context) {
+	var req mfaVerifyRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if !isValidMFACode(req.Code) {
+		response.Error(c, http.StatusBadRequest, "Authentication code must be 6 digits")
+		return
+	}
+
+	data, err := h.service.MFAVerify(c.Request.Context(), MFAVerifyInput{
+		UserID:    middleware.GetRequestUserID(c),
+		Code:      req.Code,
+		IP:        middleware.GetStringRequestIP(c),
+		Location:  middleware.GetStringRequestLocation(c),
+		UserAgent: middleware.GetStringRequestUA(c),
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrMFAAlreadyEnabled):
+			response.Error(c, http.StatusConflict, "MFA is already enabled")
+		case errors.Is(err, ErrMFANotStarted):
+			response.Error(c, http.StatusBadRequest, "MFA setup has not started")
+		case errors.Is(err, ErrMFAEnrollmentExpired):
+			response.Error(c, http.StatusBadRequest, "MFA setup has expired, start again")
+		case errors.Is(err, ErrMFAInvalidCode):
+			response.Error(c, http.StatusBadRequest, "Invalid authentication code")
+		case errors.Is(err, ErrUserNotFound):
+			response.Error(c, http.StatusUnauthorized, "User not found")
+		default:
+			response.Error(c, http.StatusInternalServerError, "Failed to verify MFA code")
+		}
+		return
+	}
+
+	response.Success(c, "MFA enabled successfully", data)
+}
+
 func (h *handler) HandleResetPasswordInit(c *gin.Context) {
 	var req resetPasswordInitRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -492,6 +573,29 @@ func isValidPassword(password string) bool {
 	}
 
 	return hasLower && hasUpper && hasDigit && hasSpecial
+}
+
+func isValidMFADeviceName(name string) bool {
+	length := utf8.RuneCountInString(name)
+	if length < 1 || length > maxMFADeviceNameLength {
+		return false
+	}
+
+	return name == strings.TrimSpace(name)
+}
+
+func isValidMFACode(code string) bool {
+	if len(code) != 6 {
+		return false
+	}
+
+	for i := 0; i < len(code); i++ {
+		if code[i] < '0' || code[i] > '9' {
+			return false
+		}
+	}
+
+	return true
 }
 
 func createUserValidationMessage(err error) string {

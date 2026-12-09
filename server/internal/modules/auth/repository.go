@@ -10,6 +10,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"server/internal/database"
 )
@@ -38,8 +39,10 @@ type resetRID struct {
 }
 
 type mfa struct {
-	DeviceName string
-	VerifiedAt int64
+	DeviceName      string
+	EncryptedSecret string
+	CreatedAt       int64
+	VerifiedAt      int64
 }
 
 type session struct {
@@ -110,6 +113,7 @@ type refreshTokenDocument struct {
 
 type Repository interface {
 	GetUserByEmail(ctx context.Context, email string) (*user, error)
+	GetUserByID(ctx context.Context, id string) (*user, error)
 	StoreSignUpCID(ctx context.Context, cid string, record signUpCID, ttl time.Duration) error
 	GetSignUpCID(ctx context.Context, cid string) (*signUpCID, error)
 	MarkSignUpCIDVerified(ctx context.Context, cid string, record signUpCID, ttl time.Duration) error
@@ -118,6 +122,8 @@ type Repository interface {
 	UsernameExists(ctx context.Context, username string) (bool, error)
 	CreateUser(ctx context.Context, u user) error
 	GetMFAByUserID(ctx context.Context, userID string) (*mfa, error)
+	StoreMFADevice(ctx context.Context, userID string, device mfa) error
+	MarkMFAVerified(ctx context.Context, userID string, verifiedAt int64, recoveryCodeHashes []string) (bool, error)
 	GetRefreshTokenByHash(ctx context.Context, tokenHash string) (*refreshToken, error)
 	GetSessionByID(ctx context.Context, sessionID string) (*session, error)
 	NewSessionID() string
@@ -156,6 +162,35 @@ func (r *repository) GetUserByEmail(ctx context.Context, email string) (*user, e
 	}
 	if err != nil {
 		return nil, fmt.Errorf("auth: get user by email: %w", err)
+	}
+
+	return &user{
+		ID:           doc.ID.Hex(),
+		FirstName:    doc.FirstName,
+		LastName:     doc.LastName,
+		Email:        doc.Email,
+		Username:     doc.Username,
+		PasswordHash: doc.PasswordHash,
+		CreatedAt:    doc.CreatedAt,
+		UpdatedAt:    doc.UpdatedAt,
+	}, nil
+}
+
+// GetUserByID returns a nil user when no account has the id.
+func (r *repository) GetUserByID(ctx context.Context, id string) (*user, error) {
+	objectID, err := objectIDFromHex(id)
+	if err != nil {
+		return nil, err
+	}
+
+	var doc userDocument
+
+	err = r.mongo.Collection(usersCollection).FindOne(ctx, bson.M{"_id": objectID}).Decode(&doc)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("auth: get user by id: %w", err)
 	}
 
 	return &user{
@@ -216,13 +251,71 @@ func (r *repository) GetMFAByUserID(ctx context.Context, userID string) (*mfa, e
 	}
 
 	record := &mfa{
-		DeviceName: doc.DeviceName,
+		DeviceName:      doc.DeviceName,
+		EncryptedSecret: doc.EncryptedSecret,
+		CreatedAt:       doc.CreatedAt,
 	}
 	if doc.VerifiedAt != nil {
 		record.VerifiedAt = *doc.VerifiedAt
 	}
 
 	return record, nil
+}
+
+// StoreMFADevice creates the user's MFA record or replaces the unverified one.
+func (r *repository) StoreMFADevice(ctx context.Context, userID string, device mfa) error {
+	id, err := objectIDFromHex(userID)
+	if err != nil {
+		return err
+	}
+
+	_, err = r.mongo.Collection(mfaCollection).UpdateOne(
+		ctx,
+		bson.M{"user_id": id},
+		bson.M{
+			"$set": bson.M{
+				"device_name":      device.DeviceName,
+				"encrypted_secret": device.EncryptedSecret,
+				"created_at":       device.CreatedAt,
+				"verified_at":      0,
+				"recovery_codes":   bson.A{},
+			},
+			"$setOnInsert": bson.M{"_id": bson.NewObjectID()},
+		},
+		options.UpdateOne().SetUpsert(true),
+	)
+	if err != nil {
+		return fmt.Errorf("auth: store mfa device: %w", err)
+	}
+
+	return nil
+}
+
+// MarkMFAVerified sets verified_at and the recovery codes only while MFA is still unverified. It returns false when it was already verified.
+func (r *repository) MarkMFAVerified(ctx context.Context, userID string, verifiedAt int64, recoveryCodeHashes []string) (bool, error) {
+	id, err := objectIDFromHex(userID)
+	if err != nil {
+		return false, err
+	}
+
+	codes := make(bson.A, 0, len(recoveryCodeHashes))
+	for _, hash := range recoveryCodeHashes {
+		codes = append(codes, bson.M{"code_hash": hash, "used_at": nil})
+	}
+
+	err = r.mongo.Collection(mfaCollection).FindOneAndUpdate(
+		ctx,
+		bson.M{"user_id": id, "verified_at": 0},
+		bson.M{"$set": bson.M{"verified_at": verifiedAt, "recovery_codes": codes}},
+	).Err()
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("auth: mark mfa verified: %w", err)
+	}
+
+	return true, nil
 }
 
 // GetRefreshTokenByHash returns a nil record when no token has the hash.

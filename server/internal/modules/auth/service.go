@@ -69,6 +69,28 @@ type RefreshResponse struct {
 	RefreshTokenTTL time.Duration `json:"-"`
 }
 
+type MFAInitInput struct {
+	UserID     string
+	DeviceName string
+}
+
+type MFAInitResponse struct {
+	Secret string `json:"secret"`
+	URL    string `json:"url"`
+}
+
+type MFAVerifyInput struct {
+	UserID    string
+	Code      string
+	IP        string
+	Location  string
+	UserAgent string
+}
+
+type MFAVerifyResponse struct {
+	RecoveryCodes []string `json:"recovery_codes"`
+}
+
 type ResetPasswordInitInput struct {
 	Email     string
 	IP        string
@@ -101,6 +123,11 @@ var (
 	ErrRefreshTokenInvalid = errors.New("auth: refresh token is invalid or expired")
 	ErrRefreshTokenReused  = errors.New("auth: refresh token was already used")
 
+	ErrMFAAlreadyEnabled    = errors.New("auth: mfa is already enabled")
+	ErrMFANotStarted        = errors.New("auth: mfa setup has not started")
+	ErrMFAEnrollmentExpired = errors.New("auth: mfa setup has expired")
+	ErrMFAInvalidCode       = errors.New("auth: mfa code is invalid")
+
 	ErrResetRIDNotFound  = errors.New("auth: reset rid not found")
 	ErrResetRIDMismatch  = errors.New("auth: reset rid does not match the request")
 	ErrPasswordUnchanged = errors.New("auth: new password is the same as the current password")
@@ -114,6 +141,8 @@ type Service interface {
 	CheckUsernameAvailability(ctx context.Context, input CheckUsernameAvailabilityInput) (*UsernameAvailabilityResponse, error)
 	SignIn(ctx context.Context, input SignInInput) (*SignInResponse, error)
 	Refresh(ctx context.Context, input RefreshInput) (*RefreshResponse, error)
+	MFAInit(ctx context.Context, input MFAInitInput) (*MFAInitResponse, error)
+	MFAVerify(ctx context.Context, input MFAVerifyInput) (*MFAVerifyResponse, error)
 	ResetPasswordInit(ctx context.Context, input ResetPasswordInitInput) error
 	ResetPasswordVerify(ctx context.Context, input ResetPasswordVerifyInput) error
 	ResetPasswordComplete(ctx context.Context, input ResetPasswordCompleteInput) error
@@ -124,14 +153,16 @@ type service struct {
 	queue             queue.Queue
 	frontendAppURL    string
 	accessTokenSecret string
+	mfaEncryptionKey  string
 }
 
-func NewService(repo Repository, q queue.Queue, frontendAppURL, accessTokenSecret string) Service {
+func NewService(repo Repository, q queue.Queue, frontendAppURL, accessTokenSecret, mfaEncryptionKey string) Service {
 	return &service{
 		repo:              repo,
 		queue:             q,
 		frontendAppURL:    frontendAppURL,
 		accessTokenSecret: accessTokenSecret,
+		mfaEncryptionKey:  mfaEncryptionKey,
 	}
 }
 
@@ -484,6 +515,131 @@ func (s *service) Refresh(ctx context.Context, input RefreshInput) (*RefreshResp
 		RefreshToken:    token,
 		RefreshTokenTTL: time.Duration(expiresAt-now) * time.Millisecond,
 	}, nil
+}
+
+func (s *service) MFAInit(ctx context.Context, input MFAInitInput) (*MFAInitResponse, error) {
+	existing, err := s.repo.GetMFAByUserID(ctx, input.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("auth: get mfa by user id: %w", err)
+	}
+	if existing != nil && existing.VerifiedAt > 0 {
+		return nil, ErrMFAAlreadyEnabled
+	}
+
+	account, err := s.repo.GetUserByID(ctx, input.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("auth: get user by id: %w", err)
+	}
+	if account == nil {
+		return nil, ErrUserNotFound
+	}
+
+	secret, url, err := crypto.NewTOTPKey(mfaIssuer, account.Email)
+	if err != nil {
+		return nil, fmt.Errorf("auth: generate totp key: %w", err)
+	}
+
+	encryptedSecret, err := crypto.EncryptSecret(secret, s.mfaEncryptionKey)
+	if err != nil {
+		return nil, fmt.Errorf("auth: encrypt totp secret: %w", err)
+	}
+
+	// A setup that was never completed is replaced, so the earlier QR code stops working.
+	err = s.repo.StoreMFADevice(ctx, input.UserID, mfa{
+		DeviceName:      input.DeviceName,
+		EncryptedSecret: encryptedSecret,
+		CreatedAt:       time.Now().UnixMilli(),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return &MFAInitResponse{
+		Secret: secret,
+		URL:    url,
+	}, nil
+}
+
+func (s *service) MFAVerify(ctx context.Context, input MFAVerifyInput) (*MFAVerifyResponse, error) {
+	existing, err := s.repo.GetMFAByUserID(ctx, input.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("auth: get mfa by user id: %w", err)
+	}
+	if existing == nil {
+		return nil, ErrMFANotStarted
+	}
+	if existing.VerifiedAt > 0 {
+		return nil, ErrMFAAlreadyEnabled
+	}
+
+	now := time.Now()
+	if now.UnixMilli() >= existing.CreatedAt+mfaEnrollmentTTL.Milliseconds() {
+		return nil, ErrMFAEnrollmentExpired
+	}
+
+	account, err := s.repo.GetUserByID(ctx, input.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("auth: get user by id: %w", err)
+	}
+	if account == nil {
+		return nil, ErrUserNotFound
+	}
+
+	secret, err := crypto.DecryptSecret(existing.EncryptedSecret, s.mfaEncryptionKey)
+	if err != nil {
+		return nil, fmt.Errorf("auth: decrypt totp secret: %w", err)
+	}
+	if !crypto.VerifyTOTP(input.Code, secret, now) {
+		return nil, ErrMFAInvalidCode
+	}
+
+	codes := make([]string, 0, recoveryCodeCount)
+	hashes := make([]string, 0, recoveryCodeCount)
+	for range recoveryCodeCount {
+		code, err := crypto.NewRecoveryCode(recoveryCodeLength)
+		if err != nil {
+			return nil, fmt.Errorf("auth: generate recovery code: %w", err)
+		}
+		codes = append(codes, code)
+		hashes = append(hashes, crypto.SHA256Hex(code))
+	}
+
+	verified, err := s.repo.MarkMFAVerified(ctx, input.UserID, now.UnixMilli(), hashes)
+	if err != nil {
+		return nil, fmt.Errorf("auth: mark mfa verified: %w", err)
+	}
+	if !verified {
+		return nil, ErrMFAAlreadyEnabled
+	}
+
+	data := &MFAVerifyResponse{
+		RecoveryCodes: codes,
+	}
+
+	// MFA is already on, so a failed notice must not fail the request.
+	subject, htmlBody, err := emailtemplates.MFAEnabledAcknowledgementEmail(emailtemplates.MFAEnabledAcknowledgementData{
+		FirstName:  account.FirstName,
+		LastName:   account.LastName,
+		Email:      account.Email,
+		DeviceName: existing.DeviceName,
+		IP:         input.IP,
+		Location:   input.Location,
+		UserAgent:  input.UserAgent,
+	})
+	if err != nil {
+		logger.Get().Error("auth: render mfa enabled acknowledgement email", "error", err)
+		return data, nil
+	}
+
+	if err := s.queue.SendEmail(ctx, tasks.EmailPayload{
+		ToEmail:  []string{account.Email},
+		Subject:  subject,
+		HTMLBody: htmlBody,
+	}); err != nil {
+		logger.Get().Error("auth: enqueue mfa enabled acknowledgement email", "error", err)
+	}
+
+	return data, nil
 }
 
 func (s *service) ResetPasswordInit(ctx context.Context, input ResetPasswordInitInput) error {
