@@ -3,7 +3,7 @@ name: trimium-dev
 services:
   redis:
     image: redis:8-alpine
-    restart: unless-stopped
+    restart: on-failure
     ports:
       - "5001:6379"
     volumes:
@@ -18,7 +18,7 @@ services:
 
   mongodb:
     image: mongo:7.0.40
-    restart: unless-stopped
+    restart: on-failure
     ports:
       - "5002:27017"
     environment:
@@ -36,7 +36,7 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.31.4
-    restart: unless-stopped
+    restart: on-failure
     ports:
       - "5003:1025"
       - "5004:8025"
@@ -63,7 +63,7 @@ services:
 
   redisinsight:
     image: redis/redisinsight:3.8.0
-    restart: unless-stopped
+    restart: on-failure
     ports:
       - "5005:5540"
     volumes:
@@ -74,7 +74,7 @@ services:
 
   mongo-express:
     image: mongo-express:1.0.2
-    restart: unless-stopped
+    restart: on-failure
     ports:
       - "5006:8081"
     environment:
@@ -92,7 +92,7 @@ services:
 
   asynqmon:
     image: hibiken/asynqmon:latest
-    restart: unless-stopped
+    restart: on-failure
     ports:
       - "5007:5007"
     command:
