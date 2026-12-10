@@ -1,0 +1,154 @@
+meta {
+  name: Signin With MFA
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{appURL}}/api/v1/auth/signin/with-mfa
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "john.doe@example.com",
+    "password": "S3curePassw0rd!",
+    "code": "290462"
+  }
+}
+
+script:post-response {
+  if (res.body && res.body.metadata && res.body.metadata.access_token) {
+    bru.setVar("accessToken", res.body.metadata.access_token);
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response grants access", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("Signed in successfully");
+    expect(body.metadata.flow).to.equal("ACCESS_GRANTED");
+    expect(body.metadata.access_token).to.be.a("string").and.not.empty;
+    expect(body.metadata.device_name).to.be.undefined;
+  });
+  
+  test("refresh token cookie is set", function() {
+    const setCookie = String(res.headers["set-cookie"]);
+    expect(setCookie).to.include("refresh_token=");
+    expect(setCookie).to.include("HttpOnly");
+  });
+}
+
+docs {
+  # Sign In With MFA
+  
+  Signs in a user who has multi-factor authentication enabled. It is the second step for the accounts that `Signin` answers with `SHOW_MFA_PAGE`: the email, the password and a live code from the authenticator go in one request. The response is identical for an unknown email and a wrong password, so it cannot be used to probe which emails have accounts.
+  
+  ## Request
+  - **Method:** `POST`
+  - **Endpoint:** `/api/v1/auth/signin/with-mfa`
+  - **Authentication:** None
+  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:signin:with-mfa:<ip>`)
+  
+  ## Request Body
+  | Field | Type | Required | Description |
+  |---|---|---|---|
+  | `email` | `string` | Yes | Valid email address. Must be lowercase and must not contain `+` (no aliases). |
+  | `password` | `string` | Yes | Non-empty, at most 128 characters. |
+  | `code` | `string` | Yes | The current 6-digit code of the authenticator. |
+  
+  ```json
+  {
+    "email": "john.doe@example.com",
+    "password": "S3curePassw0rd!",
+    "code": "123456"
+  }
+  ```
+  
+  ## Behaviour
+  1. The email, the password and the code are checked against the rules above.
+  2. The user is looked up by email in the `users` collection.
+  3. **The email is not registered:** a hardcoded dummy password is hashed with Argon2id, only so that this case takes as long as a wrong password. The request is rejected.
+  4. **The password does not match:** the request is rejected with the same response.
+  5. **MFA is not enabled** (the user has no `mfa` document, or its `verified_at` is not set): the request is rejected with `409`. Such an account signs in with `Signin`.
+  6. The secret of the `mfa` document is decrypted and the code is checked with TOTP: HMAC-SHA1, 6 digits, 30-second steps. The codes of the previous and the next step are accepted. A wrong code is rejected with `400`.
+  7. A refresh token and a session are created, an access token is issued and a sign-in acknowledgement email is queued, exactly as `Signin` does for an account without MFA.
+  
+  What step 7 writes, in this order:
+  
+  - `refresh_tokens`: one document. `token_hash` is the SHA-256 hex of the refresh token. `expires_at` is `created_at` + 7 days, capped at the session `abs_expiry`. `used_at` and `replaced_by` are `null`.
+  - `sessions`: one document with the IP address, location and device of this request. `abs_expiry` is `created_at` + 30 days. `last_active_at` equals `created_at`. `revoked_at` and `revoked_reason` are `null`.
+  
+  | Lifetime | Value | Constant |
+  |---|---|---|
+  | Access token | 15 minutes | `accessTokenExpiry` |
+  | Refresh token | 7 days | `refreshTokenExpiry` |
+  | Session (hard cap) | 30 days | `sessionAbsoluteExpiry` |
+  
+  Nothing is written when any check fails.
+  
+  ## Access Token
+  A JWT signed with HS256 using `ACCESS_TOKEN_SECRET`.
+  
+  | Claim | Value |
+  |---|---|
+  | `sub` | `users._id` |
+  | `sid` | `sessions._id` |
+  | `iat` | Issue time, epoch seconds |
+  | `exp` | Expiry time, epoch seconds |
+  
+  ## Cookie
+  Always set on success. The refresh token never appears in the JSON body.
+  
+  ```http
+  Set-Cookie: refresh_token=<token>; Path=/api/v1/auth; Max-Age=604800; HttpOnly; SameSite=Lax
+  ```
+  
+  In production `Secure` is added.
+  
+  ## Email
+  On success, a "New sign-in to your Trimium account" email is queued to the account owner with the IP address, location and device of this request. A failed email does not fail the request.
+  
+  ## Responses
+  - **200 OK (access granted):** The access token goes in the `Authorization` header of later requests.
+    ```json
+    {
+      "success": true,
+      "msg": "Signed in successfully",
+      "metadata": {
+        "flow": "ACCESS_GRANTED",
+        "access_token": "<jwt>"
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), the email breaks its rule (`Email aliases are not allowed`, `Email must be lowercase`, `Invalid email address`), the password is empty or longer than 128 characters (`Invalid email or password`), the code is not 6 digits (`Authentication code must be 6 digits`), or the code is wrong or stale (`Invalid authentication code`).
+  - **401 Unauthorized:** No account has this email, or the password is wrong. Both cases return the same response.
+    ```json
+    {
+      "success": false,
+      "msg": "Invalid email or password",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **409 Conflict:** MFA is not enabled on the account (`MFA is not enabled`). Use `Signin` instead.
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** A dependency failed (`Failed to sign in`).
+  
+  ## Notes
+  - The code has to be live. Run `oathtool --totp -b <secret>` with the secret stored by `Init MFA`, and put the 6 digits into the body right before sending.
+  - Recovery codes are not accepted here. A user who lost the authenticator uses `Forgot MFA`.
+  - This request stores the access token in the `accessToken` variable.
+}

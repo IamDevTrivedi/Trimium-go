@@ -17,7 +17,7 @@ headers {
 
 body:json {
   {
-    "code": "123456"
+    "code": "648379"
   }
 }
 
@@ -110,5 +110,6 @@ docs {
   ## Notes
   - The code has to be live. Add the `mfaSecret` variable to an authenticator app, or run `oathtool --totp -b <secret>`, and put the 6 digits into the body right before sending.
   - From now on `Signin` answers with `SHOW_MFA_PAGE` for this account.
-  - There is no endpoint to turn MFA off yet. To run this flow again, delete the document of the user in the `mfa` collection in Mongo Express (`{{mongoExpressURL}}`), then start with `Init MFA`.
+  - A recovery code has no "used" marker. It is spent only when the `mfa` document is deleted, which turns MFA off (`Off MFA` with a TOTP code, or `Forgot MFA` with that recovery code).
+  - To run this flow again, turn MFA off first with `Off MFA`.
 }

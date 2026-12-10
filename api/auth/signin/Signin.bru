@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: {{appURL}}/api/v1/auth/signin
+  url: {{appURL}}/api/v1/auth/signin/common
   body: json
   auth: none
 }
@@ -56,7 +56,7 @@ docs {
   
   ## Request
   - **Method:** `POST`
-  - **Endpoint:** `/api/v1/auth/signin`
+  - **Endpoint:** `/api/v1/auth/signin/common`
   - **Authentication:** None
   - **Rate Limit:** 50 requests/minute per IP (Key: `auth:signin:<ip>`)
   
@@ -115,7 +115,7 @@ docs {
   When access is granted, a "New sign-in to your Trimium account" email is queued to the account owner with the IP address, location and device of this request. It is not sent when MFA is required. A failed email does not fail the request.
   
   ## Responses
-  - **200 OK (MFA enabled):** The client shows the MFA page for the named device.
+  - **200 OK (MFA enabled):** The client shows the MFA page for the named device. The sign-in then continues with `Signin With MFA`.
     ```json
     {
       "success": true,

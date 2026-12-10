@@ -1,0 +1,97 @@
+meta {
+  name: Off MFA
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{appURL}}/api/v1/auth/mfa/off
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "code": "963836",
+    "password": "S3curePassw0rd!"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response reports that MFA was turned off", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("MFA disabled successfully");
+    expect(body.metadata.turned_off).to.be.true;
+  });
+}
+
+docs {
+  # Off MFA
+  
+  Turns MFA off for the signed-in user. The account password and a live code from the authenticator are both required. On success the `mfa` document is deleted, which removes the encrypted secret and every recovery code.
+  
+  ## Request
+  - **Method:** `POST`
+  - **Endpoint:** `/api/v1/auth/mfa/off`
+  - **Authentication:** `Authorization: Bearer <access token>` from `Signin` or `Refresh`
+  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:mfa:off:<ip>`)
+  
+  ## Request Body
+  | Field | Type | Required | Description |
+  |---|---|---|---|
+  | `code` | `string` | Yes | The current 6-digit code of the authenticator. |
+  | `password` | `string` | Yes | The account password. |
+  
+  ```json
+  {
+    "code": "123456",
+    "password": "S3curePassw0rd!"
+  }
+  ```
+  
+  ## Behaviour
+  1. `AuthGuard` verifies the access token.
+  2. The `mfa` record of the user is loaded. Missing or not verified: nothing is on, so the request answers `200 MFA is already off`. An unfinished setup record is left as it is.
+  3. The account password is checked with Argon2id. A wrong password gives `400`.
+  4. The secret is decrypted and the code is checked with TOTP: HMAC-SHA1, 6 digits, 30-second steps. The codes of the previous and the next step are accepted. A wrong code gives `400`.
+  5. One delete, which only matches while `verified_at` is set, removes the `mfa` document. If nothing was deleted, a concurrent request turned MFA off first: `409`.
+  6. A "MFA is turned off on your Trimium account" email is queued to the account owner with the IP address, location and device of this request. A failed email does not fail the request.
+  
+  Nothing is changed when any check fails.
+  
+  ## Responses
+  - **200 OK:** MFA is off.
+    ```json
+    {
+      "success": true,
+      "msg": "MFA disabled successfully",
+      "metadata": {
+        "turned_off": true
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+    When MFA was not on, the message is `MFA is already off` and `turned_off` is `false`.
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), the code is not 6 digits (`Authentication code must be 6 digits`), the password is empty or longer than 128 characters (`Invalid password`), the password is wrong (`Invalid password`), or the code is wrong (`Invalid authentication code`).
+  - **401 Unauthorized:** No or bad access token (from `AuthGuard`), or the account behind the token no longer exists (`User not found`).
+  - **409 Conflict:** MFA was turned off by another request while this one ran (`MFA is not enabled`).
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** A dependency failed (`Failed to turn off MFA`).
+  
+  ## Notes
+  - The code has to be live. Run `oathtool --totp -b <secret>` with the secret stored by `Init MFA`, and put the 6 digits into the body right before sending.
+  - From now on `Signin` signs this account in without the MFA step.
+  - The recovery codes from `Verify MFA` are invalid from this moment. Enabling MFA again with `Init MFA` and `Verify MFA` gives eight new ones.
+  - A wrong password is a `400`, not a `401`: the access token is still valid and the user should stay signed in.
+}

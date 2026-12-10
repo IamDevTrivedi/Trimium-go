@@ -124,6 +124,8 @@ type Repository interface {
 	GetMFAByUserID(ctx context.Context, userID string) (*mfa, error)
 	StoreMFADevice(ctx context.Context, userID string, device mfa) error
 	MarkMFAVerified(ctx context.Context, userID string, verifiedAt int64, recoveryCodeHashes []string) (bool, error)
+	DeleteMFA(ctx context.Context, userID string) (bool, error)
+	DeleteMFAByRecoveryCode(ctx context.Context, userID, recoveryCodeHash string) (bool, error)
 	GetRefreshTokenByHash(ctx context.Context, tokenHash string) (*refreshToken, error)
 	GetSessionByID(ctx context.Context, sessionID string) (*session, error)
 	NewSessionID() string
@@ -298,9 +300,10 @@ func (r *repository) MarkMFAVerified(ctx context.Context, userID string, verifie
 		return false, err
 	}
 
+	// A code is spent only by deleting the document, so nothing is marked per code.
 	codes := make(bson.A, 0, len(recoveryCodeHashes))
 	for _, hash := range recoveryCodeHashes {
-		codes = append(codes, bson.M{"code_hash": hash, "used_at": nil})
+		codes = append(codes, hash)
 	}
 
 	err = r.mongo.Collection(mfaCollection).FindOneAndUpdate(
@@ -316,6 +319,40 @@ func (r *repository) MarkMFAVerified(ctx context.Context, userID string, verifie
 	}
 
 	return true, nil
+}
+
+// DeleteMFA removes the user's MFA record only while it is verified. It returns false when there was none to delete.
+func (r *repository) DeleteMFA(ctx context.Context, userID string) (bool, error) {
+	id, err := objectIDFromHex(userID)
+	if err != nil {
+		return false, err
+	}
+
+	result, err := r.mongo.Collection(mfaCollection).DeleteOne(ctx, bson.M{"user_id": id, "verified_at": bson.M{"$gt": 0}})
+	if err != nil {
+		return false, fmt.Errorf("auth: delete mfa: %w", err)
+	}
+
+	return result.DeletedCount > 0, nil
+}
+
+// DeleteMFAByRecoveryCode removes the user's verified MFA record only when it holds the hash of the recovery code. It returns false when the code is not one of the record's codes.
+func (r *repository) DeleteMFAByRecoveryCode(ctx context.Context, userID, recoveryCodeHash string) (bool, error) {
+	id, err := objectIDFromHex(userID)
+	if err != nil {
+		return false, err
+	}
+
+	result, err := r.mongo.Collection(mfaCollection).DeleteOne(ctx, bson.M{
+		"user_id":        id,
+		"verified_at":    bson.M{"$gt": 0},
+		"recovery_codes": recoveryCodeHash,
+	})
+	if err != nil {
+		return false, fmt.Errorf("auth: delete mfa by recovery code: %w", err)
+	}
+
+	return result.DeletedCount > 0, nil
 }
 
 // GetRefreshTokenByHash returns a nil record when no token has the hash.

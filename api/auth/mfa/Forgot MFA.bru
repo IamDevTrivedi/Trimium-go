@@ -1,0 +1,95 @@
+meta {
+  name: Forgot MFA
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{appURL}}/api/v1/auth/mfa/forgot
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "john.doe@example.com",
+    "password": "S3curePassw0rd!",
+    "recovery_code": "SED97785S6"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response reports that MFA was turned off", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("MFA disabled successfully");
+    expect(body.metadata).to.be.null;
+  });
+}
+
+docs {
+  # Forgot MFA
+  
+  Turns MFA off for a user who lost the authenticator. No access token: the account password and any one of the 8 recovery codes from `Verify MFA` are required instead. On success the `mfa` document is deleted and the user signs in with `Signin` as usual.
+  
+  ## Request
+  - **Method:** `POST`
+  - **Endpoint:** `/api/v1/auth/mfa/forgot`
+  - **Authentication:** None
+  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:mfa:forgot:<ip>`)
+  
+  ## Request Body
+  | Field | Type | Required | Description |
+  |---|---|---|---|
+  | `email` | `string` | Yes | The email address of the account. Lowercase, without a `+` alias. |
+  | `password` | `string` | Yes | The account password. |
+  | `recovery_code` | `string` | Yes | One of the recovery codes, exactly as it was shown: 10 characters, case-sensitive. |
+  
+  ```json
+  {
+    "email": "john.doe@example.com",
+    "password": "S3curePassw0rd!",
+    "recovery_code": "RECOVERYCDE"
+  }
+  ```
+  
+  ## Behaviour
+  1. The account is loaded by email. An unknown email costs the same Argon2id work as a wrong password, then answers `401`. Nothing is written.
+  2. The password is checked with Argon2id. A wrong password answers the same `401`.
+  3. The `mfa` record is loaded. Missing or not verified: `409 MFA is not enabled`. Such an account can sign in without MFA.
+  4. The recovery code is hashed with SHA-256. One delete, which matches the account, a set `verified_at` and the hash inside `recovery_codes`, removes the `mfa` document. If nothing was deleted, the code is not one of the record's codes: `400`.
+  5. A "MFA is turned off on your Trimium account" email is queued to the account owner with the IP address, location and device of this request. A failed email does not fail the request.
+  
+  Nothing is changed when any check fails.
+  
+  ## Responses
+  - **200 OK:** MFA is off.
+    ```json
+    {
+      "success": true,
+      "msg": "MFA disabled successfully",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), the email breaks its rule, the password is empty or longer than 128 characters (`Invalid password`), the recovery code is not 10 characters (`Invalid recovery code`), or the recovery code does not match (`Invalid recovery code`).
+  - **401 Unauthorized:** Unknown email or wrong password (`Invalid email, password or recovery code`).
+  - **409 Conflict:** MFA is not enabled on the account (`MFA is not enabled`).
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** A dependency failed (`Failed to recover the MFA account`).
+  
+  ## Notes
+  - The used recovery code and the other seven are invalid from this moment.
+  - No access or refresh token is returned. Continue with `Signin`.
+  - MFA is not enabled again by this request. The user can enroll a new authenticator with `Init MFA` and `Verify MFA` after signing in.
+  - Replace `RECOVERYCDE` with one of the codes returned by `Verify MFA`.
+}

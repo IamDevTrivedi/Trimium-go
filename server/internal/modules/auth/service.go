@@ -59,6 +59,15 @@ type SignInResponse struct {
 	RefreshToken string `json:"-"`
 }
 
+type SignInWithMFAInput struct {
+	Email     string
+	Password  string
+	Code      string
+	IP        string
+	Location  string
+	UserAgent string
+}
+
 type RefreshInput struct {
 	RefreshToken string
 }
@@ -72,6 +81,7 @@ type RefreshResponse struct {
 type MFAInitInput struct {
 	UserID     string
 	DeviceName string
+	Password   string
 }
 
 type MFAInitResponse struct {
@@ -89,6 +99,28 @@ type MFAVerifyInput struct {
 
 type MFAVerifyResponse struct {
 	RecoveryCodes []string `json:"recovery_codes"`
+}
+
+type MFAOffInput struct {
+	UserID    string
+	Code      string
+	Password  string
+	IP        string
+	Location  string
+	UserAgent string
+}
+
+type MFAOffResponse struct {
+	TurnedOff bool `json:"turned_off"`
+}
+
+type MFAForgotInput struct {
+	Email        string
+	Password     string
+	RecoveryCode string
+	IP           string
+	Location     string
+	UserAgent    string
 }
 
 type ResetPasswordInitInput struct {
@@ -119,6 +151,7 @@ var (
 	ErrUsernameAlreadyTaken   = errors.New("auth: username already taken")
 
 	ErrInvalidCredentials = errors.New("auth: invalid email or password")
+	ErrInvalidPassword    = errors.New("auth: invalid password")
 
 	ErrRefreshTokenInvalid = errors.New("auth: refresh token is invalid or expired")
 	ErrRefreshTokenReused  = errors.New("auth: refresh token was already used")
@@ -127,6 +160,9 @@ var (
 	ErrMFANotStarted        = errors.New("auth: mfa setup has not started")
 	ErrMFAEnrollmentExpired = errors.New("auth: mfa setup has expired")
 	ErrMFAInvalidCode       = errors.New("auth: mfa code is invalid")
+
+	ErrMFANotEnabled          = errors.New("auth: mfa is not enabled")
+	ErrMFAInvalidRecoveryCode = errors.New("auth: mfa recovery code is invalid")
 
 	ErrResetRIDNotFound  = errors.New("auth: reset rid not found")
 	ErrResetRIDMismatch  = errors.New("auth: reset rid does not match the request")
@@ -140,9 +176,12 @@ type Service interface {
 	CreateUser(ctx context.Context, input CreateUserInput) error
 	CheckUsernameAvailability(ctx context.Context, input CheckUsernameAvailabilityInput) (*UsernameAvailabilityResponse, error)
 	SignIn(ctx context.Context, input SignInInput) (*SignInResponse, error)
+	SignInWithMFA(ctx context.Context, input SignInWithMFAInput) (*SignInResponse, error)
 	Refresh(ctx context.Context, input RefreshInput) (*RefreshResponse, error)
 	MFAInit(ctx context.Context, input MFAInitInput) (*MFAInitResponse, error)
 	MFAVerify(ctx context.Context, input MFAVerifyInput) (*MFAVerifyResponse, error)
+	MFAOff(ctx context.Context, input MFAOffInput) (*MFAOffResponse, error)
+	MFAForgot(ctx context.Context, input MFAForgotInput) error
 	ResetPasswordInit(ctx context.Context, input ResetPasswordInitInput) error
 	ResetPasswordVerify(ctx context.Context, input ResetPasswordVerifyInput) error
 	ResetPasswordComplete(ctx context.Context, input ResetPasswordCompleteInput) error
@@ -355,9 +394,41 @@ func (s *service) SignIn(ctx context.Context, input SignInInput) (*SignInRespons
 		}, nil
 	}
 
+	data, err := s.createSession(ctx, existing, input.IP, input.Location, input.UserAgent)
+	if err != nil {
+		return nil, err
+	}
+
+	// The session already exists, so a failed notice must not fail the request.
+	subject, htmlBody, err := emailtemplates.SignInAcknowledgementEmail(emailtemplates.SignInAcknowledgementData{
+		FirstName: existing.FirstName,
+		LastName:  existing.LastName,
+		Email:     existing.Email,
+		IP:        input.IP,
+		Location:  input.Location,
+		UserAgent: input.UserAgent,
+	})
+	if err != nil {
+		logger.Get().Error("auth: render sign-in acknowledgement email", "error", err)
+		return data, nil
+	}
+
+	if err := s.queue.SendEmail(ctx, tasks.EmailPayload{
+		ToEmail:  []string{existing.Email},
+		Subject:  subject,
+		HTMLBody: htmlBody,
+	}); err != nil {
+		logger.Get().Error("auth: enqueue sign-in acknowledgement email", "error", err)
+	}
+
+	return data, nil
+}
+
+// createSession stores a refresh token and its session for the account, and returns the tokens.
+func (s *service) createSession(ctx context.Context, account *user, ip, location, userAgent string) (*SignInResponse, error) {
 	sessionID := s.repo.NewSessionID()
 
-	accessToken, err := crypto.NewAccessToken(existing.ID, sessionID, s.accessTokenSecret, accessTokenExpiry)
+	accessToken, err := crypto.NewAccessToken(account.ID, sessionID, s.accessTokenSecret, accessTokenExpiry)
 	if err != nil {
 		return nil, fmt.Errorf("auth: create access token: %w", err)
 	}
@@ -385,10 +456,10 @@ func (s *service) SignIn(ctx context.Context, input SignInInput) (*SignInRespons
 
 	err = s.repo.CreateSession(ctx, session{
 		ID:           sessionID,
-		UserID:       existing.ID,
-		UserAgent:    input.UserAgent,
-		IP:           input.IP,
-		Geolocation:  input.Location,
+		UserID:       account.ID,
+		UserAgent:    userAgent,
+		IP:           ip,
+		Geolocation:  location,
 		AbsExpiry:    absExpiry,
 		CreatedAt:    now,
 		LastActiveAt: now,
@@ -397,10 +468,56 @@ func (s *service) SignIn(ctx context.Context, input SignInInput) (*SignInRespons
 		return nil, err
 	}
 
-	data := &SignInResponse{
+	return &SignInResponse{
 		Flow:         signInFlowAccessGranted,
 		AccessToken:  accessToken,
 		RefreshToken: token,
+	}, nil
+}
+
+func (s *service) SignInWithMFA(ctx context.Context, input SignInWithMFAInput) (*SignInResponse, error) {
+	existing, err := s.repo.GetUserByEmail(ctx, input.Email)
+	if err != nil {
+		return nil, fmt.Errorf("auth: get user by email: %w", err)
+	}
+
+	// An unknown email costs the same Argon2id work as a wrong password,
+	// so the response time does not reveal which emails have accounts.
+	if existing == nil {
+		if _, err := crypto.HashPassword(dummyPassword); err != nil {
+			return nil, fmt.Errorf("auth: hash dummy password: %w", err)
+		}
+
+		return nil, ErrInvalidCredentials
+	}
+
+	match, err := crypto.VerifyPassword(input.Password, existing.PasswordHash)
+	if err != nil {
+		return nil, fmt.Errorf("auth: verify password: %w", err)
+	}
+	if !match {
+		return nil, ErrInvalidCredentials
+	}
+
+	mfaRecord, err := s.repo.GetMFAByUserID(ctx, existing.ID)
+	if err != nil {
+		return nil, fmt.Errorf("auth: get mfa by user id: %w", err)
+	}
+	if mfaRecord == nil || mfaRecord.VerifiedAt == 0 {
+		return nil, ErrMFANotEnabled
+	}
+
+	secret, err := crypto.DecryptSecret(mfaRecord.EncryptedSecret, s.mfaEncryptionKey)
+	if err != nil {
+		return nil, fmt.Errorf("auth: decrypt totp secret: %w", err)
+	}
+	if !crypto.VerifyTOTP(input.Code, secret, time.Now()) {
+		return nil, ErrMFAInvalidCode
+	}
+
+	data, err := s.createSession(ctx, existing, input.IP, input.Location, input.UserAgent)
+	if err != nil {
+		return nil, err
 	}
 
 	// The session already exists, so a failed notice must not fail the request.
@@ -534,6 +651,14 @@ func (s *service) MFAInit(ctx context.Context, input MFAInitInput) (*MFAInitResp
 		return nil, ErrUserNotFound
 	}
 
+	match, err := crypto.VerifyPassword(input.Password, account.PasswordHash)
+	if err != nil {
+		return nil, fmt.Errorf("auth: verify password: %w", err)
+	}
+	if !match {
+		return nil, ErrInvalidPassword
+	}
+
 	secret, url, err := crypto.NewTOTPKey(mfaIssuer, account.Email)
 	if err != nil {
 		return nil, fmt.Errorf("auth: generate totp key: %w", err)
@@ -640,6 +765,141 @@ func (s *service) MFAVerify(ctx context.Context, input MFAVerifyInput) (*MFAVeri
 	}
 
 	return data, nil
+}
+
+func (s *service) MFAOff(ctx context.Context, input MFAOffInput) (*MFAOffResponse, error) {
+	existing, err := s.repo.GetMFAByUserID(ctx, input.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("auth: get mfa by user id: %w", err)
+	}
+	if existing == nil || existing.VerifiedAt == 0 {
+		return &MFAOffResponse{TurnedOff: false}, nil
+	}
+
+	account, err := s.repo.GetUserByID(ctx, input.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("auth: get user by id: %w", err)
+	}
+	if account == nil {
+		return nil, ErrUserNotFound
+	}
+
+	match, err := crypto.VerifyPassword(input.Password, account.PasswordHash)
+	if err != nil {
+		return nil, fmt.Errorf("auth: verify password: %w", err)
+	}
+	if !match {
+		return nil, ErrInvalidPassword
+	}
+
+	secret, err := crypto.DecryptSecret(existing.EncryptedSecret, s.mfaEncryptionKey)
+	if err != nil {
+		return nil, fmt.Errorf("auth: decrypt totp secret: %w", err)
+	}
+	if !crypto.VerifyTOTP(input.Code, secret, time.Now()) {
+		return nil, ErrMFAInvalidCode
+	}
+
+	// The delete removes the encrypted secret and every recovery code with it.
+	deleted, err := s.repo.DeleteMFA(ctx, input.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("auth: delete mfa: %w", err)
+	}
+	if !deleted {
+		return nil, ErrMFANotEnabled
+	}
+
+	// MFA is already off, so a failed notice must not fail the request.
+	subject, htmlBody, err := emailtemplates.MFADisabledAcknowledgementEmail(emailtemplates.MFADisabledAcknowledgementData{
+		FirstName:  account.FirstName,
+		LastName:   account.LastName,
+		Email:      account.Email,
+		DeviceName: existing.DeviceName,
+		IP:         input.IP,
+		Location:   input.Location,
+		UserAgent:  input.UserAgent,
+	})
+	if err != nil {
+		logger.Get().Error("auth: render mfa disabled acknowledgement email", "error", err)
+		return &MFAOffResponse{TurnedOff: true}, nil
+	}
+
+	if err := s.queue.SendEmail(ctx, tasks.EmailPayload{
+		ToEmail:  []string{account.Email},
+		Subject:  subject,
+		HTMLBody: htmlBody,
+	}); err != nil {
+		logger.Get().Error("auth: enqueue mfa disabled acknowledgement email", "error", err)
+	}
+
+	return &MFAOffResponse{TurnedOff: true}, nil
+}
+
+func (s *service) MFAForgot(ctx context.Context, input MFAForgotInput) error {
+	existing, err := s.repo.GetUserByEmail(ctx, input.Email)
+	if err != nil {
+		return fmt.Errorf("auth: get user by email: %w", err)
+	}
+
+	// An unknown email costs the same Argon2id work as a wrong password,
+	// so the response time does not reveal which emails have accounts.
+	if existing == nil {
+		if _, err := crypto.HashPassword(dummyPassword); err != nil {
+			return fmt.Errorf("auth: hash dummy password: %w", err)
+		}
+
+		return ErrInvalidCredentials
+	}
+
+	match, err := crypto.VerifyPassword(input.Password, existing.PasswordHash)
+	if err != nil {
+		return fmt.Errorf("auth: verify password: %w", err)
+	}
+	if !match {
+		return ErrInvalidCredentials
+	}
+
+	mfaRecord, err := s.repo.GetMFAByUserID(ctx, existing.ID)
+	if err != nil {
+		return fmt.Errorf("auth: get mfa by user id: %w", err)
+	}
+	if mfaRecord == nil || mfaRecord.VerifiedAt == 0 {
+		return ErrMFANotEnabled
+	}
+
+	// The delete only matches while the hash is in the list, so the same code cannot be used twice.
+	deleted, err := s.repo.DeleteMFAByRecoveryCode(ctx, existing.ID, crypto.SHA256Hex(input.RecoveryCode))
+	if err != nil {
+		return fmt.Errorf("auth: delete mfa by recovery code: %w", err)
+	}
+	if !deleted {
+		return ErrMFAInvalidRecoveryCode
+	}
+
+	// MFA is already off, so a failed notice must not fail the request.
+	subject, htmlBody, err := emailtemplates.MFADisabledAcknowledgementEmail(emailtemplates.MFADisabledAcknowledgementData{
+		FirstName:  existing.FirstName,
+		LastName:   existing.LastName,
+		Email:      existing.Email,
+		DeviceName: mfaRecord.DeviceName,
+		IP:         input.IP,
+		Location:   input.Location,
+		UserAgent:  input.UserAgent,
+	})
+	if err != nil {
+		logger.Get().Error("auth: render mfa disabled acknowledgement email", "error", err)
+		return nil
+	}
+
+	if err := s.queue.SendEmail(ctx, tasks.EmailPayload{
+		ToEmail:  []string{existing.Email},
+		Subject:  subject,
+		HTMLBody: htmlBody,
+	}); err != nil {
+		logger.Get().Error("auth: enqueue mfa disabled acknowledgement email", "error", err)
+	}
+
+	return nil
 }
 
 func (s *service) ResetPasswordInit(ctx context.Context, input ResetPasswordInitInput) error {

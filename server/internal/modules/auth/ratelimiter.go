@@ -15,19 +15,22 @@ const (
 	signUpCreateRateLimitPerMinute               = 50
 	signUpUsernameAvailabilityRateLimitPerMinute = 50
 
-	signInRateLimitPerMinute = 50
+	signInRateLimitPerMinute        = 50
+	signInWithMFARateLimitPerMinute = 50
 
 	refreshRateLimitPerMinute = 50
 
 	mfaInitRateLimitPerMinute   = 50
 	mfaVerifyRateLimitPerMinute = 50
+	mfaOffRateLimitPerMinute    = 50
+	mfaForgotRateLimitPerMinute = 50
 
 	resetPasswordInitRateLimitPerMinute     = 50
 	resetPasswordVerifyRateLimitPerMinute   = 50
 	resetPasswordCompleteRateLimitPerMinute = 50
 )
 
-func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, refreshRL, mfaInitRL, mfaVerifyRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL gin.HandlerFunc) {
+func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL gin.HandlerFunc) {
 	signUpInitRL = middleware.RateLimiter(middleware.RateLimiterConfig{
 		Client: store.Client(),
 		Limit:  signUpInitRateLimitPerMinute,
@@ -73,6 +76,15 @@ func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signU
 		},
 	})
 
+	signInWithMFARL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  signInWithMFARateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "auth:signin:with-mfa:" + middleware.GetRequestIP(c)
+		},
+	})
+
 	refreshRL = middleware.RateLimiter(middleware.RateLimiterConfig{
 		Client: store.Client(),
 		Limit:  refreshRateLimitPerMinute,
@@ -97,6 +109,24 @@ func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signU
 		Window: 1 * time.Minute,
 		KeyGen: func(c *gin.Context) string {
 			return "auth:mfa:verify:" + middleware.GetRequestIP(c)
+		},
+	})
+
+	mfaOffRL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  mfaOffRateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "auth:mfa:off:" + middleware.GetRequestIP(c)
+		},
+	})
+
+	mfaForgotRL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  mfaForgotRateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "auth:mfa:forgot:" + middleware.GetRequestIP(c)
 		},
 	})
 
@@ -127,5 +157,5 @@ func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signU
 		},
 	})
 
-	return signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, refreshRL, mfaInitRL, mfaVerifyRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL
+	return signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL
 }

@@ -21,9 +21,12 @@ type Handler interface {
 	HandleCreateUser(c *gin.Context)
 	HandleCheckUsernameAvailability(c *gin.Context)
 	HandleSignIn(c *gin.Context)
+	HandleSignInWithMFA(c *gin.Context)
 	HandleRefresh(c *gin.Context)
 	HandleMFAInit(c *gin.Context)
 	HandleMFAVerify(c *gin.Context)
+	HandleMFAOff(c *gin.Context)
+	HandleMFAForgot(c *gin.Context)
 	HandleResetPasswordInit(c *gin.Context)
 	HandleResetPasswordVerify(c *gin.Context)
 	HandleResetPasswordComplete(c *gin.Context)
@@ -59,6 +62,12 @@ type signInRequest struct {
 	Password string `json:"password"`
 }
 
+type signInWithMFARequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+	Code     string `json:"code"`
+}
+
 type resetPasswordInitRequest struct {
 	Email string `json:"email"`
 }
@@ -74,10 +83,22 @@ type resetPasswordCompleteRequest struct {
 
 type mfaInitRequest struct {
 	DeviceName string `json:"device_name"`
+	Password   string `json:"password"`
 }
 
 type mfaVerifyRequest struct {
 	Code string `json:"code"`
+}
+
+type mfaOffRequest struct {
+	Code     string `json:"code"`
+	Password string `json:"password"`
+}
+
+type mfaForgotRequest struct {
+	Email        string `json:"email"`
+	Password     string `json:"password"`
+	RecoveryCode string `json:"recovery_code"`
 }
 
 var (
@@ -257,6 +278,63 @@ func (h *handler) HandleSignIn(c *gin.Context) {
 	response.Success(c, msg, data)
 }
 
+func (h *handler) HandleSignInWithMFA(c *gin.Context) {
+	var req signInWithMFARequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if err := validateEmail(req.Email); err != nil {
+		response.Error(c, http.StatusBadRequest, emailValidationMessage(err))
+		return
+	}
+
+	if req.Password == "" || utf8.RuneCountInString(req.Password) > maxPasswordLength {
+		response.Error(c, http.StatusBadRequest, "Invalid email or password")
+		return
+	}
+
+	if !isValidMFACode(req.Code) {
+		response.Error(c, http.StatusBadRequest, "Authentication code must be 6 digits")
+		return
+	}
+
+	data, err := h.service.SignInWithMFA(c.Request.Context(), SignInWithMFAInput{
+		Email:     req.Email,
+		Password:  req.Password,
+		Code:      req.Code,
+		IP:        middleware.GetStringRequestIP(c),
+		Location:  middleware.GetStringRequestLocation(c),
+		UserAgent: middleware.GetStringRequestUA(c),
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrInvalidCredentials):
+			response.Error(c, http.StatusUnauthorized, "Invalid email or password")
+		case errors.Is(err, ErrMFANotEnabled):
+			response.Error(c, http.StatusConflict, "MFA is not enabled")
+		case errors.Is(err, ErrMFAInvalidCode):
+			response.Error(c, http.StatusBadRequest, "Invalid authentication code")
+		default:
+			response.Error(c, http.StatusInternalServerError, "Failed to sign in")
+		}
+		return
+	}
+
+	http.SetCookie(c.Writer, &http.Cookie{ // #nosec G124 -- Secure is off only in development, where the API runs on plain http
+		Name:     refreshCookieName,
+		Value:    data.RefreshToken,
+		Path:     refreshCookiePath,
+		MaxAge:   int(refreshTokenExpiry.Seconds()),
+		HttpOnly: true,
+		Secure:   h.secureCookies,
+		SameSite: http.SameSiteLaxMode,
+	})
+
+	response.Success(c, "Signed in successfully", data)
+}
+
 func (h *handler) HandleRefresh(c *gin.Context) {
 	refreshToken, err := c.Cookie(refreshCookieName)
 	if err != nil || refreshToken == "" {
@@ -311,14 +389,22 @@ func (h *handler) HandleMFAInit(c *gin.Context) {
 		return
 	}
 
+	if !isValidMFAPassword(req.Password) {
+		response.Error(c, http.StatusBadRequest, "Invalid password")
+		return
+	}
+
 	data, err := h.service.MFAInit(c.Request.Context(), MFAInitInput{
 		UserID:     middleware.GetRequestUserID(c),
 		DeviceName: req.DeviceName,
+		Password:   req.Password,
 	})
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrMFAAlreadyEnabled):
 			response.Error(c, http.StatusConflict, "MFA is already enabled")
+		case errors.Is(err, ErrInvalidPassword):
+			response.Error(c, http.StatusBadRequest, "Invalid password")
 		case errors.Is(err, ErrUserNotFound):
 			response.Error(c, http.StatusUnauthorized, "User not found")
 		default:
@@ -368,6 +454,102 @@ func (h *handler) HandleMFAVerify(c *gin.Context) {
 	}
 
 	response.Success(c, "MFA enabled successfully", data)
+}
+
+func (h *handler) HandleMFAOff(c *gin.Context) {
+	var req mfaOffRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if !isValidMFACode(req.Code) {
+		response.Error(c, http.StatusBadRequest, "Authentication code must be 6 digits")
+		return
+	}
+
+	if !isValidMFAPassword(req.Password) {
+		response.Error(c, http.StatusBadRequest, "Invalid password")
+		return
+	}
+
+	data, err := h.service.MFAOff(c.Request.Context(), MFAOffInput{
+		UserID:    middleware.GetRequestUserID(c),
+		Code:      req.Code,
+		Password:  req.Password,
+		IP:        middleware.GetStringRequestIP(c),
+		Location:  middleware.GetStringRequestLocation(c),
+		UserAgent: middleware.GetStringRequestUA(c),
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrInvalidPassword):
+			response.Error(c, http.StatusBadRequest, "Invalid password")
+		case errors.Is(err, ErrMFAInvalidCode):
+			response.Error(c, http.StatusBadRequest, "Invalid authentication code")
+		case errors.Is(err, ErrMFANotEnabled):
+			response.Error(c, http.StatusConflict, "MFA is not enabled")
+		case errors.Is(err, ErrUserNotFound):
+			response.Error(c, http.StatusUnauthorized, "User not found")
+		default:
+			response.Error(c, http.StatusInternalServerError, "Failed to turn off MFA")
+		}
+		return
+	}
+
+	msg := "MFA is already off"
+	if data.TurnedOff {
+		msg = "MFA disabled successfully"
+	}
+
+	response.Success(c, msg, data)
+}
+
+func (h *handler) HandleMFAForgot(c *gin.Context) {
+	var req mfaForgotRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if err := validateEmail(req.Email); err != nil {
+		response.Error(c, http.StatusBadRequest, emailValidationMessage(err))
+		return
+	}
+
+	if !isValidMFAPassword(req.Password) {
+		response.Error(c, http.StatusBadRequest, "Invalid password")
+		return
+	}
+
+	if !isValidMFARecoveryCode(req.RecoveryCode) {
+		response.Error(c, http.StatusBadRequest, "Invalid recovery code")
+		return
+	}
+
+	err := h.service.MFAForgot(c.Request.Context(), MFAForgotInput{
+		Email:        req.Email,
+		Password:     req.Password,
+		RecoveryCode: req.RecoveryCode,
+		IP:           middleware.GetStringRequestIP(c),
+		Location:     middleware.GetStringRequestLocation(c),
+		UserAgent:    middleware.GetStringRequestUA(c),
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrInvalidCredentials):
+			response.Error(c, http.StatusUnauthorized, "Invalid email, password or recovery code")
+		case errors.Is(err, ErrMFANotEnabled):
+			response.Error(c, http.StatusConflict, "MFA is not enabled")
+		case errors.Is(err, ErrMFAInvalidRecoveryCode):
+			response.Error(c, http.StatusBadRequest, "Invalid recovery code")
+		default:
+			response.Error(c, http.StatusInternalServerError, "Failed to recover the MFA account")
+		}
+		return
+	}
+
+	response.Success(c, "MFA disabled successfully", nil)
 }
 
 func (h *handler) HandleResetPasswordInit(c *gin.Context) {
@@ -596,6 +778,15 @@ func isValidMFACode(code string) bool {
 	}
 
 	return true
+}
+
+func isValidMFAPassword(password string) bool {
+	length := utf8.RuneCountInString(password)
+	return length >= 1 && length <= maxPasswordLength
+}
+
+func isValidMFARecoveryCode(code string) bool {
+	return len(code) == recoveryCodeLength
 }
 
 func createUserValidationMessage(err error) string {

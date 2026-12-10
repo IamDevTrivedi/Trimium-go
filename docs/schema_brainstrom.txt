@@ -19,7 +19,8 @@ user_id            ObjectId   (-> users._id; index)
 device_name        string     (user label, e.g. "Pixel 8 Authenticator")
 encrypted_secret   string     (TOTP secret, AES-256-GCM; key held in KMS/env, never in DB)
 created_at         int        (epoch ms)
-verified_at        int        (epoch ms)
+verified_at        int        (epoch ms; 0 until the setup is completed with a TOTP code)
+recovery_codes     array      (SHA-256 hex of each of the 8 recovery codes, shown once in clear when MFA is enabled; no "used" marker: a recovery code is spent by deleting the document, which turns MFA off and takes the secret and the other codes with it)
 
 
 ---

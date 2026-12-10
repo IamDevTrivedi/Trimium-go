@@ -17,7 +17,8 @@ headers {
 
 body:json {
   {
-    "device_name": "Authenticator App"
+    "device_name": "Authenticator App",
+    "password": "S3curePassw0rd!"
   }
 }
 
@@ -45,7 +46,7 @@ tests {
 docs {
   # Init MFA
   
-  Starts the MFA setup for the signed-in user. Returns a new TOTP secret and the URL for its QR code. MFA is not on until `Verify MFA` succeeds with a code from that secret.
+  Starts the MFA setup for the signed-in user. The account password is asked again to confirm it is the owner. Returns a new TOTP secret and the URL for its QR code. MFA is not on until `Verify MFA` succeeds with a code from that secret.
   
   ## Request
   - **Method:** `POST`
@@ -57,10 +58,12 @@ docs {
   | Field | Type | Required | Description |
   |---|---|---|---|
   | `device_name` | `string` | Yes | 1-50 characters, without leading or trailing spaces. A label for the authenticator. It is shown on the MFA page at sign-in. |
+  | `password` | `string` | Yes | The account password. |
   
   ```json
   {
-    "device_name": "Authenticator App"
+    "device_name": "Authenticator App",
+    "password": "S3curePassw0rd!"
   }
   ```
   
@@ -70,9 +73,10 @@ docs {
      - **Verified:** the request is rejected with `409`. MFA is turned on only once per account.
      - **Present but not verified:** the unfinished setup is replaced.
      - **Missing:** a new setup starts.
-  3. A new secret is generated: 20 random bytes as base32. It is encrypted with AES-256-GCM under `MFA_ENCRYPTION_KEY`.
-  4. The record is created or overwritten by `user_id` with the device name, the encrypted secret, `created_at` = now and `verified_at` = 0. `recovery_codes` is emptied.
-  5. The secret is returned in clear, together with the `otpauth://` URL for the QR code.
+  3. The account password is checked with Argon2id. A wrong password gives `400`.
+  4. A new secret is generated: 20 random bytes as base32. It is encrypted with AES-256-GCM under `MFA_ENCRYPTION_KEY`.
+  5. The record is created or overwritten by `user_id` with the device name, the encrypted secret, `created_at` = now and `verified_at` = 0. `recovery_codes` is emptied.
+  6. The secret is returned in clear, together with the `otpauth://` URL for the QR code.
   
   An account has at most one MFA device by design. A setup that is not completed does not turn MFA on and does not change sign-in.
   
@@ -89,7 +93,7 @@ docs {
       "timestamp": 1732550000000
     }
     ```
-  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`) or the device name breaks its rule (`Device name must be 1-50 characters`).
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`) or the device name breaks its rule (`Device name must be 1-50 characters`), the password is empty or longer than 128 characters (`Invalid password`), or the password is wrong (`Invalid password`).
   - **401 Unauthorized:** No or bad access token (from `AuthGuard`), or the account behind the token no longer exists (`User not found`).
   - **409 Conflict:** MFA is already enabled (`MFA is already enabled`). Nothing is changed.
   - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
@@ -98,5 +102,6 @@ docs {
   ## Notes
   - Complete the setup with `Verify MFA` within 10 minutes. After that the QR code has expired and this request has to be sent again.
   - Sending this request again before verification gives a new secret. The earlier QR code stops working at once.
+  - A wrong password is a `400`, not a `401`: the access token is still valid and the user should stay signed in.
   - This request stores the secret in the `mfaSecret` variable.
 }
