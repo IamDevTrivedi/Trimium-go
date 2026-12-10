@@ -18,7 +18,7 @@ body:json {
   {
     "email": "john.doe@example.com",
     "password": "S3curePassw0rd!",
-    "code": "290462"
+    "code": "501793"
   }
 }
 
@@ -119,6 +119,8 @@ docs {
   
   ## Email
   On success, a "New sign-in to your Trimium account" email is queued to the account owner with the IP address, location and device of this request. A failed email does not fail the request.
+  
+  The email carries a "Sign out this session" button: `<frontend app>/auth/email-signout?signature=<jwt>`, a token valid for 15 minutes that `Signout Email` accepts in its place.
   
   ## Responses
   - **200 OK (access granted):** The access token goes in the `Authorization` header of later requests.

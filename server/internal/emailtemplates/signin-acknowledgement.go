@@ -6,12 +6,13 @@ import (
 )
 
 type SignInAcknowledgementData struct {
-	FirstName string
-	LastName  string
-	Email     string
-	IP        string
-	Location  string
-	UserAgent string
+	FirstName  string
+	LastName   string
+	Email      string
+	IP         string
+	Location   string
+	UserAgent  string
+	SignOutURL string
 }
 
 func SignInAcknowledgementEmail(data SignInAcknowledgementData) (subject, htmlBody string, err error) {
@@ -64,9 +65,18 @@ var signInAcknowledgementTemplate = template.Must(template.New("signin-acknowled
                   </tr>
                 </table>
               </div>
+              {{if .SignOutURL}}
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0 0;">
+                <tr>
+                  <td>
+                    <a href="{{.SignOutURL}}" style="display:inline-block;padding:12px 20px;background:#111827;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;border-radius:8px;">Sign out this session</a>
+                  </td>
+                </tr>
+              </table>
+              {{end}}
               <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#9ca3af;border-top:1px solid #f3f4f6;padding-top:16px;">
                 If this was you, you can safely ignore this email.
-                If you do not recognise this sign-in, secure your email account and reset your Trimium password.
+                If you do not recognise this sign-in, use the button above to sign that session out, then secure your email account and reset your Trimium password.
               </p>
             </td>
           </tr>

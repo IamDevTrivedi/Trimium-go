@@ -1,0 +1,109 @@
+meta {
+  name: Signout Email
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{appURL}}/api/v1/auth/signout/email
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "signature": "{{emailSignOutToken}}"
+  }
+}
+
+vars:pre-request {
+  emailSignOutToken: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjFhZDIxYWMzZDMwYWUxZTAxNGVlYWEiLCJleHAiOjE3OTY5MzQwNjAsImlhdCI6MTc5NjkzMzE2MCwic2lkIjoiNmIxYjA2MjgzODQwZmVjZmE0ODdkZTA2In0.ZwYzNc1uAMQz5E2wu3O3lLKWDz-5DtNhcVKcXatErW8
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response confirms the sign-out", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("Session signed out successfully");
+    expect(body.metadata).to.be.null;
+  });
+}
+
+docs {
+  # Signout Email
+  
+  Signs out the one session that a sign-in email was sent for. It needs no access token: the email carries a signed token instead. It is the request behind the "Sign out this session" button of the sign-in email.
+  
+  ## Request
+  - **Method:** `POST`
+  - **Endpoint:** `/api/v1/auth/signout/email`
+  - **Authentication:** None
+  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:signout:email:<ip>`)
+  
+  ## Request Body
+  | Field | Type | Required | Description |
+  |---|---|---|---|
+  | `signature` | `string` | Yes | The token from the `signature` query parameter of the link in the email. |
+  
+  ```json
+  {
+    "signature": "<jwt>"
+  }
+  ```
+  
+  ## The Link
+  Every sign-in email carries this link:
+  
+  ```text
+  <frontend app>/auth/email-signout?signature=<jwt>
+  ```
+  
+  The frontend page reads `signature` and sends it to this endpoint.
+  
+  The JWT is signed with HS256 using `EMAIL_SIGNOUT_SECRET`. It is not an access token and is signed with a different secret, so the two cannot stand in for each other.
+  
+  | Claim | Value |
+  |---|---|
+  | `sub` | `users._id` |
+  | `sid` | `sessions._id` of the sign-in this email is about |
+  | `iat` | Issue time, epoch seconds |
+  | `exp` | 15 minutes after `iat` |
+  
+  ## Behaviour
+  1. The signature must be present.
+  2. The token's signature and expiry are checked. An unknown signature, a token signed with another secret or an expired token all give `400`.
+  3. One update, which matches the `sessions` document by `_id` = `sid`, by `user_id` = `sub` and by `revoked_at` = null, sets `revoked_at` and `revoked_reason` = `user_revoked`.
+  4. The session id is added to Redis under `session:revoked:<session_id>` for 15 minutes, the lifetime of an access token.
+  5. The response is `200`.
+  
+  A session that already ended is left as it is and the response is still `200`: the link works until the token expires, however often it is used.
+  
+  ## Responses
+  - **200 OK:** The session is dead.
+    ```json
+    {
+      "success": true,
+      "msg": "Session signed out successfully",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), or the token is missing, invalid or expired (`Sign-out link is invalid or expired`).
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** MongoDB or Redis failed (`Failed to sign out the session`).
+  
+  ## Notes
+  - `sub` and `sid` are in the token, so the request says nothing about which session to sign out. The token does.
+  - From the next request on, that device gets `401 Access token is invalid or expired` from `AuthGuard`, and `Refresh` refuses its refresh token.
+  - The token is valid for 15 minutes after the sign-in. Open the email and use the button within that time.
+  - To test by hand, copy the link from the sign-in email in Mailpit (`{{mailpitURL}}`) and put the part after `signature=` into the `emailSignOutToken` variable.
+}

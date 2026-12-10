@@ -114,6 +114,8 @@ docs {
   ## Email
   When access is granted, a "New sign-in to your Trimium account" email is queued to the account owner with the IP address, location and device of this request. It is not sent when MFA is required. A failed email does not fail the request.
   
+  The email carries a "Sign out this session" button: `<frontend app>/auth/email-signout?signature=<jwt>`, a token valid for 15 minutes that `Signout Email` accepts in its place.
+  
   ## Responses
   - **200 OK (MFA enabled):** The client shows the MFA page for the named device. The sign-in then continues with `Signin With MFA`.
     ```json

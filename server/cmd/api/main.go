@@ -166,7 +166,7 @@ func run() error {
 	// registering routes
 	root.Register(router, redisStore, mongoStore, taskQueue)
 	health.Register(router, redisStore, mongoStore, taskQueue)
-	auth.Register(router, authGuard, cfg.FrontendAppURL, cfg.AccessTokenSecret, cfg.MFAEncryptionKey, cfg.AppEnv == "production", redisStore, mongoStore, taskQueue)
+	auth.Register(router, authGuard, cfg.FrontendAppURL, cfg.AccessTokenSecret, cfg.MFAEncryptionKey, cfg.EmailSignOutSecret, cfg.AppEnv == "production", redisStore, mongoStore, taskQueue)
 	user.Register(router, authGuard, redisStore, mongoStore)
 
 	// starting the HTTP server

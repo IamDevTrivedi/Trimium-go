@@ -57,6 +57,7 @@ type SignInResponse struct {
 	Flow         string `json:"flow"`
 	AccessToken  string `json:"access_token,omitempty"`
 	RefreshToken string `json:"-"`
+	SessionID    string `json:"-"`
 }
 
 type SignInWithMFAInput struct {
@@ -85,6 +86,10 @@ type SignOutInput struct {
 type SignOutSessionInput struct {
 	UserID    string
 	SessionID string
+}
+
+type SignOutEmailInput struct {
+	Signature string
 }
 
 type SignOutOthersInput struct {
@@ -176,6 +181,8 @@ var (
 
 	ErrSessionNotActive = errors.New("auth: session not found or no longer active")
 
+	ErrSignOutTokenInvalid = errors.New("auth: sign-out token is invalid or expired")
+
 	ErrMFAAlreadyEnabled    = errors.New("auth: mfa is already enabled")
 	ErrMFANotStarted        = errors.New("auth: mfa setup has not started")
 	ErrMFAEnrollmentExpired = errors.New("auth: mfa setup has expired")
@@ -200,6 +207,7 @@ type Service interface {
 	Refresh(ctx context.Context, input RefreshInput) (*RefreshResponse, error)
 	SignOut(ctx context.Context, input SignOutInput) error
 	SignOutSession(ctx context.Context, input SignOutSessionInput) error
+	SignOutEmail(ctx context.Context, input SignOutEmailInput) error
 	SignOutOthers(ctx context.Context, input SignOutOthersInput) (*SignOutOthersResponse, error)
 	MFAInit(ctx context.Context, input MFAInitInput) (*MFAInitResponse, error)
 	MFAVerify(ctx context.Context, input MFAVerifyInput) (*MFAVerifyResponse, error)
@@ -211,20 +219,22 @@ type Service interface {
 }
 
 type service struct {
-	repo              Repository
-	queue             queue.Queue
-	frontendAppURL    string
-	accessTokenSecret string
-	mfaEncryptionKey  string
+	repo               Repository
+	queue              queue.Queue
+	frontendAppURL     string
+	accessTokenSecret  string
+	mfaEncryptionKey   string
+	emailSignOutSecret string
 }
 
-func NewService(repo Repository, q queue.Queue, frontendAppURL, accessTokenSecret, mfaEncryptionKey string) Service {
+func NewService(repo Repository, q queue.Queue, frontendAppURL, accessTokenSecret, mfaEncryptionKey, emailSignOutSecret string) Service {
 	return &service{
-		repo:              repo,
-		queue:             q,
-		frontendAppURL:    frontendAppURL,
-		accessTokenSecret: accessTokenSecret,
-		mfaEncryptionKey:  mfaEncryptionKey,
+		repo:               repo,
+		queue:              q,
+		frontendAppURL:     frontendAppURL,
+		accessTokenSecret:  accessTokenSecret,
+		mfaEncryptionKey:   mfaEncryptionKey,
+		emailSignOutSecret: emailSignOutSecret,
 	}
 }
 
@@ -423,13 +433,19 @@ func (s *service) SignIn(ctx context.Context, input SignInInput) (*SignInRespons
 	}
 
 	// The session already exists, so a failed notice must not fail the request.
+	signOutURL, err := s.emailSignOutURL(existing.ID, data.SessionID)
+	if err != nil {
+		logger.Get().Error("auth: create email sign-out token", "error", err)
+	}
+
 	subject, htmlBody, err := emailtemplates.SignInAcknowledgementEmail(emailtemplates.SignInAcknowledgementData{
-		FirstName: existing.FirstName,
-		LastName:  existing.LastName,
-		Email:     existing.Email,
-		IP:        input.IP,
-		Location:  input.Location,
-		UserAgent: input.UserAgent,
+		FirstName:  existing.FirstName,
+		LastName:   existing.LastName,
+		Email:      existing.Email,
+		IP:         input.IP,
+		Location:   input.Location,
+		UserAgent:  input.UserAgent,
+		SignOutURL: signOutURL,
 	})
 	if err != nil {
 		logger.Get().Error("auth: render sign-in acknowledgement email", "error", err)
@@ -495,6 +511,7 @@ func (s *service) createSession(ctx context.Context, account *user, ip, location
 		Flow:         signInFlowAccessGranted,
 		AccessToken:  accessToken,
 		RefreshToken: token,
+		SessionID:    sessionID,
 	}, nil
 }
 
@@ -544,13 +561,19 @@ func (s *service) SignInWithMFA(ctx context.Context, input SignInWithMFAInput) (
 	}
 
 	// The session already exists, so a failed notice must not fail the request.
+	signOutURL, err := s.emailSignOutURL(existing.ID, data.SessionID)
+	if err != nil {
+		logger.Get().Error("auth: create email sign-out token", "error", err)
+	}
+
 	subject, htmlBody, err := emailtemplates.SignInAcknowledgementEmail(emailtemplates.SignInAcknowledgementData{
-		FirstName: existing.FirstName,
-		LastName:  existing.LastName,
-		Email:     existing.Email,
-		IP:        input.IP,
-		Location:  input.Location,
-		UserAgent: input.UserAgent,
+		FirstName:  existing.FirstName,
+		LastName:   existing.LastName,
+		Email:      existing.Email,
+		IP:         input.IP,
+		Location:   input.Location,
+		UserAgent:  input.UserAgent,
+		SignOutURL: signOutURL,
 	})
 	if err != nil {
 		logger.Get().Error("auth: render sign-in acknowledgement email", "error", err)
@@ -677,6 +700,22 @@ func (s *service) SignOutSession(ctx context.Context, input SignOutSessionInput)
 	return nil
 }
 
+func (s *service) SignOutEmail(ctx context.Context, input SignOutEmailInput) error {
+	// The token has the claims of an access token (sub, sid) but is signed with its own secret, so neither token can stand in for the other.
+	claims, err := crypto.VerifyAccessToken(input.Signature, s.emailSignOutSecret)
+	if err != nil {
+		return ErrSignOutTokenInvalid
+	}
+
+	// A session that ended on its own is already dead, so the link still answers success.
+	_, err = s.repo.RevokeUserSession(ctx, claims.Subject, claims.SessionID, time.Now().UnixMilli(), sessionRevokedReasonUserRevoked)
+	if err != nil {
+		return fmt.Errorf("auth: sign out session from email: %w", err)
+	}
+
+	return nil
+}
+
 func (s *service) SignOutOthers(ctx context.Context, input SignOutOthersInput) (*SignOutOthersResponse, error) {
 	signedOut, err := s.repo.RevokeOtherUserSessions(ctx, input.UserID, input.SessionID, time.Now().UnixMilli(), sessionRevokedReasonUserRevoked)
 	if err != nil {
@@ -686,6 +725,16 @@ func (s *service) SignOutOthers(ctx context.Context, input SignOutOthersInput) (
 	return &SignOutOthersResponse{
 		SignedOut: signedOut,
 	}, nil
+}
+
+// emailSignOutURL builds the link in the sign-in email that signs that session out.
+func (s *service) emailSignOutURL(userID, sessionID string) (string, error) {
+	token, err := crypto.NewAccessToken(userID, sessionID, s.emailSignOutSecret, emailSignOutTokenExpiry)
+	if err != nil {
+		return "", fmt.Errorf("auth: create email sign-out token: %w", err)
+	}
+
+	return strings.TrimSuffix(s.frontendAppURL, "/") + "/auth/email-signout?signature=" + token, nil
 }
 
 func (s *service) MFAInit(ctx context.Context, input MFAInitInput) (*MFAInitResponse, error) {

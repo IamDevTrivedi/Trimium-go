@@ -48,6 +48,8 @@ const refreshCookiePath = "/api/v1/auth"
 
 const mfaEnrollmentTTL = 10 * time.Minute
 
+const emailSignOutTokenExpiry = 15 * time.Minute
+
 const mfaIssuer = "Trimium"
 
 const recoveryCodeCount = 8

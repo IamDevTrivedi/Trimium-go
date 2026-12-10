@@ -25,6 +25,7 @@ type Handler interface {
 	HandleRefresh(c *gin.Context)
 	HandleSignOut(c *gin.Context)
 	HandleSignOutSession(c *gin.Context)
+	HandleSignOutEmail(c *gin.Context)
 	HandleSignOutOthers(c *gin.Context)
 	HandleMFAInit(c *gin.Context)
 	HandleMFAVerify(c *gin.Context)
@@ -73,6 +74,10 @@ type signInWithMFARequest struct {
 
 type signOutSessionRequest struct {
 	SessionID string `json:"session_id"`
+}
+
+type signOutEmailRequest struct {
+	Signature string `json:"signature"`
 }
 
 type resetPasswordInitRequest struct {
@@ -423,6 +428,31 @@ func (h *handler) HandleSignOutSession(c *gin.Context) {
 	}); err != nil {
 		if errors.Is(err, ErrSessionNotActive) {
 			response.Error(c, http.StatusBadRequest, "Session not found or no longer active")
+			return
+		}
+
+		response.Error(c, http.StatusInternalServerError, "Failed to sign out the session")
+		return
+	}
+
+	response.Success(c, "Session signed out successfully", nil)
+}
+
+func (h *handler) HandleSignOutEmail(c *gin.Context) {
+	var req signOutEmailRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if req.Signature == "" {
+		response.Error(c, http.StatusBadRequest, "Sign-out link is invalid or expired")
+		return
+	}
+
+	if err := h.service.SignOutEmail(c.Request.Context(), SignOutEmailInput(req)); err != nil {
+		if errors.Is(err, ErrSignOutTokenInvalid) {
+			response.Error(c, http.StatusBadRequest, "Sign-out link is invalid or expired")
 			return
 		}
 
