@@ -11,7 +11,7 @@ func Register(router gin.IRouter, authGuard gin.HandlerFunc, frontendAppURL, acc
 	repo := NewRepository(redis, mongo)
 	svc := NewService(repo, queue, frontendAppURL, accessTokenSecret, mfaEncryptionKey)
 	h := NewHandler(svc, secureCookies)
-	signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL := NewRateLimiters(redis)
+	signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, signOutMeRL, signOutSessionRL, signOutOthersRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL := NewRateLimiters(redis)
 
-	RegisterRoutes(router, signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL, authGuard, h)
+	RegisterRoutes(router, signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, signOutMeRL, signOutSessionRL, signOutOthersRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL, authGuard, h)
 }

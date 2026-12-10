@@ -23,6 +23,9 @@ const refreshTokenExpiry = 7 * 24 * time.Hour
 const sessionAbsoluteExpiry = 30 * 24 * time.Hour
 
 const sessionRevokedReasonReuseDetected = "reuse_detected"
+const sessionRevokedReasonLogout = "logout"
+const sessionRevokedReasonUserRevoked = "user_revoked"
+const sessionRevokedReasonPasswordChange = "password_change"
 
 const dummyPassword = "dummy-password"
 const refreshTokenByteLength = 32

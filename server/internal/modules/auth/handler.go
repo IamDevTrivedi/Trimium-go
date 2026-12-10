@@ -23,6 +23,9 @@ type Handler interface {
 	HandleSignIn(c *gin.Context)
 	HandleSignInWithMFA(c *gin.Context)
 	HandleRefresh(c *gin.Context)
+	HandleSignOut(c *gin.Context)
+	HandleSignOutSession(c *gin.Context)
+	HandleSignOutOthers(c *gin.Context)
 	HandleMFAInit(c *gin.Context)
 	HandleMFAVerify(c *gin.Context)
 	HandleMFAOff(c *gin.Context)
@@ -66,6 +69,10 @@ type signInWithMFARequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
 	Code     string `json:"code"`
+}
+
+type signOutSessionRequest struct {
+	SessionID string `json:"session_id"`
 }
 
 type resetPasswordInitRequest struct {
@@ -375,6 +382,68 @@ func (h *handler) HandleRefresh(c *gin.Context) {
 	})
 
 	response.Success(c, "Access token refreshed successfully", data)
+}
+
+func (h *handler) HandleSignOut(c *gin.Context) {
+	if err := h.service.SignOut(c.Request.Context(), SignOutInput{
+		SessionID: middleware.GetRequestSessionID(c),
+	}); err != nil {
+		response.Error(c, http.StatusInternalServerError, "Failed to sign out")
+		return
+	}
+
+	http.SetCookie(c.Writer, &http.Cookie{ // #nosec G124 -- Secure is off only in development, where the API runs on plain http
+		Name:     refreshCookieName,
+		Value:    "",
+		Path:     refreshCookiePath,
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   h.secureCookies,
+		SameSite: http.SameSiteLaxMode,
+	})
+
+	response.Success(c, "Signed out successfully", nil)
+}
+
+func (h *handler) HandleSignOutSession(c *gin.Context) {
+	var req signOutSessionRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if !isValidSessionID(req.SessionID) {
+		response.Error(c, http.StatusBadRequest, "Invalid session id")
+		return
+	}
+
+	if err := h.service.SignOutSession(c.Request.Context(), SignOutSessionInput{
+		UserID:    middleware.GetRequestUserID(c),
+		SessionID: req.SessionID,
+	}); err != nil {
+		if errors.Is(err, ErrSessionNotActive) {
+			response.Error(c, http.StatusBadRequest, "Session not found or no longer active")
+			return
+		}
+
+		response.Error(c, http.StatusInternalServerError, "Failed to sign out the session")
+		return
+	}
+
+	response.Success(c, "Session signed out successfully", nil)
+}
+
+func (h *handler) HandleSignOutOthers(c *gin.Context) {
+	data, err := h.service.SignOutOthers(c.Request.Context(), SignOutOthersInput{
+		UserID:    middleware.GetRequestUserID(c),
+		SessionID: middleware.GetRequestSessionID(c),
+	})
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "Failed to sign out other sessions")
+		return
+	}
+
+	response.Success(c, "All other sessions signed out", data)
 }
 
 func (h *handler) HandleMFAInit(c *gin.Context) {
@@ -764,6 +833,22 @@ func isValidMFADeviceName(name string) bool {
 	}
 
 	return name == strings.TrimSpace(name)
+}
+
+func isValidSessionID(id string) bool {
+	if len(id) != 24 {
+		return false
+	}
+
+	for i := 0; i < len(id); i++ {
+		switch {
+		case id[i] >= '0' && id[i] <= '9', id[i] >= 'a' && id[i] <= 'f':
+		default:
+			return false
+		}
+	}
+
+	return true
 }
 
 func isValidMFACode(code string) bool {

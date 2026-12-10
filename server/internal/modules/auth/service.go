@@ -78,6 +78,24 @@ type RefreshResponse struct {
 	RefreshTokenTTL time.Duration `json:"-"`
 }
 
+type SignOutInput struct {
+	SessionID string
+}
+
+type SignOutSessionInput struct {
+	UserID    string
+	SessionID string
+}
+
+type SignOutOthersInput struct {
+	UserID    string
+	SessionID string
+}
+
+type SignOutOthersResponse struct {
+	SignedOut int64 `json:"signed_out"`
+}
+
 type MFAInitInput struct {
 	UserID     string
 	DeviceName string
@@ -156,6 +174,8 @@ var (
 	ErrRefreshTokenInvalid = errors.New("auth: refresh token is invalid or expired")
 	ErrRefreshTokenReused  = errors.New("auth: refresh token was already used")
 
+	ErrSessionNotActive = errors.New("auth: session not found or no longer active")
+
 	ErrMFAAlreadyEnabled    = errors.New("auth: mfa is already enabled")
 	ErrMFANotStarted        = errors.New("auth: mfa setup has not started")
 	ErrMFAEnrollmentExpired = errors.New("auth: mfa setup has expired")
@@ -178,6 +198,9 @@ type Service interface {
 	SignIn(ctx context.Context, input SignInInput) (*SignInResponse, error)
 	SignInWithMFA(ctx context.Context, input SignInWithMFAInput) (*SignInResponse, error)
 	Refresh(ctx context.Context, input RefreshInput) (*RefreshResponse, error)
+	SignOut(ctx context.Context, input SignOutInput) error
+	SignOutSession(ctx context.Context, input SignOutSessionInput) error
+	SignOutOthers(ctx context.Context, input SignOutOthersInput) (*SignOutOthersResponse, error)
 	MFAInit(ctx context.Context, input MFAInitInput) (*MFAInitResponse, error)
 	MFAVerify(ctx context.Context, input MFAVerifyInput) (*MFAVerifyResponse, error)
 	MFAOff(ctx context.Context, input MFAOffInput) (*MFAOffResponse, error)
@@ -634,6 +657,37 @@ func (s *service) Refresh(ctx context.Context, input RefreshInput) (*RefreshResp
 	}, nil
 }
 
+func (s *service) SignOut(ctx context.Context, input SignOutInput) error {
+	if err := s.repo.RevokeSession(ctx, input.SessionID, time.Now().UnixMilli(), sessionRevokedReasonLogout); err != nil {
+		return fmt.Errorf("auth: sign out: %w", err)
+	}
+
+	return nil
+}
+
+func (s *service) SignOutSession(ctx context.Context, input SignOutSessionInput) error {
+	revoked, err := s.repo.RevokeUserSession(ctx, input.UserID, input.SessionID, time.Now().UnixMilli(), sessionRevokedReasonUserRevoked)
+	if err != nil {
+		return fmt.Errorf("auth: sign out session: %w", err)
+	}
+	if !revoked {
+		return ErrSessionNotActive
+	}
+
+	return nil
+}
+
+func (s *service) SignOutOthers(ctx context.Context, input SignOutOthersInput) (*SignOutOthersResponse, error) {
+	signedOut, err := s.repo.RevokeOtherUserSessions(ctx, input.UserID, input.SessionID, time.Now().UnixMilli(), sessionRevokedReasonUserRevoked)
+	if err != nil {
+		return nil, fmt.Errorf("auth: sign out other sessions: %w", err)
+	}
+
+	return &SignOutOthersResponse{
+		SignedOut: signedOut,
+	}, nil
+}
+
 func (s *service) MFAInit(ctx context.Context, input MFAInitInput) (*MFAInitResponse, error) {
 	existing, err := s.repo.GetMFAByUserID(ctx, input.UserID)
 	if err != nil {
@@ -1007,6 +1061,12 @@ func (s *service) ResetPasswordComplete(ctx context.Context, input ResetPassword
 	passwordHash, err := crypto.HashPassword(input.Password)
 	if err != nil {
 		return fmt.Errorf("auth: hash password: %w", err)
+	}
+
+	// Sessions are revoked before the password is written: a failure here leaves nothing changed, so the request can be retried.
+	_, err = s.repo.RevokeUserSessions(ctx, existing.ID, time.Now().UnixMilli(), sessionRevokedReasonPasswordChange)
+	if err != nil {
+		return fmt.Errorf("auth: revoke user sessions: %w", err)
 	}
 
 	err = s.repo.UpdateUserPassword(ctx, existing.Email, passwordHash, time.Now().UnixMilli())

@@ -45,7 +45,7 @@ var passwordResetAcknowledgementTemplate = template.Must(template.New("password-
               <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#4b5563;">
                 The password for your Trimium account
                 <strong style="color:#111827;">{{.Email}}</strong>
-                was just reset. You can now log in with the new password.
+                was just reset. Every session of your account was signed out, so log in again with the new password.
               </p>
               <div style="margin:24px 0;padding:16px;background:#f9fafb;border-radius:8px;border:1px solid #f3f4f6;">
                 <p style="margin:0 0 10px;font-size:12px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:0.5px;">Request Details</p>

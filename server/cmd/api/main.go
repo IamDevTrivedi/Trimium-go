@@ -161,7 +161,7 @@ func run() error {
 		),
 	)
 
-	authGuard := middleware.AuthGuard(middleware.AuthGuardConfig{AccessTokenSecret: cfg.AccessTokenSecret})
+	authGuard := middleware.AuthGuard(middleware.AuthGuardConfig{AccessTokenSecret: cfg.AccessTokenSecret, Client: redisStore.Client()})
 
 	// registering routes
 	root.Register(router, redisStore, mongoStore, taskQueue)

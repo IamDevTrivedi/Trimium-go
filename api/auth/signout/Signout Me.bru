@@ -1,0 +1,75 @@
+meta {
+  name: Signout Me
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{appURL}}/api/v1/auth/signout/me
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response confirms the sign-out", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("Signed out successfully");
+    expect(body.metadata).to.be.null;
+  });
+  
+  test("refresh token cookie is cleared", function() {
+    const setCookie = String(res.headers["set-cookie"]);
+    expect(setCookie).to.include("refresh_token=;");
+  });
+}
+
+docs {
+  # Signout Me
+  
+  Signs out the current session. From the next request on, the access token of this session is rejected and its refresh token can no longer be used.
+  
+  ## Request
+  - **Method:** `POST`
+  - **Endpoint:** `/api/v1/auth/signout/me`
+  - **Authentication:** `Authorization: Bearer <access token>` from `Signin`, `Signin With MFA` or `Refresh`
+  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:signout:me:<ip>`)
+  
+  ## Request Body
+  None.
+  
+  ## Behaviour
+  1. `AuthGuard` verifies the access token and checks that its session is not revoked.
+  2. The session is taken from the `sid` claim of the access token. The request has no input, so another session cannot be chosen here.
+  3. `revoked_at` and `revoked_reason` = `logout` are set on the `sessions` document, if it is still alive. A session that is already revoked keeps its first reason.
+  4. The session id is added to Redis under `session:revoked:<session_id>` for 15 minutes, the lifetime of an access token.
+  5. The `refresh_token` cookie is cleared.
+  6. The response is `200`.
+  
+  ## Responses
+  - **200 OK:** The session is dead.
+    ```json
+    {
+      "success": true,
+      "msg": "Signed out successfully",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **401 Unauthorized:** No or bad access token, or the session is already revoked (`Access token is missing`, `Access token is invalid or expired`).
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** MongoDB or Redis failed (`Failed to sign out`).
+  
+  ## Notes
+  - The access token that made this request gets `401 Access token is invalid or expired` from `AuthGuard` on its next use.
+  - The refresh tokens of the session are not deleted. `Refresh` reads the session and refuses them.
+}

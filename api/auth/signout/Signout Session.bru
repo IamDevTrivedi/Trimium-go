@@ -1,0 +1,86 @@
+meta {
+  name: Signout Session
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{appURL}}/api/v1/auth/signout/session
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "session_id": "665f1c2ab34d9e0012a4f8c1"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("response confirms the sign-out", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("Session signed out successfully");
+    expect(body.metadata).to.be.null;
+  });
+}
+
+docs {
+  # Signout Session
+
+  Signs out one session of the signed-in account, chosen by its id. It is for a session on another device. The current session stays alive.
+
+  ## Request
+  - **Method:** `POST`
+  - **Endpoint:** `/api/v1/auth/signout/session`
+  - **Authentication:** `Authorization: Bearer <access token>` from `Signin`, `Signin With MFA` or `Refresh`
+  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:signout:session:<ip>`)
+
+  ## Request Body
+  | Field | Type | Required | Description |
+  |---|---|---|---|
+  | `session_id` | `string` | Yes | The `_id` of the session, 24 hex characters. It is the `sid` claim of that device's access token. |
+
+  ```json
+  {
+    "session_id": "665f1c2ab34d9e0012a4f8c1"
+  }
+  ```
+
+  ## Behaviour
+  1. `AuthGuard` verifies the access token and checks that its session is not revoked.
+  2. The `session_id` must be 24 hex characters.
+  3. One update, which matches the `sessions` document by `_id`, by the `user_id` of the access token and by `revoked_at` = null, sets `revoked_at` and `revoked_reason` = `user_revoked`. The `user_id` in the match keeps one account from revoking the session of another.
+  4. If no document matched, the session does not exist, belongs to another account or is already revoked. All three answer the same.
+  5. The session id is added to Redis under `session:revoked:<session_id>` for 15 minutes, the lifetime of an access token.
+  6. The response is `200`.
+
+  ## Responses
+  - **200 OK:** The session is dead.
+    ```json
+    {
+      "success": true,
+      "msg": "Session signed out successfully",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), the `session_id` is not 24 hex characters (`Invalid session id`), or the session is unknown, foreign or already revoked (`Session not found or no longer active`).
+  - **401 Unauthorized:** No or bad access token, or the current session is revoked (`Access token is missing`, `Access token is invalid or expired`).
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** MongoDB or Redis failed (`Failed to sign out the session`).
+
+  ## Notes
+  - Nothing lists the sessions of an account yet. Read the `_id` from the `sessions` collection in Mongo Express (`{{mongoExpressURL}}`).
+  - The current session can be given here too. It then behaves like `Signout Me`, except that the `refresh_token` cookie is not cleared.
+}

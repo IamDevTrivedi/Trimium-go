@@ -13,6 +13,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"server/internal/database"
+	"server/internal/middleware"
 )
 
 type user struct {
@@ -135,6 +136,9 @@ type Repository interface {
 	MarkRefreshTokenUsed(ctx context.Context, tokenHash string, usedAt int64) (bool, error)
 	MarkRefreshTokenReplaced(ctx context.Context, tokenHash, replacedBy string) error
 	RevokeSession(ctx context.Context, sessionID string, revokedAt int64, reason string) error
+	RevokeUserSession(ctx context.Context, userID, sessionID string, revokedAt int64, reason string) (bool, error)
+	RevokeOtherUserSessions(ctx context.Context, userID, keepSessionID string, revokedAt int64, reason string) (int64, error)
+	RevokeUserSessions(ctx context.Context, userID string, revokedAt int64, reason string) (int64, error)
 	UpdateSessionLastActiveAt(ctx context.Context, sessionID string, lastActiveAt int64) error
 	UpdateUserPassword(ctx context.Context, email, passwordHash string, updatedAt int64) error
 	StoreResetRID(ctx context.Context, rid string, record resetRID, ttl time.Duration) error
@@ -506,7 +510,7 @@ func (r *repository) MarkRefreshTokenReplaced(ctx context.Context, tokenHash, re
 	return nil
 }
 
-// RevokeSession keeps the reason of an earlier revocation.
+// RevokeSession keeps the reason of an earlier revocation and blocks the access tokens of the session.
 func (r *repository) RevokeSession(ctx context.Context, sessionID string, revokedAt int64, reason string) error {
 	id, err := objectIDFromHex(sessionID)
 	if err != nil {
@@ -520,6 +524,114 @@ func (r *repository) RevokeSession(ctx context.Context, sessionID string, revoke
 	)
 	if err != nil {
 		return fmt.Errorf("auth: revoke session: %w", err)
+	}
+
+	return r.blockSessions(ctx, sessionID)
+}
+
+// RevokeUserSession revokes the session only while it is alive and belongs to the user. It returns false when no such session was left.
+func (r *repository) RevokeUserSession(ctx context.Context, userID, sessionID string, revokedAt int64, reason string) (bool, error) {
+	userObjectID, err := objectIDFromHex(userID)
+	if err != nil {
+		return false, err
+	}
+
+	sessionObjectID, err := objectIDFromHex(sessionID)
+	if err != nil {
+		return false, err
+	}
+
+	result, err := r.mongo.Collection(sessionsCollection).UpdateOne(
+		ctx,
+		bson.M{"_id": sessionObjectID, "user_id": userObjectID, "revoked_at": nil},
+		bson.M{"$set": bson.M{"revoked_at": revokedAt, "revoked_reason": reason}},
+	)
+	if err != nil {
+		return false, fmt.Errorf("auth: revoke user session: %w", err)
+	}
+	if result.MatchedCount == 0 {
+		return false, nil
+	}
+
+	return true, r.blockSessions(ctx, sessionID)
+}
+
+// RevokeOtherUserSessions revokes every live session of the user except keepSessionID. It returns how many were revoked.
+func (r *repository) RevokeOtherUserSessions(ctx context.Context, userID, keepSessionID string, revokedAt int64, reason string) (int64, error) {
+	userObjectID, err := objectIDFromHex(userID)
+	if err != nil {
+		return 0, err
+	}
+
+	keepObjectID, err := objectIDFromHex(keepSessionID)
+	if err != nil {
+		return 0, err
+	}
+
+	return r.revokeSessions(ctx, bson.M{"user_id": userObjectID, "_id": bson.M{"$ne": keepObjectID}, "revoked_at": nil}, revokedAt, reason)
+}
+
+// RevokeUserSessions revokes every live session of the user. It returns how many were revoked.
+func (r *repository) RevokeUserSessions(ctx context.Context, userID string, revokedAt int64, reason string) (int64, error) {
+	userObjectID, err := objectIDFromHex(userID)
+	if err != nil {
+		return 0, err
+	}
+
+	return r.revokeSessions(ctx, bson.M{"user_id": userObjectID, "revoked_at": nil}, revokedAt, reason)
+}
+
+// revokeSessions revokes every session matching filter and returns how many this call revoked.
+func (r *repository) revokeSessions(ctx context.Context, filter bson.M, revokedAt int64, reason string) (int64, error) {
+	collection := r.mongo.Collection(sessionsCollection)
+
+	// The ids are read first: the update below does not report which sessions it revoked.
+	cursor, err := collection.Find(ctx, filter, options.Find().SetProjection(bson.M{"_id": 1}))
+	if err != nil {
+		return 0, fmt.Errorf("auth: find live sessions: %w", err)
+	}
+
+	var docs []struct {
+		ID bson.ObjectID `bson:"_id"`
+	}
+	if err := cursor.All(ctx, &docs); err != nil {
+		return 0, fmt.Errorf("auth: read live sessions: %w", err)
+	}
+	if len(docs) == 0 {
+		return 0, nil
+	}
+
+	result, err := collection.UpdateMany(ctx, filter, bson.M{"$set": bson.M{"revoked_at": revokedAt, "revoked_reason": reason}})
+	if err != nil {
+		return 0, fmt.Errorf("auth: revoke sessions: %w", err)
+	}
+	if result.ModifiedCount == 0 {
+		return 0, nil
+	}
+
+	sessionIDs := make([]string, 0, len(docs))
+	for _, doc := range docs {
+		sessionIDs = append(sessionIDs, doc.ID.Hex())
+	}
+	if err := r.blockSessions(ctx, sessionIDs...); err != nil {
+		return 0, err
+	}
+
+	return result.ModifiedCount, nil
+}
+
+// blockSessions adds the session ids to Redis in one atomic step. AuthGuard rejects the access tokens of a blocked session at once; the keys expire when those tokens would have expired anyway.
+func (r *repository) blockSessions(ctx context.Context, sessionIDs ...string) error {
+	if len(sessionIDs) == 0 {
+		return nil
+	}
+
+	pipe := r.redis.Client().TxPipeline()
+	for _, sessionID := range sessionIDs {
+		pipe.Set(ctx, middleware.RevokedSessionKey(sessionID), 1, accessTokenExpiry)
+	}
+	if _, err := pipe.Exec(ctx); err != nil {
+		return fmt.Errorf("auth: block revoked sessions: %w", err)
 	}
 
 	return nil
