@@ -17,7 +17,7 @@ headers {
 
 body:json {
   {
-    "device_name": "Pixel 8 Authenticator"
+    "device_name": "Authenticator App"
   }
 }
 
@@ -60,7 +60,7 @@ docs {
   
   ```json
   {
-    "device_name": "Pixel 8 Authenticator"
+    "device_name": "Authenticator App"
   }
   ```
   
@@ -83,8 +83,8 @@ docs {
       "success": true,
       "msg": "MFA setup started successfully",
       "metadata": {
-        "secret": "UENZARVXQU5PFQY4VZ44TRVTENR6IUYP",
-        "url": "otpauth://totp/Trimium:john.doe@example.com?algorithm=SHA1&digits=6&issuer=Trimium&period=30&secret=UENZARVXQU5PFQY4VZ44TRVTENR6IUYP"
+        "secret": "<totp_secret>",
+        "url": "otpauth://totp/Trimium:john.doe@example.com?algorithm=SHA1&digits=6&issuer=Trimium&period=30&secret=<totp_secret>"
       },
       "timestamp": 1732550000000
     }
