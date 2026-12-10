@@ -1,3 +1,4 @@
+
 package emailtemplates
 
 import (
@@ -68,7 +69,7 @@ var signInAcknowledgementTemplate = template.Must(template.New("signin-acknowled
               {{if .SignOutURL}}
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0 0;">
                 <tr>
-                  <td>
+                  <td align="center">
                     <a href="{{.SignOutURL}}" style="display:inline-block;padding:12px 20px;background:#111827;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;border-radius:8px;">Sign out this session</a>
                   </td>
                 </tr>
