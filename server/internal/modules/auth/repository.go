@@ -140,6 +140,8 @@ type Repository interface {
 	RevokeOtherUserSessions(ctx context.Context, userID, keepSessionID string, revokedAt int64, reason string) (int64, error)
 	RevokeUserSessions(ctx context.Context, userID string, revokedAt int64, reason string) (int64, error)
 	UpdateSessionLastActiveAt(ctx context.Context, sessionID string, lastActiveAt int64) error
+	ListActiveSessions(ctx context.Context, userID string, now int64, skip, limit int) ([]session, int64, error)
+	ListPreviousSessions(ctx context.Context, userID string, now int64, limit int) ([]session, error)
 	UpdateUserPassword(ctx context.Context, email, passwordHash string, updatedAt int64) error
 	StoreResetRID(ctx context.Context, rid string, record resetRID, ttl time.Duration) error
 	GetResetRID(ctx context.Context, rid string) (*resetRID, error)
@@ -660,6 +662,80 @@ func (r *repository) UpdateSessionLastActiveAt(ctx context.Context, sessionID st
 	}
 
 	return nil
+}
+
+// ListActiveSessions returns one page of the user's sessions that are neither revoked nor past their absolute expiry, most recently used first. It also returns how many such sessions exist.
+func (r *repository) ListActiveSessions(ctx context.Context, userID string, now int64, skip, limit int) ([]session, int64, error) {
+	userObjectID, err := objectIDFromHex(userID)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	filter := bson.M{"user_id": userObjectID, "revoked_at": nil, "abs_expiry": bson.M{"$gt": now}}
+
+	total, err := r.mongo.Collection(database.SessionsCollection).CountDocuments(ctx, filter)
+	if err != nil {
+		return nil, 0, fmt.Errorf("auth: count active sessions: %w", err)
+	}
+
+	sessions, err := r.findSessions(ctx, filter, skip, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	return sessions, total, nil
+}
+
+// ListPreviousSessions returns the newest limit sessions of the user that are revoked or past their absolute expiry, most recently used first.
+func (r *repository) ListPreviousSessions(ctx context.Context, userID string, now int64, limit int) ([]session, error) {
+	userObjectID, err := objectIDFromHex(userID)
+	if err != nil {
+		return nil, err
+	}
+
+	filter := bson.M{
+		"user_id": userObjectID,
+		"$or": bson.A{
+			bson.M{"revoked_at": bson.M{"$ne": nil}},
+			bson.M{"abs_expiry": bson.M{"$lte": now}},
+		},
+	}
+
+	return r.findSessions(ctx, filter, 0, limit)
+}
+
+// findSessions reads the given page of the sessions matching filter, most recently used first. Sessions last used in the same millisecond are ordered by their id.
+func (r *repository) findSessions(ctx context.Context, filter bson.M, skip, limit int) ([]session, error) {
+	cursor, err := r.mongo.Collection(database.SessionsCollection).Find(ctx, filter, options.Find().
+		SetSort(bson.D{{Key: "last_active_at", Value: -1}, {Key: "_id", Value: -1}}).
+		SetSkip(int64(skip)).
+		SetLimit(int64(limit)))
+	if err != nil {
+		return nil, fmt.Errorf("auth: find sessions: %w", err)
+	}
+
+	var docs []sessionDocument
+	if err := cursor.All(ctx, &docs); err != nil {
+		return nil, fmt.Errorf("auth: read sessions: %w", err)
+	}
+
+	sessions := make([]session, 0, len(docs))
+	for _, doc := range docs {
+		sessions = append(sessions, session{
+			ID:            doc.ID.Hex(),
+			UserID:        doc.UserID.Hex(),
+			UserAgent:     doc.UserAgent,
+			IP:            doc.IP,
+			Geolocation:   doc.Geolocation,
+			AbsExpiry:     doc.AbsExpiry,
+			CreatedAt:     doc.CreatedAt,
+			LastActiveAt:  doc.LastActiveAt,
+			RevokedAt:     doc.RevokedAt,
+			RevokedReason: doc.RevokedReason,
+		})
+	}
+
+	return sessions, nil
 }
 
 // UpdateUserPassword returns ErrUserNotFound when no account uses the email address.

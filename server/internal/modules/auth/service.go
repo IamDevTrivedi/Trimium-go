@@ -10,6 +10,7 @@ import (
 	"server/internal/crypto"
 	"server/internal/emailtemplates"
 	"server/internal/logger"
+	"server/internal/pagination"
 	"server/internal/queue"
 	"server/internal/tasks"
 	"server/internal/validation"
@@ -100,6 +101,30 @@ type SignOutOthersInput struct {
 
 type SignOutOthersResponse struct {
 	SignedOut int64 `json:"signed_out"`
+}
+
+type GetSessionsInput struct {
+	UserID string
+	Page   int
+	Limit  int
+}
+
+type SessionResponse struct {
+	ID            string  `json:"id"`
+	UserAgent     string  `json:"useragent"`
+	IP            string  `json:"ip"`
+	Geolocation   string  `json:"geolocation"`
+	CreatedAt     int64   `json:"created_at"`
+	LastActiveAt  int64   `json:"last_active_at"`
+	AbsExpiry     int64   `json:"abs_expiry"`
+	RevokedAt     *int64  `json:"revoked_at"`
+	RevokedReason *string `json:"revoked_reason"`
+}
+
+type GetSessionsResponse struct {
+	ActiveSessions   []SessionResponse   `json:"active_sessions"`
+	PreviousSessions []SessionResponse   `json:"previous_sessions"`
+	Pagination       pagination.Metadata `json:"pagination"`
 }
 
 type MFAInitInput struct {
@@ -220,6 +245,7 @@ type Service interface {
 	SignOutSession(ctx context.Context, input SignOutSessionInput) error
 	SignOutEmail(ctx context.Context, input SignOutEmailInput) error
 	SignOutOthers(ctx context.Context, input SignOutOthersInput) (*SignOutOthersResponse, error)
+	GetSessions(ctx context.Context, input GetSessionsInput) (*GetSessionsResponse, error)
 	MFAInit(ctx context.Context, input MFAInitInput) (*MFAInitResponse, error)
 	MFAVerify(ctx context.Context, input MFAVerifyInput) (*MFAVerifyResponse, error)
 	MFAOff(ctx context.Context, input MFAOffInput) (*MFAOffResponse, error)
@@ -748,6 +774,47 @@ func (s *service) SignOutOthers(ctx context.Context, input SignOutOthersInput) (
 	return &SignOutOthersResponse{
 		SignedOut: signedOut,
 	}, nil
+}
+
+// GetSessions lists one page of the user's active sessions and the most recently used sessions that ended.
+func (s *service) GetSessions(ctx context.Context, input GetSessionsInput) (*GetSessionsResponse, error) {
+	now := time.Now().UnixMilli()
+
+	active, total, err := s.repo.ListActiveSessions(ctx, input.UserID, now, pagination.Offset(input.Page, input.Limit), input.Limit)
+	if err != nil {
+		return nil, fmt.Errorf("auth: list active sessions: %w", err)
+	}
+
+	previous, err := s.repo.ListPreviousSessions(ctx, input.UserID, now, previousSessionsLimit)
+	if err != nil {
+		return nil, fmt.Errorf("auth: list previous sessions: %w", err)
+	}
+
+	return &GetSessionsResponse{
+		ActiveSessions:   newSessionResponses(active),
+		PreviousSessions: newSessionResponses(previous),
+		Pagination:       pagination.NewMetadata(input.Page, input.Limit, total),
+	}, nil
+}
+
+// newSessionResponses copies sessions for the response. The list is never nil, so it is written as [] and not as null.
+func newSessionResponses(sessions []session) []SessionResponse {
+	responses := make([]SessionResponse, 0, len(sessions))
+	for _, sess := range sessions {
+		responses = append(responses, SessionResponse{
+			ID:            sess.ID,
+			UserAgent:     sess.UserAgent,
+			IP:            sess.IP,
+			Geolocation:   sess.Geolocation,
+			CreatedAt:     sess.CreatedAt,
+			LastActiveAt:  sess.LastActiveAt,
+			AbsExpiry:     sess.AbsExpiry,
+			RevokedAt:     sess.RevokedAt,
+			RevokedReason: sess.RevokedReason,
+		})
+	}
+
+	return responses
 }
 
 // emailSignOutURL builds the link in the sign-in email that signs that session out.

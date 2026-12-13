@@ -26,6 +26,8 @@ const (
 	changePasswordRateLimitPerMinute = 5
 	signOutEmailRateLimitPerMinute   = 50
 
+	sessionsRateLimitPerMinute = 50
+
 	mfaInitRateLimitPerMinute   = 50
 	mfaVerifyRateLimitPerMinute = 50
 	mfaOffRateLimitPerMinute    = 50
@@ -36,7 +38,7 @@ const (
 	resetPasswordCompleteRateLimitPerMinute = 50
 )
 
-func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, signOutMeRL, signOutSessionRL, signOutEmailRL, signOutOthersRL, changePasswordRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL gin.HandlerFunc) {
+func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, signOutMeRL, signOutSessionRL, signOutEmailRL, signOutOthersRL, sessionsRL, changePasswordRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL gin.HandlerFunc) {
 	signUpInitRL = middleware.RateLimiter(middleware.RateLimiterConfig{
 		Client: store.Client(),
 		Limit:  signUpInitRateLimitPerMinute,
@@ -136,6 +138,15 @@ func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signU
 		},
 	})
 
+	sessionsRL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  sessionsRateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "auth:sessions:" + middleware.GetRequestIP(c)
+		},
+	})
+
 	changePasswordRL = middleware.RateLimiter(middleware.RateLimiterConfig{
 		Client: store.Client(),
 		Limit:  changePasswordRateLimitPerMinute,
@@ -208,5 +219,5 @@ func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signU
 		},
 	})
 
-	return signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, signOutMeRL, signOutSessionRL, signOutEmailRL, signOutOthersRL, changePasswordRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL
+	return signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, signOutMeRL, signOutSessionRL, signOutEmailRL, signOutOthersRL, sessionsRL, changePasswordRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL
 }

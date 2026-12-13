@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"server/internal/middleware"
+	"server/internal/pagination"
 	"server/internal/response"
 	"server/internal/validation"
 )
@@ -23,6 +24,7 @@ type Handler interface {
 	HandleSignOutSession(c *gin.Context)
 	HandleSignOutEmail(c *gin.Context)
 	HandleSignOutOthers(c *gin.Context)
+	HandleGetSessions(c *gin.Context)
 	HandleMFAInit(c *gin.Context)
 	HandleMFAVerify(c *gin.Context)
 	HandleMFAOff(c *gin.Context)
@@ -514,6 +516,26 @@ func (h *handler) HandleSignOutOthers(c *gin.Context) {
 	}
 
 	response.Success(c, "All other sessions signed out", data)
+}
+
+func (h *handler) HandleGetSessions(c *gin.Context) {
+	page, limit, msg := pagination.FromQuery(c)
+	if msg != "" {
+		response.Error(c, http.StatusBadRequest, msg)
+		return
+	}
+
+	data, err := h.service.GetSessions(c.Request.Context(), GetSessionsInput{
+		UserID: middleware.GetRequestUserID(c),
+		Page:   page,
+		Limit:  limit,
+	})
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "Failed to fetch sessions")
+		return
+	}
+
+	response.Success(c, "Sessions fetched successfully", data)
 }
 
 func (h *handler) HandleMFAInit(c *gin.Context) {

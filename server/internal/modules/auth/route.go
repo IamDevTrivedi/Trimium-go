@@ -2,7 +2,7 @@ package auth
 
 import "github.com/gin-gonic/gin"
 
-func RegisterRoutes(router gin.IRouter, signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, signOutMeRL, signOutSessionRL, signOutEmailRL, signOutOthersRL, changePasswordRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL, authGuard gin.HandlerFunc, h Handler) {
+func RegisterRoutes(router gin.IRouter, signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, signOutMeRL, signOutSessionRL, signOutEmailRL, signOutOthersRL, sessionsRL, changePasswordRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL, authGuard gin.HandlerFunc, h Handler) {
 	router.POST("/api/v1/auth/signup/init", signUpInitRL, h.HandleSignUpInit)
 	router.POST("/api/v1/auth/signup/verify", signUpVerifyRL, h.HandleSignUpVerify)
 	router.POST("/api/v1/auth/signup/create", signUpCreateRL, h.HandleCreateUser)
@@ -17,6 +17,8 @@ func RegisterRoutes(router gin.IRouter, signUpInitRL, signUpVerifyRL, signUpCrea
 	router.POST("/api/v1/auth/signout/session", signOutSessionRL, authGuard, h.HandleSignOutSession)
 	router.POST("/api/v1/auth/signout/others", signOutOthersRL, authGuard, h.HandleSignOutOthers)
 	router.POST("/api/v1/auth/signout/email", signOutEmailRL, h.HandleSignOutEmail)
+
+	router.GET("/api/v1/auth/sessions", sessionsRL, authGuard, h.HandleGetSessions)
 
 	router.POST("/api/v1/auth/mfa/init", mfaInitRL, authGuard, h.HandleMFAInit)
 	router.POST("/api/v1/auth/mfa/verify", mfaVerifyRL, authGuard, h.HandleMFAVerify)

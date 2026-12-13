@@ -1,0 +1,174 @@
+meta {
+  name: Sessions
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{appURL}}/api/v1/auth/sessions?page=1&limit=10
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response returns both lists and the pagination", function() {
+    const body = res.body;
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("Sessions fetched successfully");
+    expect(body.metadata.active_sessions).to.be.an("array");
+    expect(body.metadata.previous_sessions).to.be.an("array");
+    expect(body.metadata.previous_sessions.length).to.be.at.most(3);
+    expect(body.metadata.pagination.page).to.equal(1);
+    expect(body.metadata.pagination.limit).to.equal(10);
+    expect(body.metadata.pagination.total_items).to.be.at.least(body.metadata.active_sessions.length);
+  });
+}
+
+docs {
+  # Sessions
+  
+  Returns the sessions of the signed-in user as two lists in the metadata. `active_sessions` holds the sessions that are active now. `previous_sessions` holds the most recently used sessions that have ended.
+  
+  ## Request
+  - **Method:** `GET`
+  - **Endpoint:** `/api/v1/auth/sessions`
+  - **Authentication:** `Authorization: Bearer <access token>` from `Signin`, `Signin With MFA` or `Refresh`
+  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:sessions:<ip>`)
+  
+  ```http
+  GET /api/v1/auth/sessions?page=1&limit=10
+  Authorization: Bearer <access_token>
+  ```
+  
+  No body.
+  
+  ## Query Parameters
+  Both are optional and paginate `active_sessions` only. `previous_sessions` never changes with them.
+  | Field | Type | Required | Rule |
+  |---|---|---|---|
+  | `page` | `string` | No | A whole number of 1 or more, digits only. Default 1. |
+  | `limit` | `string` | No | A whole number from 1 to 100, digits only. Default 10. |
+  
+  ## Behaviour
+  1. `AuthGuard` verifies the access token and checks that its session is not revoked.
+  2. `page` and `limit` are read. An absent one takes its default. When one breaks its rule, it is answered and nothing is read.
+  3. A session is **active** when its `revoked_at` is null and its `abs_expiry` is later than the time of this request. Every other session of the account is a **previous** one: it was signed out, or it ran out on its own.
+  4. `active_sessions` holds the sessions of the requested page. `page` = 1 is the first page, and a page holds at most `limit` sessions.
+  5. `previous_sessions` holds the 3 most recently used previous sessions.
+  6. Both lists are ordered by `last_active_at`, the most recent first. Sessions last used in the same millisecond are ordered by their id.
+  7. `pagination` describes `active_sessions`.
+  
+  The account is the `sub` claim of the access token. Sessions of other accounts are never read.
+  
+  ## Session Item
+  Both lists hold the same item.
+  | Field | Type | Description |
+  |---|---|---|
+  | `id` | `string` | The `_id` of the session. `Signout Session` takes it. |
+  | `useragent` | `string` | The device of the sign-in, for example `Chrome on Windows`. |
+  | `ip` | `string` | The IP address of the sign-in. |
+  | `geolocation` | `string` | The location of the sign-in, for example `Mumbai, Maharashtra, India`. |
+  | `created_at` | `number` | When the session was signed in, in epoch milliseconds. |
+  | `last_active_at` | `number` | When the session was last used, in epoch milliseconds. Every `Refresh` moves it forward. |
+  | `abs_expiry` | `number` | When the session ends on its own, in epoch milliseconds. A sign-in lives 30 days at most. |
+  | `revoked_at` | `number` or `null` | When the session was signed out. Null when it was not signed out. |
+  | `revoked_reason` | `string` or `null` | Why it was signed out: `logout`, `user_revoked`, `reuse_detected` or `password_change`. Null when it was not signed out. |
+  
+  ## Pagination
+  | Field | Type | Description |
+  |---|---|---|
+  | `page` | `number` | The page that was returned. |
+  | `limit` | `number` | How many sessions a page holds at most. |
+  | `total_items` | `number` | How many active sessions the account has. |
+  | `total_pages` | `number` | How many pages of `limit` sessions they fill. 0 when there is no active session. |
+  | `has_next_page` | `boolean` | Whether a page after this one exists. |
+  | `has_prev_page` | `boolean` | Whether a page before this one exists. |
+  
+  ## Responses
+  - **200 OK:** Both lists and the pagination.
+    ```json
+    {
+      "success": true,
+      "msg": "Sessions fetched successfully",
+      "metadata": {
+        "active_sessions": [
+          {
+            "id": "000000000000000000000001",
+            "useragent": "Chrome on Windows",
+            "ip": "203.0.113.7",
+            "geolocation": "Mumbai, Maharashtra, India",
+            "created_at": 1732546800000,
+            "last_active_at": 1732549500000,
+            "abs_expiry": 1735138800000,
+            "revoked_at": null,
+            "revoked_reason": null
+          },
+          {
+            "id": "000000000000000000000002",
+            "useragent": "Safari on iPhone (iOS)",
+            "ip": "198.51.100.4",
+            "geolocation": "Pune, Maharashtra, India",
+            "created_at": 1732464000000,
+            "last_active_at": 1732549200000,
+            "abs_expiry": 1735056000000,
+            "revoked_at": null,
+            "revoked_reason": null
+          }
+        ],
+        "previous_sessions": [
+          {
+            "id": "000000000000000000000003",
+            "useragent": "Firefox on Windows",
+            "ip": "203.0.113.7",
+            "geolocation": "Mumbai, Maharashtra, India",
+            "created_at": 1732035600000,
+            "last_active_at": 1732122000000,
+            "abs_expiry": 1734627600000,
+            "revoked_at": 1732122000000,
+            "revoked_reason": "logout"
+          },
+          {
+            "id": "000000000000000000000004",
+            "useragent": "Chrome on macOS",
+            "ip": "192.0.2.11",
+            "geolocation": "Bengaluru, Karnataka, India",
+            "created_at": 1729000000000,
+            "last_active_at": 1729086400000,
+            "abs_expiry": 1731592000000,
+            "revoked_at": null,
+            "revoked_reason": null
+          }
+        ],
+        "pagination": {
+          "page": 1,
+          "limit": 10,
+          "total_items": 2,
+          "total_pages": 1,
+          "has_next_page": false,
+          "has_prev_page": false
+        }
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** `page` breaks its rule (`Page must be a whole number of 1 or more`), or `limit` breaks its rule (`Limit must be a whole number from 1 to 100`).
+  - **401 Unauthorized:** No or bad access token, or the current session is revoked (`Access token is missing`, `Access token is invalid or expired`).
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** MongoDB failed (`Failed to fetch sessions`).
+  
+  ## Notes
+  - An empty list is `[]`, never `null`.
+  - A page past the last one is `200` with an empty `active_sessions`, `has_next_page` = false and `has_prev_page` = true.
+  - The session of this request is in `active_sessions`. Its `id` is the `sid` claim of the access token.
+  - The order follows `last_active_at`, so a session moves up the list while it is used. Between two requests it can change pages.
+  - `total_items` and the page are two reads. A session that starts or ends between them makes `total_items` differ by one.
+  - To see a session move from `active_sessions` to `previous_sessions`, send `Signout Session` for its `id` and then this request again.
+}
