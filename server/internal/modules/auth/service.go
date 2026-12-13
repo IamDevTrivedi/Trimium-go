@@ -377,6 +377,17 @@ func (s *service) CreateUser(ctx context.Context, input CreateUserInput) error {
 		CreatedAt:    now,
 		UpdatedAt:    now,
 	})
+	if errors.Is(err, errDuplicateUser) {
+		dup, lookupErr := s.repo.GetUserByEmail(ctx, record.Email)
+		if lookupErr != nil {
+			return fmt.Errorf("auth: get user by email: %w", lookupErr)
+		}
+		if dup != nil {
+			return ErrEmailAlreadyRegistered
+		}
+
+		return ErrUsernameAlreadyTaken
+	}
 	if err != nil {
 		return err
 	}

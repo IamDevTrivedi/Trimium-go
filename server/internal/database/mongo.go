@@ -66,6 +66,11 @@ func NewMongo(ctx context.Context, opts MongoOptions) (*Mongo, error) {
 		return nil, fmt.Errorf("mongo: ping: %w", err)
 	}
 
+	if err := ensureIndexes(ctx, m.db); err != nil {
+		_ = client.Disconnect(context.Background())
+		return nil, fmt.Errorf("mongo: ensure indexes: %w", err)
+	}
+
 	return m, nil
 }
 

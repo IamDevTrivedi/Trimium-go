@@ -55,7 +55,7 @@ func (r *repository) GetUserByID(ctx context.Context, id string) (*user, error) 
 
 	var doc userDocument
 
-	err = r.mongo.Collection(usersCollection).FindOne(ctx, bson.M{"_id": objectID}).Decode(&doc)
+	err = r.mongo.Collection(database.UsersCollection).FindOne(ctx, bson.M{"_id": objectID}).Decode(&doc)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return nil, nil
 	}
@@ -81,7 +81,7 @@ func (r *repository) UsernameTakenBy(ctx context.Context, username, exceptUserID
 		return false, fmt.Errorf("user: parse object id: %w", err)
 	}
 
-	count, err := r.mongo.Collection(usersCollection).CountDocuments(ctx, bson.M{"username": username, "_id": bson.M{"$ne": exceptObjectID}})
+	count, err := r.mongo.Collection(database.UsersCollection).CountDocuments(ctx, bson.M{"username": username, "_id": bson.M{"$ne": exceptObjectID}})
 	if err != nil {
 		return false, fmt.Errorf("user: check username: %w", err)
 	}
@@ -96,7 +96,7 @@ func (r *repository) UpdateProfile(ctx context.Context, id, firstName, lastName,
 		return fmt.Errorf("user: parse object id: %w", err)
 	}
 
-	_, err = r.mongo.Collection(usersCollection).UpdateOne(
+	_, err = r.mongo.Collection(database.UsersCollection).UpdateOne(
 		ctx,
 		bson.M{"_id": objectID},
 		bson.M{"$set": bson.M{

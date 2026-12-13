@@ -30,11 +30,6 @@ const sessionRevokedReasonPasswordChange = "password_change"
 const dummyPassword = "dummy-password"
 const refreshTokenByteLength = 32
 
-const usersCollection = "users"
-const mfaCollection = "mfa"
-const sessionsCollection = "sessions"
-const refreshTokensCollection = "refresh_tokens"
-
 const nonVerifiedCIDKeyPrefix = "signup:cid:" + nonVerified + ":"
 const verifiedCIDKeyPrefix = "signup:cid:" + verified + ":"
 

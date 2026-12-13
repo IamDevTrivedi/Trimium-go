@@ -162,7 +162,7 @@ func NewRepository(redis *database.Redis, mongo *database.Mongo) Repository {
 func (r *repository) GetUserByEmail(ctx context.Context, email string) (*user, error) {
 	var doc userDocument
 
-	err := r.mongo.Collection(usersCollection).FindOne(ctx, bson.M{"email": email}).Decode(&doc)
+	err := r.mongo.Collection(database.UsersCollection).FindOne(ctx, bson.M{"email": email}).Decode(&doc)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return nil, nil
 	}
@@ -191,7 +191,7 @@ func (r *repository) GetUserByID(ctx context.Context, id string) (*user, error) 
 
 	var doc userDocument
 
-	err = r.mongo.Collection(usersCollection).FindOne(ctx, bson.M{"_id": objectID}).Decode(&doc)
+	err = r.mongo.Collection(database.UsersCollection).FindOne(ctx, bson.M{"_id": objectID}).Decode(&doc)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return nil, nil
 	}
@@ -212,7 +212,7 @@ func (r *repository) GetUserByID(ctx context.Context, id string) (*user, error) 
 }
 
 func (r *repository) UsernameExists(ctx context.Context, username string) (bool, error) {
-	count, err := r.mongo.Collection(usersCollection).CountDocuments(ctx, bson.M{"username": username})
+	count, err := r.mongo.Collection(database.UsersCollection).CountDocuments(ctx, bson.M{"username": username})
 	if err != nil {
 		return false, fmt.Errorf("auth: check username existence: %w", err)
 	}
@@ -220,6 +220,9 @@ func (r *repository) UsernameExists(ctx context.Context, username string) (bool,
 	return count > 0, nil
 }
 
+var errDuplicateUser = errors.New("auth: duplicate user")
+
+// CreateUser inserts a new user and returns errDuplicateUser when a unique index rejects the write.
 func (r *repository) CreateUser(ctx context.Context, u user) error {
 	doc := userDocument{
 		ID:           bson.NewObjectID(),
@@ -232,7 +235,11 @@ func (r *repository) CreateUser(ctx context.Context, u user) error {
 		UpdatedAt:    u.UpdatedAt,
 	}
 
-	if _, err := r.mongo.Collection(usersCollection).InsertOne(ctx, doc); err != nil {
+	if _, err := r.mongo.Collection(database.UsersCollection).InsertOne(ctx, doc); err != nil {
+		if mongo.IsDuplicateKeyError(err) {
+			return errDuplicateUser
+		}
+
 		return fmt.Errorf("auth: create user: %w", err)
 	}
 
@@ -248,7 +255,7 @@ func (r *repository) GetMFAByUserID(ctx context.Context, userID string) (*mfa, e
 
 	var doc mfaDocument
 
-	err = r.mongo.Collection(mfaCollection).FindOne(ctx, bson.M{"user_id": id}).Decode(&doc)
+	err = r.mongo.Collection(database.MFACollection).FindOne(ctx, bson.M{"user_id": id}).Decode(&doc)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return nil, nil
 	}
@@ -275,7 +282,7 @@ func (r *repository) StoreMFADevice(ctx context.Context, userID string, device m
 		return err
 	}
 
-	_, err = r.mongo.Collection(mfaCollection).UpdateOne(
+	_, err = r.mongo.Collection(database.MFACollection).UpdateOne(
 		ctx,
 		bson.M{"user_id": id},
 		bson.M{
@@ -310,7 +317,7 @@ func (r *repository) MarkMFAVerified(ctx context.Context, userID string, verifie
 		codes = append(codes, hash)
 	}
 
-	err = r.mongo.Collection(mfaCollection).FindOneAndUpdate(
+	err = r.mongo.Collection(database.MFACollection).FindOneAndUpdate(
 		ctx,
 		bson.M{"user_id": id, "verified_at": 0},
 		bson.M{"$set": bson.M{"verified_at": verifiedAt, "recovery_codes": codes}},
@@ -332,7 +339,7 @@ func (r *repository) DeleteMFA(ctx context.Context, userID string) (bool, error)
 		return false, err
 	}
 
-	result, err := r.mongo.Collection(mfaCollection).DeleteOne(ctx, bson.M{"user_id": id, "verified_at": bson.M{"$gt": 0}})
+	result, err := r.mongo.Collection(database.MFACollection).DeleteOne(ctx, bson.M{"user_id": id, "verified_at": bson.M{"$gt": 0}})
 	if err != nil {
 		return false, fmt.Errorf("auth: delete mfa: %w", err)
 	}
@@ -347,7 +354,7 @@ func (r *repository) DeleteMFAByRecoveryCode(ctx context.Context, userID, recove
 		return false, err
 	}
 
-	result, err := r.mongo.Collection(mfaCollection).DeleteOne(ctx, bson.M{
+	result, err := r.mongo.Collection(database.MFACollection).DeleteOne(ctx, bson.M{
 		"user_id":        id,
 		"verified_at":    bson.M{"$gt": 0},
 		"recovery_codes": recoveryCodeHash,
@@ -363,7 +370,7 @@ func (r *repository) DeleteMFAByRecoveryCode(ctx context.Context, userID, recove
 func (r *repository) GetRefreshTokenByHash(ctx context.Context, tokenHash string) (*refreshToken, error) {
 	var doc refreshTokenDocument
 
-	err := r.mongo.Collection(refreshTokensCollection).FindOne(ctx, bson.M{"token_hash": tokenHash}).Decode(&doc)
+	err := r.mongo.Collection(database.RefreshTokensCollection).FindOne(ctx, bson.M{"token_hash": tokenHash}).Decode(&doc)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return nil, nil
 	}
@@ -390,7 +397,7 @@ func (r *repository) GetSessionByID(ctx context.Context, sessionID string) (*ses
 
 	var doc sessionDocument
 
-	err = r.mongo.Collection(sessionsCollection).FindOne(ctx, bson.M{"_id": id}).Decode(&doc)
+	err = r.mongo.Collection(database.SessionsCollection).FindOne(ctx, bson.M{"_id": id}).Decode(&doc)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return nil, nil
 	}
@@ -439,7 +446,7 @@ func (r *repository) CreateRefreshToken(ctx context.Context, token refreshToken)
 		ExpiresAt: token.ExpiresAt,
 	}
 
-	if _, err := r.mongo.Collection(refreshTokensCollection).InsertOne(ctx, doc); err != nil {
+	if _, err := r.mongo.Collection(database.RefreshTokensCollection).InsertOne(ctx, doc); err != nil {
 		return fmt.Errorf("auth: create refresh token: %w", err)
 	}
 
@@ -468,7 +475,7 @@ func (r *repository) CreateSession(ctx context.Context, s session) error {
 		LastActiveAt: s.LastActiveAt,
 	}
 
-	if _, err := r.mongo.Collection(sessionsCollection).InsertOne(ctx, doc); err != nil {
+	if _, err := r.mongo.Collection(database.SessionsCollection).InsertOne(ctx, doc); err != nil {
 		return fmt.Errorf("auth: create session: %w", err)
 	}
 
@@ -477,7 +484,7 @@ func (r *repository) CreateSession(ctx context.Context, s session) error {
 
 // MarkRefreshTokenUsed sets used_at only while the token is still unused. It returns false when the token was already used.
 func (r *repository) MarkRefreshTokenUsed(ctx context.Context, tokenHash string, usedAt int64) (bool, error) {
-	err := r.mongo.Collection(refreshTokensCollection).FindOneAndUpdate(
+	err := r.mongo.Collection(database.RefreshTokensCollection).FindOneAndUpdate(
 		ctx,
 		bson.M{"token_hash": tokenHash, "used_at": nil},
 		bson.M{"$set": bson.M{"used_at": usedAt}},
@@ -498,7 +505,7 @@ func (r *repository) MarkRefreshTokenReplaced(ctx context.Context, tokenHash, re
 		return err
 	}
 
-	_, err = r.mongo.Collection(refreshTokensCollection).UpdateOne(
+	_, err = r.mongo.Collection(database.RefreshTokensCollection).UpdateOne(
 		ctx,
 		bson.M{"token_hash": tokenHash},
 		bson.M{"$set": bson.M{"replaced_by": replacedByID}},
@@ -517,7 +524,7 @@ func (r *repository) RevokeSession(ctx context.Context, sessionID string, revoke
 		return err
 	}
 
-	_, err = r.mongo.Collection(sessionsCollection).UpdateOne(
+	_, err = r.mongo.Collection(database.SessionsCollection).UpdateOne(
 		ctx,
 		bson.M{"_id": id, "revoked_at": nil},
 		bson.M{"$set": bson.M{"revoked_at": revokedAt, "revoked_reason": reason}},
@@ -541,7 +548,7 @@ func (r *repository) RevokeUserSession(ctx context.Context, userID, sessionID st
 		return false, err
 	}
 
-	result, err := r.mongo.Collection(sessionsCollection).UpdateOne(
+	result, err := r.mongo.Collection(database.SessionsCollection).UpdateOne(
 		ctx,
 		bson.M{"_id": sessionObjectID, "user_id": userObjectID, "revoked_at": nil},
 		bson.M{"$set": bson.M{"revoked_at": revokedAt, "revoked_reason": reason}},
@@ -583,7 +590,7 @@ func (r *repository) RevokeUserSessions(ctx context.Context, userID string, revo
 
 // revokeSessions revokes every session matching filter and returns how many this call revoked.
 func (r *repository) revokeSessions(ctx context.Context, filter bson.M, revokedAt int64, reason string) (int64, error) {
-	collection := r.mongo.Collection(sessionsCollection)
+	collection := r.mongo.Collection(database.SessionsCollection)
 
 	// The ids are read first: the update below does not report which sessions it revoked.
 	cursor, err := collection.Find(ctx, filter, options.Find().SetProjection(bson.M{"_id": 1}))
@@ -643,7 +650,7 @@ func (r *repository) UpdateSessionLastActiveAt(ctx context.Context, sessionID st
 		return err
 	}
 
-	_, err = r.mongo.Collection(sessionsCollection).UpdateOne(
+	_, err = r.mongo.Collection(database.SessionsCollection).UpdateOne(
 		ctx,
 		bson.M{"_id": id},
 		bson.M{"$set": bson.M{"last_active_at": lastActiveAt}},
@@ -657,7 +664,7 @@ func (r *repository) UpdateSessionLastActiveAt(ctx context.Context, sessionID st
 
 // UpdateUserPassword returns ErrUserNotFound when no account uses the email address.
 func (r *repository) UpdateUserPassword(ctx context.Context, email, passwordHash string, updatedAt int64) error {
-	result, err := r.mongo.Collection(usersCollection).UpdateOne(
+	result, err := r.mongo.Collection(database.UsersCollection).UpdateOne(
 		ctx,
 		bson.M{"email": email},
 		bson.M{"$set": bson.M{"password_hash": passwordHash, "updated_at": updatedAt}},

@@ -76,7 +76,7 @@ docs {
   1. The `cid` must exist under `signup:cid:VERIFIED:<cid>`. It expires 10 minutes after `Verify Signup`.
   2. The email address stored with the record must still be unregistered.
   3. The username must not be in use. The comparison is a case-sensitive exact match, so `John_Doe` and `john_doe` are distinct usernames.
-  4. The account is inserted into the `users` collection in MongoDB. The password is hashed with Argon2id.
+  4. The account is inserted into the `users` collection in MongoDB. The password is hashed with Argon2id. When the insert hits a unique index (another request registered the email or took the username between steps 2-3 and this insert), the email is checked once more and the request answers `409` (`Email is already registered` or `Username is already taken`).
   5. The verified record `signup:cid:VERIFIED:<cid>` is deleted.
   
   User document created in step 4:

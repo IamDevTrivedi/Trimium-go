@@ -106,5 +106,5 @@ docs {
   
   ## Notes
   - `Check Username Availability` answers for every account, including this one. It reports the current username of this account as taken.
-  - The unique index on `users.username` has to exist in the database for step 6. No code creates it.
+  - The unique index on `users.username` (`username_1`) is ensured at API start by `database.NewMongo`.
 }
