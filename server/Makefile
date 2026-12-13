@@ -13,7 +13,7 @@ AIR_VERSION           ?= v1.67.4
 COMPOSE_FILE := docker-compose.dev.yml
 
 .PHONY: help tools build dev run-email-worker test fmt lint lint-check govulncheck \
-	    tidy tidy-check ci check up down geoip-update geoip-check
+	    tidy tidy-check ci check up down rm geoip-update geoip-check
 
 help:
 	@echo "Usage: make <target>"
@@ -35,6 +35,7 @@ help:
 	@echo "  check         Alias for ci"
 	@echo "  up            Start the docker compose development stack"
 	@echo "  down          Stop the docker compose development stack"
+	@echo "  rm            Stop and remove all containers and volumes"
 	@echo "  geoip-update  Download GeoLite2 database (needs MAXMIND_LICENSE_KEY)"
 	@echo "  geoip-check   Fail if the GeoIP database is missing"
 	@echo ""
@@ -85,6 +86,9 @@ up:
 
 down:
 	docker compose -f $(COMPOSE_FILE) down
+
+rm:
+	docker compose -f $(COMPOSE_FILE) down -v --remove-orphans
 
 geoip-update:
 	@test -n "$${MAXMIND_LICENSE_KEY:-}" || { echo "MAXMIND_LICENSE_KEY is not set"; exit 1; }
