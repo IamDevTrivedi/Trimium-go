@@ -10,8 +10,9 @@ import (
 )
 
 const meRateLimitPerMinute = 50
+const updateMeRateLimitPerMinute = 50
 
-func NewRateLimiters(store *database.Redis) (meRL gin.HandlerFunc) {
+func NewRateLimiters(store *database.Redis) (meRL, updateMeRL gin.HandlerFunc) {
 	meRL = middleware.RateLimiter(middleware.RateLimiterConfig{
 		Client: store.Client(),
 		Limit:  meRateLimitPerMinute,
@@ -21,5 +22,14 @@ func NewRateLimiters(store *database.Redis) (meRL gin.HandlerFunc) {
 		},
 	})
 
-	return meRL
+	updateMeRL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  updateMeRateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "user:me:update:" + middleware.GetRequestIP(c)
+		},
+	})
+
+	return meRL, updateMeRL
 }

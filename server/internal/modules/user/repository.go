@@ -34,6 +34,8 @@ type userDocument struct {
 
 type Repository interface {
 	GetUserByID(ctx context.Context, id string) (*user, error)
+	UsernameTakenBy(ctx context.Context, username, exceptUserID string) (bool, error)
+	UpdateProfile(ctx context.Context, id, firstName, lastName, username string, updatedAt int64) error
 }
 
 type repository struct {
@@ -70,4 +72,46 @@ func (r *repository) GetUserByID(ctx context.Context, id string) (*user, error) 
 		CreatedAt: doc.CreatedAt,
 		UpdatedAt: doc.UpdatedAt,
 	}, nil
+}
+
+// UsernameTakenBy reports whether an account other than exceptUserID has the username.
+func (r *repository) UsernameTakenBy(ctx context.Context, username, exceptUserID string) (bool, error) {
+	exceptObjectID, err := bson.ObjectIDFromHex(exceptUserID)
+	if err != nil {
+		return false, fmt.Errorf("user: parse object id: %w", err)
+	}
+
+	count, err := r.mongo.Collection(usersCollection).CountDocuments(ctx, bson.M{"username": username, "_id": bson.M{"$ne": exceptObjectID}})
+	if err != nil {
+		return false, fmt.Errorf("user: check username: %w", err)
+	}
+
+	return count > 0, nil
+}
+
+// UpdateProfile returns ErrUsernameTaken when the unique index on username rejects the write.
+func (r *repository) UpdateProfile(ctx context.Context, id, firstName, lastName, username string, updatedAt int64) error {
+	objectID, err := bson.ObjectIDFromHex(id)
+	if err != nil {
+		return fmt.Errorf("user: parse object id: %w", err)
+	}
+
+	_, err = r.mongo.Collection(usersCollection).UpdateOne(
+		ctx,
+		bson.M{"_id": objectID},
+		bson.M{"$set": bson.M{
+			"first_name": firstName,
+			"last_name":  lastName,
+			"username":   username,
+			"updated_at": updatedAt,
+		}},
+	)
+	if mongo.IsDuplicateKeyError(err) {
+		return ErrUsernameTaken
+	}
+	if err != nil {
+		return fmt.Errorf("user: update profile: %w", err)
+	}
+
+	return nil
 }

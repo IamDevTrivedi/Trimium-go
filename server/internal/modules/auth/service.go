@@ -147,6 +147,16 @@ type MFAForgotInput struct {
 	UserAgent    string
 }
 
+type ChangePasswordInput struct {
+	UserID          string
+	SessionID       string
+	CurrentPassword string
+	NewPassword     string
+	IP              string
+	Location        string
+	UserAgent       string
+}
+
 type ResetPasswordInitInput struct {
 	Email     string
 	IP        string
@@ -217,6 +227,7 @@ type Service interface {
 	ResetPasswordInit(ctx context.Context, input ResetPasswordInitInput) error
 	ResetPasswordVerify(ctx context.Context, input ResetPasswordVerifyInput) error
 	ResetPasswordComplete(ctx context.Context, input ResetPasswordCompleteInput) error
+	ChangePassword(ctx context.Context, input ChangePasswordInput) error
 }
 
 type service struct {
@@ -1078,6 +1089,76 @@ func (s *service) ResetPasswordVerify(ctx context.Context, input ResetPasswordVe
 
 	if err := s.repo.MarkResetRIDVerified(ctx, input.RID, *record, passwordResetCompletionTTL); err != nil {
 		return fmt.Errorf("auth: mark reset rid verified: %w", err)
+	}
+
+	return nil
+}
+
+func (s *service) ChangePassword(ctx context.Context, input ChangePasswordInput) error {
+	existing, err := s.repo.GetUserByID(ctx, input.UserID)
+	if err != nil {
+		return fmt.Errorf("auth: get user by id: %w", err)
+	}
+	if existing == nil {
+		return ErrUserNotFound
+	}
+
+	match, err := crypto.VerifyPassword(input.CurrentPassword, existing.PasswordHash)
+	if err != nil {
+		return fmt.Errorf("auth: verify password: %w", err)
+	}
+	if !match {
+		return ErrInvalidPassword
+	}
+
+	unchanged, err := crypto.VerifyPassword(input.NewPassword, existing.PasswordHash)
+	if err != nil {
+		return fmt.Errorf("auth: verify current password: %w", err)
+	}
+	if unchanged {
+		return ErrPasswordUnchanged
+	}
+
+	passwordHash, err := crypto.HashPassword(input.NewPassword)
+	if err != nil {
+		return fmt.Errorf("auth: hash password: %w", err)
+	}
+
+	now := time.Now().UnixMilli()
+
+	// Other sessions are revoked before the password is written: a failure here leaves nothing changed, so the request can be retried.
+	_, err = s.repo.RevokeOtherUserSessions(ctx, existing.ID, input.SessionID, now, sessionRevokedReasonPasswordChange)
+	if err != nil {
+		return fmt.Errorf("auth: revoke other sessions: %w", err)
+	}
+
+	if err := s.repo.UpdateUserPassword(ctx, existing.Email, passwordHash, now); err != nil {
+		if errors.Is(err, ErrUserNotFound) {
+			return ErrUserNotFound
+		}
+		return fmt.Errorf("auth: update user password: %w", err)
+	}
+
+	// The password is already changed, so a failed notice must not fail the request.
+	subject, htmlBody, err := emailtemplates.PasswordChangedAcknowledgementEmail(emailtemplates.PasswordChangedAcknowledgementData{
+		FirstName: existing.FirstName,
+		LastName:  existing.LastName,
+		Email:     existing.Email,
+		IP:        input.IP,
+		Location:  input.Location,
+		UserAgent: input.UserAgent,
+	})
+	if err != nil {
+		logger.Get().Error("auth: render password changed acknowledgement email", "error", err)
+		return nil
+	}
+
+	if err := s.queue.SendEmail(ctx, tasks.EmailPayload{
+		ToEmail:  []string{existing.Email},
+		Subject:  subject,
+		HTMLBody: htmlBody,
+	}); err != nil {
+		logger.Get().Error("auth: enqueue password changed acknowledgement email", "error", err)
 	}
 
 	return nil

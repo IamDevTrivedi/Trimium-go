@@ -10,7 +10,7 @@ func Register(router gin.IRouter, authGuard gin.HandlerFunc, redis *database.Red
 	repo := NewRepository(mongo)
 	svc := NewService(repo)
 	h := NewHandler(svc)
-	meRL := NewRateLimiters(redis)
+	meRL, updateMeRL := NewRateLimiters(redis)
 
-	RegisterRoutes(router, meRL, authGuard, h)
+	RegisterRoutes(router, meRL, updateMeRL, authGuard, h)
 }

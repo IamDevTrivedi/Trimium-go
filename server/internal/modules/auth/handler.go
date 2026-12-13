@@ -30,6 +30,7 @@ type Handler interface {
 	HandleResetPasswordInit(c *gin.Context)
 	HandleResetPasswordVerify(c *gin.Context)
 	HandleResetPasswordComplete(c *gin.Context)
+	HandleChangePassword(c *gin.Context)
 }
 
 type handler struct {
@@ -76,6 +77,11 @@ type signOutEmailRequest struct {
 	Signature string `json:"signature"`
 }
 
+type changePasswordRequest struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
 type resetPasswordInitRequest struct {
 	Email string `json:"email"`
 }
@@ -115,6 +121,48 @@ var (
 	errUsernameInvalid  = errors.New("username is invalid")
 	errPasswordInvalid  = errors.New("password is invalid")
 )
+
+func (h *handler) HandleChangePassword(c *gin.Context) {
+	var req changePasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if !validation.IsValidPasswordInput(req.CurrentPassword) {
+		response.Error(c, http.StatusBadRequest, "Invalid current password")
+		return
+	}
+
+	if !validation.IsValidPassword(req.NewPassword) {
+		response.Error(c, http.StatusBadRequest, validation.PasswordValidationMessage())
+		return
+	}
+
+	if err := h.service.ChangePassword(c.Request.Context(), ChangePasswordInput{
+		UserID:          middleware.GetRequestUserID(c),
+		SessionID:       middleware.GetRequestSessionID(c),
+		CurrentPassword: req.CurrentPassword,
+		NewPassword:     req.NewPassword,
+		IP:              middleware.GetStringRequestIP(c),
+		Location:        middleware.GetStringRequestLocation(c),
+		UserAgent:       middleware.GetStringRequestUA(c),
+	}); err != nil {
+		switch {
+		case errors.Is(err, ErrInvalidPassword):
+			response.Error(c, http.StatusBadRequest, "Invalid current password")
+		case errors.Is(err, ErrPasswordUnchanged):
+			response.Error(c, http.StatusBadRequest, "New password must be different from the current password")
+		case errors.Is(err, ErrUserNotFound):
+			response.Error(c, http.StatusUnauthorized, "User not found")
+		default:
+			response.Error(c, http.StatusInternalServerError, "Failed to change password")
+		}
+		return
+	}
+
+	response.Success(c, "Password changed successfully", nil)
+}
 
 func (h *handler) HandleSignUpInit(c *gin.Context) {
 	var req signUpInitRequest
