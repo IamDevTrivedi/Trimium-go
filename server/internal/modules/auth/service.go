@@ -12,6 +12,7 @@ import (
 	"server/internal/logger"
 	"server/internal/queue"
 	"server/internal/tasks"
+	"server/internal/validation"
 )
 
 type SignUpInitInput struct {
@@ -824,7 +825,7 @@ func (s *service) MFAVerify(ctx context.Context, input MFAVerifyInput) (*MFAVeri
 	codes := make([]string, 0, recoveryCodeCount)
 	hashes := make([]string, 0, recoveryCodeCount)
 	for range recoveryCodeCount {
-		code, err := crypto.NewRecoveryCode(recoveryCodeLength)
+		code, err := crypto.NewRecoveryCode(validation.RecoveryCodeLength)
 		if err != nil {
 			return nil, fmt.Errorf("auth: generate recovery code: %w", err)
 		}

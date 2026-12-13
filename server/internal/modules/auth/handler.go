@@ -2,17 +2,13 @@ package auth
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
-	"net/mail"
-	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
 	"server/internal/middleware"
 	"server/internal/response"
+	"server/internal/validation"
 )
 
 type Handler interface {
@@ -114,10 +110,6 @@ type mfaForgotRequest struct {
 }
 
 var (
-	errEmailAliasNotAllowed = errors.New("email aliases are not allowed")
-	errEmailMustBeLowercase = errors.New("email must be lowercase")
-	errEmailInvalid         = errors.New("invalid email address")
-
 	errFirstNameInvalid = errors.New("first name is invalid")
 	errLastNameInvalid  = errors.New("last name is invalid")
 	errUsernameInvalid  = errors.New("username is invalid")
@@ -131,8 +123,8 @@ func (h *handler) HandleSignUpInit(c *gin.Context) {
 		return
 	}
 
-	if err := validateEmail(req.Email); err != nil {
-		response.Error(c, http.StatusBadRequest, emailValidationMessage(err))
+	if !validation.IsValidEmail(req.Email) {
+		response.Error(c, http.StatusBadRequest, validation.EmailValidationMessage(req.Email))
 		return
 	}
 
@@ -218,8 +210,8 @@ func (h *handler) HandleCreateUser(c *gin.Context) {
 
 func (h *handler) HandleCheckUsernameAvailability(c *gin.Context) {
 	username := c.Query("username")
-	if !isValidUsername(username) {
-		response.Error(c, http.StatusBadRequest, usernameValidationMessage())
+	if !validation.IsValidUsername(username) {
+		response.Error(c, http.StatusBadRequest, validation.UsernameValidationMessage())
 		return
 	}
 
@@ -246,12 +238,12 @@ func (h *handler) HandleSignIn(c *gin.Context) {
 		return
 	}
 
-	if err := validateEmail(req.Email); err != nil {
-		response.Error(c, http.StatusBadRequest, emailValidationMessage(err))
+	if !validation.IsValidEmail(req.Email) {
+		response.Error(c, http.StatusBadRequest, validation.EmailValidationMessage(req.Email))
 		return
 	}
 
-	if req.Password == "" || utf8.RuneCountInString(req.Password) > maxPasswordLength {
+	if !validation.IsValidPasswordInput(req.Password) {
 		response.Error(c, http.StatusBadRequest, "Invalid email or password")
 		return
 	}
@@ -297,18 +289,18 @@ func (h *handler) HandleSignInWithMFA(c *gin.Context) {
 		return
 	}
 
-	if err := validateEmail(req.Email); err != nil {
-		response.Error(c, http.StatusBadRequest, emailValidationMessage(err))
+	if !validation.IsValidEmail(req.Email) {
+		response.Error(c, http.StatusBadRequest, validation.EmailValidationMessage(req.Email))
 		return
 	}
 
-	if req.Password == "" || utf8.RuneCountInString(req.Password) > maxPasswordLength {
+	if !validation.IsValidPasswordInput(req.Password) {
 		response.Error(c, http.StatusBadRequest, "Invalid email or password")
 		return
 	}
 
-	if !isValidMFACode(req.Code) {
-		response.Error(c, http.StatusBadRequest, "Authentication code must be 6 digits")
+	if !validation.IsValidMFACode(req.Code) {
+		response.Error(c, http.StatusBadRequest, validation.MFACodeValidationMessage())
 		return
 	}
 
@@ -417,8 +409,8 @@ func (h *handler) HandleSignOutSession(c *gin.Context) {
 		return
 	}
 
-	if !isValidSessionID(req.SessionID) {
-		response.Error(c, http.StatusBadRequest, "Invalid session id")
+	if !validation.IsValidSessionID(req.SessionID) {
+		response.Error(c, http.StatusBadRequest, validation.SessionIDValidationMessage())
 		return
 	}
 
@@ -483,12 +475,12 @@ func (h *handler) HandleMFAInit(c *gin.Context) {
 		return
 	}
 
-	if !isValidMFADeviceName(req.DeviceName) {
-		response.Error(c, http.StatusBadRequest, fmt.Sprintf("Device name must be 1-%d characters", maxMFADeviceNameLength))
+	if !validation.IsValidMFADeviceName(req.DeviceName) {
+		response.Error(c, http.StatusBadRequest, validation.MFADeviceNameValidationMessage())
 		return
 	}
 
-	if !isValidMFAPassword(req.Password) {
+	if !validation.IsValidPasswordInput(req.Password) {
 		response.Error(c, http.StatusBadRequest, "Invalid password")
 		return
 	}
@@ -522,8 +514,8 @@ func (h *handler) HandleMFAVerify(c *gin.Context) {
 		return
 	}
 
-	if !isValidMFACode(req.Code) {
-		response.Error(c, http.StatusBadRequest, "Authentication code must be 6 digits")
+	if !validation.IsValidMFACode(req.Code) {
+		response.Error(c, http.StatusBadRequest, validation.MFACodeValidationMessage())
 		return
 	}
 
@@ -562,12 +554,12 @@ func (h *handler) HandleMFAOff(c *gin.Context) {
 		return
 	}
 
-	if !isValidMFACode(req.Code) {
-		response.Error(c, http.StatusBadRequest, "Authentication code must be 6 digits")
+	if !validation.IsValidMFACode(req.Code) {
+		response.Error(c, http.StatusBadRequest, validation.MFACodeValidationMessage())
 		return
 	}
 
-	if !isValidMFAPassword(req.Password) {
+	if !validation.IsValidPasswordInput(req.Password) {
 		response.Error(c, http.StatusBadRequest, "Invalid password")
 		return
 	}
@@ -611,18 +603,18 @@ func (h *handler) HandleMFAForgot(c *gin.Context) {
 		return
 	}
 
-	if err := validateEmail(req.Email); err != nil {
-		response.Error(c, http.StatusBadRequest, emailValidationMessage(err))
+	if !validation.IsValidEmail(req.Email) {
+		response.Error(c, http.StatusBadRequest, validation.EmailValidationMessage(req.Email))
 		return
 	}
 
-	if !isValidMFAPassword(req.Password) {
+	if !validation.IsValidPasswordInput(req.Password) {
 		response.Error(c, http.StatusBadRequest, "Invalid password")
 		return
 	}
 
-	if !isValidMFARecoveryCode(req.RecoveryCode) {
-		response.Error(c, http.StatusBadRequest, "Invalid recovery code")
+	if !validation.IsValidMFARecoveryCode(req.RecoveryCode) {
+		response.Error(c, http.StatusBadRequest, validation.MFARecoveryCodeValidationMessage())
 		return
 	}
 
@@ -658,8 +650,8 @@ func (h *handler) HandleResetPasswordInit(c *gin.Context) {
 		return
 	}
 
-	if err := validateEmail(req.Email); err != nil {
-		response.Error(c, http.StatusBadRequest, emailValidationMessage(err))
+	if !validation.IsValidEmail(req.Email) {
+		response.Error(c, http.StatusBadRequest, validation.EmailValidationMessage(req.Email))
 		return
 	}
 
@@ -713,8 +705,8 @@ func (h *handler) HandleResetPasswordComplete(c *gin.Context) {
 		return
 	}
 
-	if !isValidPassword(req.Password) {
-		response.Error(c, http.StatusBadRequest, passwordValidationMessage())
+	if !validation.IsValidPassword(req.Password) {
+		response.Error(c, http.StatusBadRequest, validation.PasswordValidationMessage())
 		return
 	}
 
@@ -740,201 +732,34 @@ func (h *handler) HandleResetPasswordComplete(c *gin.Context) {
 
 	response.Success(c, "Password reset successfully", nil)
 }
-
-func validateEmail(raw string) error {
-	for i := 0; i < len(raw); i++ {
-		if raw[i] >= utf8.RuneSelf {
-			return errEmailInvalid
-		}
-	}
-
-	if strings.Contains(raw, "+") {
-		return errEmailAliasNotAllowed
-	}
-
-	if raw != strings.ToLower(raw) {
-		return errEmailMustBeLowercase
-	}
-
-	addr, err := mail.ParseAddress(raw)
-	if err != nil || addr.Address != raw {
-		return errEmailInvalid
-	}
-
-	return nil
-}
-
-func emailValidationMessage(err error) string {
-	switch {
-	case errors.Is(err, errEmailAliasNotAllowed):
-		return "Email aliases are not allowed"
-	case errors.Is(err, errEmailMustBeLowercase):
-		return "Email must be lowercase"
-	default:
-		return "Invalid email address"
-	}
-}
-
 func validateCreateUser(req createUserRequest) error {
-	if !isValidName(req.FirstName) {
+	if !validation.IsValidName(req.FirstName) {
 		return errFirstNameInvalid
 	}
-	if !isValidName(req.LastName) {
+	if !validation.IsValidName(req.LastName) {
 		return errLastNameInvalid
 	}
-	if !isValidUsername(req.Username) {
+	if !validation.IsValidUsername(req.Username) {
 		return errUsernameInvalid
 	}
-	if !isValidPassword(req.Password) {
+	if !validation.IsValidPassword(req.Password) {
 		return errPasswordInvalid
 	}
 
 	return nil
 }
 
-func isValidName(name string) bool {
-	length := utf8.RuneCountInString(name)
-	if length < minNameLength || length > maxNameLength {
-		return false
-	}
-	if name != strings.TrimSpace(name) {
-		return false
-	}
-
-	hasLetter := false
-	for _, r := range name {
-		switch {
-		case unicode.IsLetter(r):
-			hasLetter = true
-		case unicode.IsMark(r), r == ' ', r == '-', r == '\'':
-		default:
-			return false
-		}
-	}
-
-	return hasLetter
-}
-
-func isValidUsername(username string) bool {
-	length := utf8.RuneCountInString(username)
-	if length < minUsernameLength || length > maxUsernameLength {
-		return false
-	}
-
-	for _, r := range username {
-		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '_':
-		default:
-			return false
-		}
-	}
-
-	return true
-}
-
-func isValidPassword(password string) bool {
-	length := utf8.RuneCountInString(password)
-	if length < minPasswordLength || length > maxPasswordLength {
-		return false
-	}
-
-	var hasLower, hasUpper, hasDigit, hasSpecial bool
-	for _, r := range password {
-		switch {
-		case unicode.IsLower(r):
-			hasLower = true
-		case unicode.IsUpper(r):
-			hasUpper = true
-		case unicode.IsDigit(r):
-			hasDigit = true
-		case unicode.IsSpace(r):
-		default:
-			hasSpecial = true
-		}
-	}
-
-	return hasLower && hasUpper && hasDigit && hasSpecial
-}
-
-func isValidMFADeviceName(name string) bool {
-	length := utf8.RuneCountInString(name)
-	if length < 1 || length > maxMFADeviceNameLength {
-		return false
-	}
-
-	return name == strings.TrimSpace(name)
-}
-
-func isValidSessionID(id string) bool {
-	if len(id) != 24 {
-		return false
-	}
-
-	for i := 0; i < len(id); i++ {
-		switch {
-		case id[i] >= '0' && id[i] <= '9', id[i] >= 'a' && id[i] <= 'f':
-		default:
-			return false
-		}
-	}
-
-	return true
-}
-
-func isValidMFACode(code string) bool {
-	if len(code) != 6 {
-		return false
-	}
-
-	for i := 0; i < len(code); i++ {
-		if code[i] < '0' || code[i] > '9' {
-			return false
-		}
-	}
-
-	return true
-}
-
-func isValidMFAPassword(password string) bool {
-	length := utf8.RuneCountInString(password)
-	return length >= 1 && length <= maxPasswordLength
-}
-
-func isValidMFARecoveryCode(code string) bool {
-	return len(code) == recoveryCodeLength
-}
-
 func createUserValidationMessage(err error) string {
 	switch {
 	case errors.Is(err, errFirstNameInvalid):
-		return fmt.Sprintf(
-			"First name must be %d-%d characters and contain only letters, spaces, hyphens and apostrophes",
-			minNameLength, maxNameLength,
-		)
+		return validation.FirstNameValidationMessage()
 	case errors.Is(err, errLastNameInvalid):
-		return fmt.Sprintf(
-			"Last name must be %d-%d characters and contain only letters, spaces, hyphens and apostrophes",
-			minNameLength, maxNameLength,
-		)
+		return validation.LastNameValidationMessage()
 	case errors.Is(err, errUsernameInvalid):
-		return usernameValidationMessage()
+		return validation.UsernameValidationMessage()
 	case errors.Is(err, errPasswordInvalid):
-		return passwordValidationMessage()
+		return validation.PasswordValidationMessage()
 	default:
 		return "Invalid request body"
 	}
-}
-
-func usernameValidationMessage() string {
-	return fmt.Sprintf(
-		"Username must be %d-%d characters and contain only letters, numbers and underscores",
-		minUsernameLength, maxUsernameLength,
-	)
-}
-
-func passwordValidationMessage() string {
-	return fmt.Sprintf(
-		"Password must be %d-%d characters and include an uppercase letter, a lowercase letter, a number and a special character",
-		minPasswordLength, maxPasswordLength,
-	)
 }

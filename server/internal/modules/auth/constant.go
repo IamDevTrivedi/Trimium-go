@@ -53,15 +53,3 @@ const emailSignOutTokenExpiry = 15 * time.Minute
 const mfaIssuer = "Trimium"
 
 const recoveryCodeCount = 8
-const recoveryCodeLength = 10
-
-const maxMFADeviceNameLength = 50
-
-const (
-	minNameLength     = 1
-	maxNameLength     = 50
-	minUsernameLength = 3
-	maxUsernameLength = 30
-	minPasswordLength = 10
-	maxPasswordLength = 128
-)
