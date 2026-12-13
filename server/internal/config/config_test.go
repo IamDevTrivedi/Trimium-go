@@ -18,38 +18,59 @@ func resetConfigState() {
 
 func validEnvValues(geoIPPath string) map[string]string {
 	return map[string]string{
-		"APP_ENV":               "development",
-		"PORT":                  "8080",
-		"BACKEND_URL":           "http://localhost:8080",
-		"FRONTEND_LANDER_URL":   "http://localhost:3000",
-		"FRONTEND_APP_URL":      "http://localhost:3001",
-		"ACCESS_TOKEN_SECRET":   "access-token-secret-for-config-tests",
-		"MFA_ENCRYPTION_KEY":    "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=",
-		"EMAIL_SIGNOUT_SECRET":  "access-token-secret-signout-config-tests",
-		"SMTP_HOST":             "127.0.0.1",
-		"SMTP_PORT":             "587",
-		"SMTP_USERNAME":         "smtp-user",
-		"SMTP_PASSWORD":         "smtp-password",
-		"FROM_EMAIL":            "noreply@example.com",
-		"GEOIP_DB_PATH":         geoIPPath,
+		// Application
+		"APP_ENV":             "development",
+		"PORT":                "8080",
+		"BACKEND_URL":         "http://localhost:8080",
+		"FRONTEND_LANDER_URL": "http://localhost:3000",
+		"FRONTEND_APP_URL":    "http://localhost:3001",
+
+		// Security
+		"ACCESS_TOKEN_SECRET":  "access-token-secret-for-config-tests",
+		"MFA_ENCRYPTION_KEY":   "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=",
+		"EMAIL_SIGNOUT_SECRET": "access-token-secret-signout-config-tests",
+
+		// SMTP
+		"SMTP_HOST":     "127.0.0.1",
+		"SMTP_PORT":     "587",
+		"SMTP_USERNAME": "smtp-user",
+		"SMTP_PASSWORD": "smtp-password",
+		"FROM_EMAIL":    "noreply@example.com",
+
+		// GeoIP
+		"GEOIP_DB_PATH": geoIPPath,
+
+		// MongoDB
 		"MONGO_URI":             "mongodb://localhost:27017",
 		"MONGO_DATABASE":        "trimium",
 		"MONGO_MAX_POOL_SIZE":   "10",
 		"MONGO_MIN_POOL_SIZE":   "2",
 		"MONGO_CONNECT_TIMEOUT": "5s",
 		"MONGO_PING_TIMEOUT":    "3s",
-		"REDIS_HOST":            "127.0.0.1",
-		"REDIS_PORT":            "6379",
-		"REDIS_USERNAME":        "",
-		"REDIS_PASSWORD":        "",
-		"REDIS_DB":              "0",
-		"ASYNQ_CONCURRENCY":     "10",
-		"REDIS_POOL_SIZE":       "10",
-		"REDIS_MIN_IDLE_CONNS":  "2",
-		"REDIS_DIAL_TIMEOUT":    "5s",
-		"REDIS_READ_TIMEOUT":    "3s",
-		"REDIS_WRITE_TIMEOUT":   "3s",
-		"REDIS_PING_TIMEOUT":    "2s",
+
+		// Redis & Queue
+		"REDIS_HOST":           "127.0.0.1",
+		"REDIS_PORT":           "6379",
+		"REDIS_USERNAME":       "",
+		"REDIS_PASSWORD":       "",
+		"REDIS_DB":             "0",
+		"ASYNQ_CONCURRENCY":    "10",
+		"REDIS_POOL_SIZE":      "10",
+		"REDIS_MIN_IDLE_CONNS": "2",
+		"REDIS_DIAL_TIMEOUT":   "5s",
+		"REDIS_READ_TIMEOUT":   "3s",
+		"REDIS_WRITE_TIMEOUT":  "3s",
+		"REDIS_PING_TIMEOUT":   "2s",
+
+		// Object Storage (S3)
+		"S3_ENDPOINT":        "http://localhost:5008",
+		"S3_REGION":          "us-east-1",
+		"S3_BUCKET":          "trimium-dev",
+		"S3_ACCESS_KEY":      "admin",
+		"S3_SECRET_KEY":      "admin",
+		"S3_USE_PATH_STYLE":  "true",
+		"S3_PRESIGN_TTL":     "15m",
+		"S3_REQUEST_TIMEOUT": "10s",
 	}
 }
 
@@ -144,6 +165,64 @@ func TestLoad_DevelopmentSuccess(t *testing.T) {
 	}
 	if cfg.RedisPingTimeout != 2*time.Second {
 		t.Errorf("RedisPingTimeout = %v, want %v", cfg.RedisPingTimeout, 2*time.Second)
+	}
+	if cfg.S3Endpoint != "http://localhost:5008" {
+		t.Errorf("S3Endpoint = %q, want %q", cfg.S3Endpoint, "http://localhost:5008")
+	}
+	if cfg.S3Region != "us-east-1" {
+		t.Errorf("S3Region = %q, want %q", cfg.S3Region, "us-east-1")
+	}
+	if cfg.S3Bucket != "trimium-dev" {
+		t.Errorf("S3Bucket = %q, want %q", cfg.S3Bucket, "trimium-dev")
+	}
+	if !cfg.S3UsePathStyle {
+		t.Errorf("S3UsePathStyle = %v, want true", cfg.S3UsePathStyle)
+	}
+	if cfg.S3PresignTTL != 15*time.Minute {
+		t.Errorf("S3PresignTTL = %v, want %v", cfg.S3PresignTTL, 15*time.Minute)
+	}
+	if cfg.S3RequestTimeout != 10*time.Second {
+		t.Errorf("S3RequestTimeout = %v, want %v", cfg.S3RequestTimeout, 10*time.Second)
+	}
+}
+
+func TestLoad_ProductionS3Modes(t *testing.T) {
+	tests := []struct {
+		name      string
+		accessKey string
+		secretKey string
+	}{
+		{name: "IAM role without endpoint or keys", accessKey: "", secretKey: ""},
+		{name: "static IAM keys without endpoint", accessKey: "AKIAEXAMPLEKEY", secretKey: "secret-example-key"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resetConfigState()
+			setValidEnv(t)
+			t.Setenv("APP_ENV", "production")
+			t.Setenv("S3_ENDPOINT", "")
+			t.Setenv("S3_REGION", "ap-south-1")
+			t.Setenv("S3_BUCKET", "trimium-prod-assets")
+			t.Setenv("S3_ACCESS_KEY", tt.accessKey)
+			t.Setenv("S3_SECRET_KEY", tt.secretKey)
+			t.Setenv("S3_USE_PATH_STYLE", "false")
+			chdirToTemp(t)
+
+			cfg, err := load()
+			if err != nil {
+				t.Fatalf("load() error = %v", err)
+			}
+			if cfg.S3Endpoint != "" {
+				t.Errorf("S3Endpoint = %q, want empty", cfg.S3Endpoint)
+			}
+			if cfg.S3UsePathStyle {
+				t.Errorf("S3UsePathStyle = %v, want false", cfg.S3UsePathStyle)
+			}
+			if cfg.S3AccessKey != tt.accessKey || cfg.S3SecretKey != tt.secretKey {
+				t.Errorf("S3 credentials = (%q, %q), want (%q, %q)", cfg.S3AccessKey, cfg.S3SecretKey, tt.accessKey, tt.secretKey)
+			}
+		})
 	}
 }
 
@@ -282,7 +361,12 @@ func TestLoad_ParseErrors(t *testing.T) {
 		{name: "invalid int", key: "PORT", value: "not-a-number"},
 		{name: "invalid uint", key: "MONGO_MAX_POOL_SIZE", value: "-1"},
 		{name: "invalid duration", key: "MONGO_CONNECT_TIMEOUT", value: "soon"},
+		{name: "invalid bool", key: "S3_USE_PATH_STYLE", value: "not-a-bool"},
 		{name: "empty required variable", key: "MONGO_DATABASE", value: ""},
+		{name: "empty required s3 region", key: "S3_REGION", value: ""},
+		{name: "empty required s3 bucket", key: "S3_BUCKET", value: ""},
+		{name: "invalid s3 presign ttl", key: "S3_PRESIGN_TTL", value: "never"},
+		{name: "invalid s3 request timeout", key: "S3_REQUEST_TIMEOUT", value: "later"},
 	}
 
 	for _, tt := range tests {
@@ -340,6 +424,12 @@ func TestLoad_ValidationErrors(t *testing.T) {
 		{name: "redis ping timeout zero", key: "REDIS_PING_TIMEOUT", value: "0s", wantSub: []string{"RedisPingTimeout", "gt"}},
 		// REDIS_DB upper-bound: validate:"min=0,max=15" — 16 must be rejected.
 		{name: "redis db too high", key: "REDIS_DB", value: "16", wantSub: []string{"RedisDB", "max"}},
+		{name: "invalid s3 endpoint", key: "S3_ENDPOINT", value: "not-a-url", wantSub: []string{"S3Endpoint", "http_url"}},
+		{name: "s3 bucket too short", key: "S3_BUCKET", value: "ab", wantSub: []string{"S3Bucket", "min"}},
+		{name: "s3 access key missing with endpoint", key: "S3_ACCESS_KEY", value: "", wantSub: []string{"S3AccessKey", "required_with"}},
+		{name: "s3 secret key missing with endpoint", key: "S3_SECRET_KEY", value: "", wantSub: []string{"S3SecretKey", "required_with"}},
+		{name: "s3 presign ttl zero", key: "S3_PRESIGN_TTL", value: "0s", wantSub: []string{"S3PresignTTL", "gt"}},
+		{name: "s3 request timeout zero", key: "S3_REQUEST_TIMEOUT", value: "0s", wantSub: []string{"S3RequestTimeout", "gt"}},
 	}
 
 	for _, tt := range tests {
@@ -364,6 +454,37 @@ func TestLoad_ValidationErrors(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("s3 partial credentials without endpoint", func(t *testing.T) {
+		for _, tc := range []struct {
+			name      string
+			accessKey string
+			secretKey string
+			wantField string
+		}{
+			{name: "only access key", accessKey: "AKIAONLY", secretKey: "", wantField: "S3SecretKey"},
+			{name: "only secret key", accessKey: "", secretKey: "secret-only", wantField: "S3AccessKey"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				resetConfigState()
+				setValidEnv(t)
+				t.Setenv("APP_ENV", "production")
+				t.Setenv("S3_ENDPOINT", "")
+				t.Setenv("S3_ACCESS_KEY", tc.accessKey)
+				t.Setenv("S3_SECRET_KEY", tc.secretKey)
+				t.Setenv("S3_USE_PATH_STYLE", "false")
+				chdirToTemp(t)
+
+				cfg, err := load()
+				if cfg != nil {
+					t.Fatalf("load() cfg = %#v, want nil", cfg)
+				}
+				if err == nil || !strings.Contains(err.Error(), tc.wantField) {
+					t.Fatalf("load() error = %v, want %q validation error", err, tc.wantField)
+				}
+			})
+		}
+	})
 }
 
 func TestLoadEnvFile(t *testing.T) {

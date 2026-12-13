@@ -17,15 +17,15 @@ func RegisterRoutes(router gin.IRouter, signUpInitRL, signUpVerifyRL, signUpCrea
 	router.POST("/api/v1/auth/signout/session", signOutSessionRL, authGuard, h.HandleSignOutSession)
 	router.POST("/api/v1/auth/signout/others", signOutOthersRL, authGuard, h.HandleSignOutOthers)
 	router.POST("/api/v1/auth/signout/email", signOutEmailRL, h.HandleSignOutEmail)
-	
+
 	router.POST("/api/v1/auth/mfa/init", mfaInitRL, authGuard, h.HandleMFAInit)
 	router.POST("/api/v1/auth/mfa/verify", mfaVerifyRL, authGuard, h.HandleMFAVerify)
 	router.POST("/api/v1/auth/mfa/off", mfaOffRL, authGuard, h.HandleMFAOff)
 	router.POST("/api/v1/auth/mfa/forgot", mfaForgotRL, h.HandleMFAForgot)
-	
+
 	router.POST("/api/v1/auth/reset-password/init", resetPasswordInitRL, h.HandleResetPasswordInit)
 	router.POST("/api/v1/auth/reset-password/verify", resetPasswordVerifyRL, h.HandleResetPasswordVerify)
 	router.POST("/api/v1/auth/reset-password/complete", resetPasswordCompleteRL, h.HandleResetPasswordComplete)
-	
+
 	router.POST("/api/v1/auth/change-password", changePasswordRL, authGuard, h.HandleChangePassword)
 }
