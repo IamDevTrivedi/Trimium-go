@@ -8,7 +8,9 @@
 ├── README.md
 ├── api
 │   ├── auth
+│   │   ├── Change Password.bru
 │   │   ├── Check Username Availability.bru
+│   │   ├── Sessions.bru
 │   │   ├── folder.bru
 │   │   ├── mfa
 │   │   │   ├── Forgot MFA.bru
@@ -56,6 +58,7 @@
 │   │   └── folder.bru
 │   └── user
 │       ├── Me.bru
+│       ├── Update Me.bru
 │       └── folder.bru
 ├── client_app
 │   └── .gitkeep
@@ -102,11 +105,13 @@
 │       ├── database
 │       │   ├── mongo.go
 │       │   ├── mongo_test.go
+│       │   ├── mongoindex.go
 │       │   ├── redis.go
 │       │   └── redis_test.go
 │       ├── emailtemplates
 │       │   ├── mfa-disabled-acknowledgement.go
 │       │   ├── mfa-enabled-acknowledgement.go
+│       │   ├── password-changed-acknowledgement.go
 │       │   ├── password-reset-acknowledgement.go
 │       │   ├── password-reset.go
 │       │   ├── signin-acknowledgement.go
@@ -179,6 +184,8 @@
 │       │       ├── repository.go
 │       │       ├── route.go
 │       │       └── service.go
+│       ├── pagination
+│       │   └── pagination.go
 │       ├── queue
 │       │   ├── queue.go
 │       │   └── queue_test.go
@@ -188,9 +195,19 @@
 │       ├── tasks
 │       │   ├── email.go
 │       │   └── email_test.go
+│       ├── validation
+│       │   ├── email.go
+│       │   ├── limit.go
+│       │   ├── mfa.go
+│       │   ├── name.go
+│       │   ├── page.go
+│       │   ├── password.go
+│       │   ├── session.go
+│       │   ├── username.go
+│       │   └── wholenumber.go
 │       └── workers
 │           ├── email.go
 │           └── email_test.go
 └── skills-lock.json
 
-43 directories, 151 files
+45 directories, 166 files
