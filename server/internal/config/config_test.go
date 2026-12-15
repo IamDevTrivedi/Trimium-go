@@ -16,7 +16,7 @@ func resetConfigState() {
 	once = sync.Once{}
 }
 
-func validEnvValues(geoIPPath string) map[string]string {
+func validEnvValues(geoIPPath, fallbackPhotoPath string) map[string]string {
 	return map[string]string{
 		// Application
 		"APP_ENV":             "development",
@@ -61,22 +61,42 @@ func validEnvValues(geoIPPath string) map[string]string {
 		"REDIS_READ_TIMEOUT":   "3s",
 		"REDIS_WRITE_TIMEOUT":  "3s",
 		"REDIS_PING_TIMEOUT":   "2s",
+
+		// S3
+		"S3_ENDPOINT":                 "http://localhost:5008",
+		"S3_REGION":                   "us-east-1",
+		"S3_BUCKET":                   "local-app-bucket",
+		"AWS_ACCESS_KEY_ID":           "seaweedfs-local-access-key",
+		"AWS_SECRET_ACCESS_KEY":       "seaweedfs-local-secret-key",
+		"S3_FORCE_PATH_STYLE":         "true",
+		"S3_PUBLIC_PREFIX":            "public/",
+		"S3_PUBLIC_BASE_URL":          "http://localhost:5008/local-app-bucket",
+		"S3_PRESIGN_EXPIRES_SECONDS":  "300",
+		"S3_CORS_ALLOWED_ORIGINS":     "http://localhost:3001,http://localhost:3000",
+		"S3_PING_TIMEOUT":             "5s",
+		"FALLBACK_PROFILE_PHOTO_PATH": fallbackPhotoPath,
 	}
 }
 
-func setValidEnv(t *testing.T) string {
+func setValidEnv(t *testing.T) (string, string) {
 	t.Helper()
 
-	geoIPPath := filepath.Join(t.TempDir(), "GeoLite2-City.mmdb")
+	tmpDir := t.TempDir()
+	geoIPPath := filepath.Join(tmpDir, "GeoLite2-City.mmdb")
 	if err := os.WriteFile(geoIPPath, []byte("test-geoip-db"), 0o600); err != nil {
 		t.Fatalf("write geoip db: %v", err)
 	}
 
-	for key, value := range validEnvValues(geoIPPath) {
+	fallbackPhotoPath := filepath.Join(tmpDir, "fallback-profile-photo.webp")
+	if err := os.WriteFile(fallbackPhotoPath, []byte("test-webp"), 0o600); err != nil {
+		t.Fatalf("write fallback photo: %v", err)
+	}
+
+	for key, value := range validEnvValues(geoIPPath, fallbackPhotoPath) {
 		t.Setenv(key, value)
 	}
 
-	return geoIPPath
+	return geoIPPath, fallbackPhotoPath
 }
 
 func chdirToTemp(t *testing.T) string {
@@ -114,7 +134,7 @@ func unsetEnv(t *testing.T, key string) {
 
 func TestLoad_DevelopmentSuccess(t *testing.T) {
 	resetConfigState()
-	geoIPPath := setValidEnv(t)
+	geoIPPath, fallbackPhotoPath := setValidEnv(t)
 	dir := chdirToTemp(t)
 	writeFile(t, filepath.Join(dir, ".env.development"), "")
 
@@ -156,6 +176,56 @@ func TestLoad_DevelopmentSuccess(t *testing.T) {
 	if cfg.RedisPingTimeout != 2*time.Second {
 		t.Errorf("RedisPingTimeout = %v, want %v", cfg.RedisPingTimeout, 2*time.Second)
 	}
+	if cfg.S3Endpoint != "http://localhost:5008" {
+		t.Errorf("S3Endpoint = %q, want %q", cfg.S3Endpoint, "http://localhost:5008")
+	}
+	if cfg.S3Region != "us-east-1" {
+		t.Errorf("S3Region = %q, want %q", cfg.S3Region, "us-east-1")
+	}
+	if cfg.S3Bucket != "local-app-bucket" {
+		t.Errorf("S3Bucket = %q, want %q", cfg.S3Bucket, "local-app-bucket")
+	}
+	if !cfg.S3ForcePathStyle {
+		t.Error("S3ForcePathStyle = false, want true")
+	}
+	if cfg.S3PublicPrefix != "public/" {
+		t.Errorf("S3PublicPrefix = %q, want %q", cfg.S3PublicPrefix, "public/")
+	}
+	if cfg.S3PublicBaseURL != "http://localhost:5008/local-app-bucket" {
+		t.Errorf("S3PublicBaseURL = %q, want %q", cfg.S3PublicBaseURL, "http://localhost:5008/local-app-bucket")
+	}
+	if cfg.S3PresignExpiresSeconds != 300 {
+		t.Errorf("S3PresignExpiresSeconds = %d, want %d", cfg.S3PresignExpiresSeconds, 300)
+	}
+	if len(cfg.S3CORSAllowedOrigins) != 2 || cfg.S3CORSAllowedOrigins[0] != "http://localhost:3001" || cfg.S3CORSAllowedOrigins[1] != "http://localhost:3000" {
+		t.Errorf("S3CORSAllowedOrigins = %#v, want [http://localhost:3001 http://localhost:3000]", cfg.S3CORSAllowedOrigins)
+	}
+	if cfg.S3PingTimeout != 5*time.Second {
+		t.Errorf("S3PingTimeout = %v, want %v", cfg.S3PingTimeout, 5*time.Second)
+	}
+	if cfg.FallbackProfilePhotoPath != fallbackPhotoPath {
+		t.Errorf("FallbackProfilePhotoPath = %q, want %q", cfg.FallbackProfilePhotoPath, fallbackPhotoPath)
+	}
+}
+
+func TestLoad_S3EmptyEndpointAndFalsePathStyleAllowed(t *testing.T) {
+	resetConfigState()
+	setValidEnv(t)
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("S3_ENDPOINT", "")
+	t.Setenv("S3_FORCE_PATH_STYLE", "false")
+	chdirToTemp(t)
+
+	cfg, err := load()
+	if err != nil {
+		t.Fatalf("load() error = %v", err)
+	}
+	if cfg.S3Endpoint != "" {
+		t.Errorf("S3Endpoint = %q, want empty", cfg.S3Endpoint)
+	}
+	if cfg.S3ForcePathStyle {
+		t.Error("S3ForcePathStyle = true, want false")
+	}
 }
 
 func TestLoad_ProductionWithoutEnvFile(t *testing.T) {
@@ -176,10 +246,14 @@ func TestLoad_ProductionWithoutEnvFile(t *testing.T) {
 func TestLoad_ReadsValuesFromDevelopmentEnvFile(t *testing.T) {
 	resetConfigState()
 
-	geoIPPath := filepath.Join(t.TempDir(), "GeoLite2-City.mmdb")
+	tmpDir := t.TempDir()
+	geoIPPath := filepath.Join(tmpDir, "GeoLite2-City.mmdb")
 	writeFile(t, geoIPPath, "test-geoip-db")
 
-	values := validEnvValues(geoIPPath)
+	fallbackPhotoPath := filepath.Join(tmpDir, "fallback-profile-photo.webp")
+	writeFile(t, fallbackPhotoPath, "test-webp")
+
+	values := validEnvValues(geoIPPath, fallbackPhotoPath)
 	values["APP_ENV"] = "development"
 
 	dir := chdirToTemp(t)
@@ -294,6 +368,10 @@ func TestLoad_ParseErrors(t *testing.T) {
 		{name: "invalid uint", key: "MONGO_MAX_POOL_SIZE", value: "-1"},
 		{name: "invalid duration", key: "MONGO_CONNECT_TIMEOUT", value: "soon"},
 		{name: "empty required variable", key: "MONGO_DATABASE", value: ""},
+		{name: "invalid s3 bool", key: "S3_FORCE_PATH_STYLE", value: "maybe"},
+		{name: "invalid s3 presign int", key: "S3_PRESIGN_EXPIRES_SECONDS", value: "abc"},
+		{name: "empty s3 bucket", key: "S3_BUCKET", value: ""},
+		{name: "invalid s3 ping timeout", key: "S3_PING_TIMEOUT", value: "soon"},
 	}
 
 	for _, tt := range tests {
@@ -351,6 +429,12 @@ func TestLoad_ValidationErrors(t *testing.T) {
 		{name: "redis ping timeout zero", key: "REDIS_PING_TIMEOUT", value: "0s", wantSub: []string{"RedisPingTimeout", "gt"}},
 		// REDIS_DB upper-bound: validate:"min=0,max=15" — 16 must be rejected.
 		{name: "redis db too high", key: "REDIS_DB", value: "16", wantSub: []string{"RedisDB", "max"}},
+		{name: "invalid s3 endpoint", key: "S3_ENDPOINT", value: "not-a-url", wantSub: []string{"S3Endpoint", "http_url"}},
+		{name: "invalid s3 public base url", key: "S3_PUBLIC_BASE_URL", value: "ftp://example.com", wantSub: []string{"S3PublicBaseURL", "http_url"}},
+		{name: "s3 presign expires zero", key: "S3_PRESIGN_EXPIRES_SECONDS", value: "0", wantSub: []string{"S3PresignExpiresSeconds", "min"}},
+		{name: "invalid s3 cors origin", key: "S3_CORS_ALLOWED_ORIGINS", value: "http://localhost:3001,http://localhost:3000.", wantSub: []string{"S3CORSAllowedOrigins", "http_url"}},
+		{name: "s3 ping timeout zero", key: "S3_PING_TIMEOUT", value: "0s", wantSub: []string{"S3PingTimeout", "gt"}},
+		{name: "fallback photo file missing", key: "FALLBACK_PROFILE_PHOTO_PATH", value: "/definitely/not/a/real/fallback.webp", wantSub: []string{"FallbackProfilePhotoPath", "file"}},
 	}
 
 	for _, tt := range tests {

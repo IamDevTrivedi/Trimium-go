@@ -27,6 +27,11 @@ func (r *recordingRateLimiter) Mongo(c *gin.Context) {
 	c.Next()
 }
 
+func (r *recordingRateLimiter) S3(c *gin.Context) {
+	r.calls = append(r.calls, "s3")
+	c.Next()
+}
+
 type recordingHandler struct {
 	calls []string
 }
@@ -46,6 +51,11 @@ func (h *recordingHandler) HandleMongoHealth(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+func (h *recordingHandler) HandleS3Health(c *gin.Context) {
+	h.calls = append(h.calls, "s3")
+	c.Status(http.StatusNoContent)
+}
+
 func TestRegisterRoutes_WiresMiddlewareAndHandlers(t *testing.T) {
 	tests := []struct {
 		path     string
@@ -55,6 +65,7 @@ func TestRegisterRoutes_WiresMiddlewareAndHandlers(t *testing.T) {
 		{path: "/api/v1/healthz", wantRate: "index", wantHdlr: "health"},
 		{path: "/api/v1/healthz/redis", wantRate: "redis", wantHdlr: "redis"},
 		{path: "/api/v1/healthz/mongo", wantRate: "mongo", wantHdlr: "mongo"},
+		{path: "/api/v1/healthz/s3", wantRate: "s3", wantHdlr: "s3"},
 	}
 
 	for _, tt := range tests {
@@ -66,6 +77,7 @@ func TestRegisterRoutes_WiresMiddlewareAndHandlers(t *testing.T) {
 				func(c *gin.Context) { rl.Index(c) },
 				func(c *gin.Context) { rl.Redis(c) },
 				func(c *gin.Context) { rl.Mongo(c) },
+				func(c *gin.Context) { rl.S3(c) },
 				h,
 			)
 
@@ -91,6 +103,7 @@ func TestRegisterRoutes_RegistersExpectedRoutes(t *testing.T) {
 		func(_ *gin.Context) { /* no-op */ },
 		func(_ *gin.Context) { /* no-op */ },
 		func(_ *gin.Context) { /* no-op */ },
+		func(_ *gin.Context) { /* no-op */ },
 		&recordingHandler{},
 	)
 
@@ -98,6 +111,7 @@ func TestRegisterRoutes_RegistersExpectedRoutes(t *testing.T) {
 		"/api/v1/healthz":       http.MethodGet,
 		"/api/v1/healthz/redis": http.MethodGet,
 		"/api/v1/healthz/mongo": http.MethodGet,
+		"/api/v1/healthz/s3":    http.MethodGet,
 	}
 
 	routes := router.Routes()

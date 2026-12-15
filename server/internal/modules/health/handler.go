@@ -12,6 +12,7 @@ type Handler interface {
 	HandleHealth(c *gin.Context)
 	HandleRedisHealth(c *gin.Context)
 	HandleMongoHealth(c *gin.Context)
+	HandleS3Health(c *gin.Context)
 }
 
 type handler struct {
@@ -47,4 +48,13 @@ func (h *handler) HandleMongoHealth(c *gin.Context) {
 		return
 	}
 	response.Success(c, "Mongo is working", data)
+}
+
+func (h *handler) HandleS3Health(c *gin.Context) {
+	data, err := h.service.GetS3Status(c.Request.Context())
+	if err != nil {
+		response.Error(c, http.StatusServiceUnavailable, "S3 is not working")
+		return
+	}
+	response.Success(c, "S3 is working", data)
 }

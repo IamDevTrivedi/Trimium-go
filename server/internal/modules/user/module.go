@@ -6,8 +6,8 @@ import (
 	"server/internal/database"
 )
 
-func Register(router gin.IRouter, authGuard gin.HandlerFunc, redis *database.Redis, mongo *database.Mongo) {
-	repo := NewRepository(mongo)
+func Register(router gin.IRouter, authGuard gin.HandlerFunc, redis *database.Redis, mongo *database.Mongo, s3 *database.S3) {
+	repo := NewRepository(redis, mongo, s3)
 	svc := NewService(repo)
 	h := NewHandler(svc)
 	meRL, updateMeRL := NewRateLimiters(redis)

@@ -10,6 +10,7 @@ import (
 type mockRepository struct {
 	pingRedis func(context.Context) error
 	pingMongo func(context.Context) error
+	pingS3    func(context.Context) error
 }
 
 func (m *mockRepository) PingRedis(ctx context.Context) error {
@@ -26,6 +27,13 @@ func (m *mockRepository) PingMongo(ctx context.Context) error {
 	return m.pingMongo(ctx)
 }
 
+func (m *mockRepository) PingS3(ctx context.Context) error {
+	if m.pingS3 == nil {
+		return nil
+	}
+	return m.pingS3(ctx)
+}
+
 func TestNewService(t *testing.T) {
 	if svc := NewService(&mockRepository{}, nil); svc == nil {
 		t.Fatal("expected NewService to return a non-nil service")
@@ -37,6 +45,7 @@ func TestService_GetAppStatus(t *testing.T) {
 	svc := NewService(&mockRepository{
 		pingRedis: func(context.Context) error { called = true; return nil },
 		pingMongo: func(context.Context) error { called = true; return nil },
+		pingS3:    func(context.Context) error { called = true; return nil },
 	}, nil)
 
 	got, err := svc.GetAppStatus(t.Context())
@@ -82,6 +91,18 @@ func TestService_DatastoreStatus(t *testing.T) {
 			name:   "mongo unhealthy",
 			get:    func(s Service) (*StatusResponse, error) { return s.GetMongoStatus(t.Context()) },
 			ping:   func(m *mockRepository, fn func(context.Context) error) { m.pingMongo = fn },
+			wantOK: false,
+		},
+		{
+			name:   "s3 healthy",
+			get:    func(s Service) (*StatusResponse, error) { return s.GetS3Status(t.Context()) },
+			ping:   func(m *mockRepository, fn func(context.Context) error) { m.pingS3 = fn },
+			wantOK: true,
+		},
+		{
+			name:   "s3 unhealthy",
+			get:    func(s Service) (*StatusResponse, error) { return s.GetS3Status(t.Context()) },
+			ping:   func(m *mockRepository, fn func(context.Context) error) { m.pingS3 = fn },
 			wantOK: false,
 		},
 	}
@@ -132,6 +153,11 @@ func TestService_DatastorePingUsesTimeout(t *testing.T) {
 			name: "mongo",
 			get:  func(s Service, ctx context.Context) (*StatusResponse, error) { return s.GetMongoStatus(ctx) },
 			ping: func(m *mockRepository, fn func(context.Context) error) { m.pingMongo = fn },
+		},
+		{
+			name: "s3",
+			get:  func(s Service, ctx context.Context) (*StatusResponse, error) { return s.GetS3Status(ctx) },
+			ping: func(m *mockRepository, fn func(context.Context) error) { m.pingS3 = fn },
 		},
 	}
 

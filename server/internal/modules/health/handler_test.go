@@ -27,6 +27,8 @@ type mockService struct {
 	redisErr    error
 	mongoStatus *StatusResponse
 	mongoErr    error
+	s3Status    *StatusResponse
+	s3Err       error
 }
 
 func (m *mockService) GetAppStatus(context.Context) (*StatusResponse, error) {
@@ -39,6 +41,10 @@ func (m *mockService) GetRedisStatus(context.Context) (*StatusResponse, error) {
 
 func (m *mockService) GetMongoStatus(context.Context) (*StatusResponse, error) {
 	return m.mongoStatus, m.mongoErr
+}
+
+func (m *mockService) GetS3Status(context.Context) (*StatusResponse, error) {
+	return m.s3Status, m.s3Err
 }
 
 func TestHandler(t *testing.T) {
@@ -114,6 +120,24 @@ func TestHandler(t *testing.T) {
 			wantStatus:   http.StatusServiceUnavailable,
 			wantSuccess:  false,
 			wantMsg:      "Mongo is not working",
+			wantMetadata: nil,
+		},
+		{
+			name:         "s3 returns success envelope",
+			register:     func(r *gin.Engine, h Handler) { r.GET("/test", h.HandleS3Health) },
+			service:      &mockService{s3Status: ok},
+			wantStatus:   http.StatusOK,
+			wantSuccess:  true,
+			wantMsg:      "S3 is working",
+			wantMetadata: map[string]any{"status": "ok"},
+		},
+		{
+			name:         "s3 returns 503 when service fails",
+			register:     func(r *gin.Engine, h Handler) { r.GET("/test", h.HandleS3Health) },
+			service:      &mockService{s3Err: errors.New("bucket unreachable")},
+			wantStatus:   http.StatusServiceUnavailable,
+			wantSuccess:  false,
+			wantMsg:      "S3 is not working",
 			wantMetadata: nil,
 		},
 	}

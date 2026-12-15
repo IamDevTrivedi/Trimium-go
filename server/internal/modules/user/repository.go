@@ -39,11 +39,13 @@ type Repository interface {
 }
 
 type repository struct {
+	redis *database.Redis
 	mongo *database.Mongo
+	s3    *database.S3
 }
 
-func NewRepository(mongo *database.Mongo) Repository {
-	return &repository{mongo: mongo}
+func NewRepository(redis *database.Redis, mongo *database.Mongo, s3 *database.S3) Repository {
+	return &repository{redis: redis, mongo: mongo, s3: s3}
 }
 
 // GetUserByID returns a nil user when no account has the id.
