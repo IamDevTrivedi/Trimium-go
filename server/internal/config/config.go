@@ -15,50 +15,48 @@ import (
 )
 
 type Config struct {
-	AppEnv                   string        `env:"APP_ENV,required,notEmpty" validate:"oneof=production development"`
-	Port                     int           `env:"PORT,required,notEmpty"              validate:"min=1,max=65535"`
-	FrontendAppURL           string        `env:"FRONTEND_APP_URL,required,notEmpty"  validate:"http_url"`
-	FrontendLanderURL        string        `env:"FRONTEND_LANDER_URL,required,notEmpty" validate:"http_url"`
-	BackendURL               string        `env:"BACKEND_URL,required,notEmpty"       validate:"http_url"`
-	AccessTokenSecret        string        `env:"ACCESS_TOKEN_SECRET,required,notEmpty" validate:"min=32"`
-	MFAEncryptionKey         string        `env:"MFA_ENCRYPTION_KEY,required,notEmpty" validate:"min=32"`
-	EmailSignOutSecret       string        `env:"EMAIL_SIGNOUT_SECRET,required,notEmpty" validate:"min=32,nefield=AccessTokenSecret"`
-	SMTPHost                 string        `env:"SMTP_HOST,required,notEmpty"     validate:"hostname|ip"`
-	SMTPPort                 int           `env:"SMTP_PORT,required,notEmpty"     validate:"min=1,max=65535"`
-	SMTPUsername             string        `env:"SMTP_USERNAME,required"`
-	SMTPPassword             string        `env:"SMTP_PASSWORD,required"`
-	FromEmail                string        `env:"FROM_EMAIL,required,notEmpty"    validate:"email"`
-	GeoIPDBPath              string        `env:"GEOIP_DB_PATH,required,notEmpty" validate:"file"`
-	MongoURI                 string        `env:"MONGO_URI,required,notEmpty"             validate:"uri"`
-	MongoDatabase            string        `env:"MONGO_DATABASE,required,notEmpty"`
-	MongoMaxPoolSize         uint64        `env:"MONGO_MAX_POOL_SIZE,required,notEmpty"   validate:"min=1"`
-	MongoMinPoolSize         uint64        `env:"MONGO_MIN_POOL_SIZE,required,notEmpty"   validate:"ltefield=MongoMaxPoolSize"`
-	MongoConnectTimeout      time.Duration `env:"MONGO_CONNECT_TIMEOUT,required,notEmpty" validate:"gt=0"`
-	MongoPingTimeout         time.Duration `env:"MONGO_PING_TIMEOUT,required,notEmpty"    validate:"gt=0"`
-	RedisHost                string        `env:"REDIS_HOST,required,notEmpty"           validate:"hostname|ip"`
-	RedisPort                int           `env:"REDIS_PORT,required,notEmpty"           validate:"min=1,max=65535"`
-	RedisUsername            string        `env:"REDIS_USERNAME"`
-	RedisPassword            string        `env:"REDIS_PASSWORD"`
-	RedisDB                  int           `env:"REDIS_DB,required,notEmpty"             validate:"min=0,max=15"`
-	RedisPoolSize            int           `env:"REDIS_POOL_SIZE,required,notEmpty"      validate:"min=1"`
-	RedisMinIdleConns        int           `env:"REDIS_MIN_IDLE_CONNS,required,notEmpty" validate:"min=0,ltefield=RedisPoolSize"`
-	RedisDialTimeout         time.Duration `env:"REDIS_DIAL_TIMEOUT,required,notEmpty"   validate:"gt=0"`
-	RedisReadTimeout         time.Duration `env:"REDIS_READ_TIMEOUT,required,notEmpty"   validate:"gt=0"`
-	RedisWriteTimeout        time.Duration `env:"REDIS_WRITE_TIMEOUT,required,notEmpty"  validate:"gt=0"`
-	RedisPingTimeout         time.Duration `env:"REDIS_PING_TIMEOUT,required,notEmpty"   validate:"gt=0"`
-	AsynqConcurrency         int           `env:"ASYNQ_CONCURRENCY,required,notEmpty"          validate:"min=1"`
-	S3Endpoint               string        `env:"S3_ENDPOINT"                                    validate:"omitempty,http_url"`
-	S3Region                 string        `env:"S3_REGION,required,notEmpty"`
-	S3Bucket                 string        `env:"S3_BUCKET,required,notEmpty"`
-	AWSAccessKeyID           string        `env:"AWS_ACCESS_KEY_ID,required,notEmpty"`
-	AWSSecretAccessKey       string        `env:"AWS_SECRET_ACCESS_KEY,required,notEmpty"`
-	S3ForcePathStyle         bool          `env:"S3_FORCE_PATH_STYLE,required,notEmpty"`
-	S3PublicPrefix           string        `env:"S3_PUBLIC_PREFIX,required,notEmpty"`
-	S3PublicBaseURL          string        `env:"S3_PUBLIC_BASE_URL,required,notEmpty"           validate:"http_url"`
-	S3PresignExpiresSeconds  int           `env:"S3_PRESIGN_EXPIRES_SECONDS,required,notEmpty"   validate:"min=1"`
-	S3CORSAllowedOrigins     []string      `env:"S3_CORS_ALLOWED_ORIGINS,required,notEmpty"      validate:"min=1,dive,http_url"`
-	S3PingTimeout            time.Duration `env:"S3_PING_TIMEOUT,required,notEmpty"              validate:"gt=0"`
-	FallbackProfilePhotoPath string        `env:"FALLBACK_PROFILE_PHOTO_PATH,required,notEmpty"  validate:"file"`
+	AppEnv                  string        `env:"APP_ENV,required,notEmpty" validate:"oneof=production development"`
+	Port                    int           `env:"PORT,required,notEmpty"              validate:"min=1,max=65535"`
+	FrontendAppURL          string        `env:"FRONTEND_APP_URL,required,notEmpty"  validate:"http_url"`
+	FrontendLanderURL       string        `env:"FRONTEND_LANDER_URL,required,notEmpty" validate:"http_url"`
+	BackendURL              string        `env:"BACKEND_URL,required,notEmpty"       validate:"http_url"`
+	AccessTokenSecret       string        `env:"ACCESS_TOKEN_SECRET,required,notEmpty" validate:"min=32"`
+	MFAEncryptionKey        string        `env:"MFA_ENCRYPTION_KEY,required,notEmpty" validate:"min=32"`
+	EmailSignOutSecret      string        `env:"EMAIL_SIGNOUT_SECRET,required,notEmpty" validate:"min=32,nefield=AccessTokenSecret"`
+	SMTPHost                string        `env:"SMTP_HOST,required,notEmpty"     validate:"hostname|ip"`
+	SMTPPort                int           `env:"SMTP_PORT,required,notEmpty"     validate:"min=1,max=65535"`
+	SMTPUsername            string        `env:"SMTP_USERNAME,required"`
+	SMTPPassword            string        `env:"SMTP_PASSWORD,required"`
+	FromEmail               string        `env:"FROM_EMAIL,required,notEmpty"    validate:"email"`
+	MongoURI                string        `env:"MONGO_URI,required,notEmpty"             validate:"uri"`
+	MongoDatabase           string        `env:"MONGO_DATABASE,required,notEmpty"`
+	MongoMaxPoolSize        uint64        `env:"MONGO_MAX_POOL_SIZE,required,notEmpty"   validate:"min=1"`
+	MongoMinPoolSize        uint64        `env:"MONGO_MIN_POOL_SIZE,required,notEmpty"   validate:"ltefield=MongoMaxPoolSize"`
+	MongoConnectTimeout     time.Duration `env:"MONGO_CONNECT_TIMEOUT,required,notEmpty" validate:"gt=0"`
+	MongoPingTimeout        time.Duration `env:"MONGO_PING_TIMEOUT,required,notEmpty"    validate:"gt=0"`
+	RedisHost               string        `env:"REDIS_HOST,required,notEmpty"           validate:"hostname|ip"`
+	RedisPort               int           `env:"REDIS_PORT,required,notEmpty"           validate:"min=1,max=65535"`
+	RedisUsername           string        `env:"REDIS_USERNAME"`
+	RedisPassword           string        `env:"REDIS_PASSWORD"`
+	RedisDB                 int           `env:"REDIS_DB,required,notEmpty"             validate:"min=0,max=15"`
+	RedisPoolSize           int           `env:"REDIS_POOL_SIZE,required,notEmpty"      validate:"min=1"`
+	RedisMinIdleConns       int           `env:"REDIS_MIN_IDLE_CONNS,required,notEmpty" validate:"min=0,ltefield=RedisPoolSize"`
+	RedisDialTimeout        time.Duration `env:"REDIS_DIAL_TIMEOUT,required,notEmpty"   validate:"gt=0"`
+	RedisReadTimeout        time.Duration `env:"REDIS_READ_TIMEOUT,required,notEmpty"   validate:"gt=0"`
+	RedisWriteTimeout       time.Duration `env:"REDIS_WRITE_TIMEOUT,required,notEmpty"  validate:"gt=0"`
+	RedisPingTimeout        time.Duration `env:"REDIS_PING_TIMEOUT,required,notEmpty"   validate:"gt=0"`
+	AsynqConcurrency        int           `env:"ASYNQ_CONCURRENCY,required,notEmpty"          validate:"min=1"`
+	S3Endpoint              string        `env:"S3_ENDPOINT"                                    validate:"omitempty,http_url"`
+	S3Region                string        `env:"S3_REGION,required,notEmpty"`
+	S3Bucket                string        `env:"S3_BUCKET,required,notEmpty"`
+	AWSAccessKeyID          string        `env:"AWS_ACCESS_KEY_ID,required,notEmpty"`
+	AWSSecretAccessKey      string        `env:"AWS_SECRET_ACCESS_KEY,required,notEmpty"`
+	S3ForcePathStyle        bool          `env:"S3_FORCE_PATH_STYLE,required,notEmpty"`
+	S3PublicPrefix          string        `env:"S3_PUBLIC_PREFIX,required,notEmpty"`
+	S3PublicBaseURL         string        `env:"S3_PUBLIC_BASE_URL,required,notEmpty"           validate:"http_url"`
+	S3PresignExpiresSeconds int           `env:"S3_PRESIGN_EXPIRES_SECONDS,required,notEmpty"   validate:"min=1"`
+	S3CORSAllowedOrigins    []string      `env:"S3_CORS_ALLOWED_ORIGINS,required,notEmpty"      validate:"min=1,dive,http_url"`
+	S3PingTimeout           time.Duration `env:"S3_PING_TIMEOUT,required,notEmpty"              validate:"gt=0"`
 }
 
 var (

@@ -25,8 +25,10 @@ import (
 )
 
 const (
-	closeTimeout    = 5 * time.Second  // releasing database connections
-	shutdownTimeout = 10 * time.Second // graceful HTTP server shutdown
+	closeTimeout             = 5 * time.Second  // releasing database connections
+	shutdownTimeout          = 10 * time.Second // graceful HTTP server shutdown
+	fallbackProfilePhotoPath = "data/assets/fallback-profile-photo.webp"
+	geoIPDBPath              = "data/geoip/GeoLite2-City.mmdb"
 )
 
 func main() {
@@ -114,7 +116,7 @@ func run() error {
 		PublicBaseURL:            cfg.S3PublicBaseURL,
 		PresignExpires:           time.Duration(cfg.S3PresignExpiresSeconds) * time.Second,
 		CORSAllowedOrigins:       cfg.S3CORSAllowedOrigins,
-		FallbackProfilePhotoPath: cfg.FallbackProfilePhotoPath,
+		FallbackProfilePhotoPath: fallbackProfilePhotoPath,
 		PingTimeout:              cfg.S3PingTimeout,
 	})
 	if err != nil {
@@ -154,7 +156,7 @@ func run() error {
 
 	// registering middlewares
 	geo, err := middleware.NewGeoResolver(middleware.GeoResolverConfig{
-		DBPath: cfg.GeoIPDBPath,
+		DBPath: geoIPDBPath,
 	})
 	if err != nil {
 		return fmt.Errorf("failed to initialize GeoResolver: %w", err)

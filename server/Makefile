@@ -4,7 +4,7 @@
 DEV_ENV  ?= development
 PROD_ENV ?= production
 
-GEOIP_DB ?= ./data/geoip/GeoLite2-City.mmdb
+GEOIP_DB_PATH := data/geoip/GeoLite2-City.mmdb
 
 GOLANGCI_LINT_VERSION ?= v2.14.0
 GOVULNCHECK_VERSION   ?= v1.9.0
@@ -92,7 +92,7 @@ rm:
 
 geoip-update:
 	@test -n "$${MAXMIND_LICENSE_KEY:-}" || { echo "MAXMIND_LICENSE_KEY is not set"; exit 1; }
-	GEOIP_DB_PATH=$(GEOIP_DB) go run ./cmd/geoipupdate
+	go run ./cmd/geoipupdate
 
 geoip-check:
-	@test -f $(GEOIP_DB) || { echo "Missing $(GEOIP_DB). Run: make geoip-update"; exit 1; }
+	@test -f $(GEOIP_DB_PATH) || { echo "Missing $(GEOIP_DB_PATH). Run: make geoip-update"; exit 1; }
