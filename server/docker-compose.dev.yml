@@ -103,24 +103,6 @@ services:
       redis:
         condition: service_healthy
 
-  rustfs:
-    image: rustfs/rustfs:1.0.1
-    restart: unless-stopped
-    ports:
-      - "5008:9000" # S3 API
-      - "5009:9001" # Web UI (/rustfs/console/)
-    environment:
-      RUSTFS_ACCESS_KEY: admin
-      RUSTFS_SECRET_KEY: admin
-    volumes:
-      - rustfs_data:/data
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:9000/health"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-      start_period: 5s
-
 volumes:
   redis_data:
   mongodb_data:
@@ -129,4 +111,3 @@ volumes:
   redisinsight_data:
   mongo_express_data:
   asynqmon_data:
-  rustfs_data:

@@ -46,14 +46,6 @@ type Config struct {
 	RedisWriteTimeout   time.Duration `env:"REDIS_WRITE_TIMEOUT,required,notEmpty"  validate:"gt=0"`
 	RedisPingTimeout    time.Duration `env:"REDIS_PING_TIMEOUT,required,notEmpty"   validate:"gt=0"`
 	AsynqConcurrency    int           `env:"ASYNQ_CONCURRENCY,required,notEmpty"    validate:"min=1"`
-	S3Endpoint          string        `env:"S3_ENDPOINT"                          validate:"omitempty,http_url"`
-	S3Region            string        `env:"S3_REGION,required,notEmpty"`
-	S3Bucket            string        `env:"S3_BUCKET,required,notEmpty"          validate:"min=3,max=63"`
-	S3AccessKey         string        `env:"S3_ACCESS_KEY"                        validate:"required_with=S3Endpoint S3SecretKey"`
-	S3SecretKey         string        `env:"S3_SECRET_KEY"                        validate:"required_with=S3Endpoint S3AccessKey"`
-	S3UsePathStyle      bool          `env:"S3_USE_PATH_STYLE,required,notEmpty"`
-	S3PresignTTL        time.Duration `env:"S3_PRESIGN_TTL,required,notEmpty"     validate:"gt=0"`
-	S3RequestTimeout    time.Duration `env:"S3_REQUEST_TIMEOUT,required,notEmpty" validate:"gt=0"`
 }
 
 var (
