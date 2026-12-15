@@ -4,35 +4,38 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Server CI architecture · Trimium</title>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper: #f5f5f5;
-      --color-ink: #2d3142;
-      --color-muted: #4f5d75;
-      --color-soft: #5a6580;
-      --color-rule: rgba(45, 49, 66, 0.12);
-      --color-accent: #bf4520;
-      --font-sans: 'Geist', system-ui, sans-serif;
-      --font-serif: 'Instrument Serif', 'Noto Serif', serif;
-      --font-mono: 'Geist Mono', ui-monospace, monospace;
+      --color-paper:       #f5f5f5;
+      --color-paper-2:     #ececec;
+      --color-ink:         #2d3142;
+      --color-muted:       #4f5d75;
+      --color-soft:        #5a6580;
+      --color-rule:        rgba(45, 49, 66, 0.12);
+      --color-rule-solid:  #bfc0c0;
+      --color-accent:      #bf4520;
+      --color-accent-tint: rgba(191, 69, 32, 0.08);
+      --color-link:        #2e5aa8;
+      --font-sans:         'Geist', system-ui, sans-serif;
+      --font-serif:        'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:         'Geist Mono', ui-monospace, monospace;
     }
 
     body {
       font-family: var(--font-sans);
       background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: max(100vh, 1023px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      min-height: 100vh;
       padding: 3rem 2rem;
+      color: var(--color-ink);
     }
 
-    .frame { max-width: 1280px; width: 100%; }
+    .container { max-width: 1280px; margin: 0 auto; }
 
-    .eyebrow {
+    .header { margin-bottom: 2.5rem; }
+
+    .header-eyebrow {
       font-family: var(--font-mono);
       font-size: 0.66rem;
       font-weight: 500;
@@ -53,44 +56,50 @@
     }
 
     .subtitle {
+      font-family: var(--font-sans);
       font-size: 1rem;
       line-height: 1.55;
       color: var(--color-muted);
       max-width: 68ch;
-      margin-bottom: 2.5rem;
     }
 
-    .diagram-container { width: 100%; overflow-x: auto; }
-    svg { width: 100%; min-width: 1280px; display: block; }
+    .diagram-container {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 0;
+      overflow-x: auto;
+    }
 
-    .diagram-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.5rem;
-      flex-wrap: wrap;
+    svg { width: 100%; min-width: 1280px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+
+    .footer {
       margin-top: 0.75rem;
       padding-top: 0.75rem;
       border-top: 1px solid rgba(45, 49, 66, 0.10);
       font-family: var(--font-mono);
       font-size: 0.66rem;
-      line-height: 1.5;
       letter-spacing: 0.04em;
       color: var(--color-soft);
-    }
-    .diagram-meta span:last-child { text-align: right; }
-
-    @media print {
-      .diagram-container { overflow-x: visible; }
-      svg { min-width: 0; }
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
     }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">CI · GitHub Actions</p>
-    <h1>How Server CI runs</h1>
-    <p class="subtitle">Triggers, Ubuntu GitHub-hosted runners, and the aggregator that protects main.</p>
+  <div class="container">
+    <div class="header">
+      <p class="header-eyebrow">CI · GitHub Actions</p>
+      <h1>How Server CI runs</h1>
+      <p class="subtitle">Triggers, Ubuntu GitHub-hosted runners, and the aggregator that protects main.</p>
+    </div>
 
     <div class="diagram-container">
       <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="server-ci-architecture-title server-ci-architecture-desc">
@@ -256,7 +265,7 @@
       </svg>
     </div>
 
-    <div class="diagram-meta">
+    <div class="footer">
       <span>FIVE JOBS · checkout → setup-go (go.mod, toolchain 1.27.3) → server/</span>
       <span>SOURCE · .github/workflows/server-ci.yml</span>
     </div>
