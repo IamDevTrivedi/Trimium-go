@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Session token &amp; refresh flow · Trimium</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:       #f5f5f5;
+      --color-paper-2:     #ececec;
+      --color-ink:         #2d3142;
+      --color-muted:       #4f5d75;
+      --color-soft:        #5a6580;
+      --color-rule:        rgba(45, 49, 66, 0.12);
+      --color-rule-solid:  #bfc0c0;
+      --color-accent:      #bf4520;
+      --color-accent-tint: rgba(191, 69, 32, 0.08);
+      --color-link:        #2e5aa8;
+      --font-sans:         'Geist', system-ui, sans-serif;
+      --font-serif:        'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:         'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      min-height: 100vh;
+      padding: 3rem 2rem;
+      color: var(--color-ink);
+    }
+
+    .container { max-width: 1280px; margin: 0 auto; }
+
+    .header { margin-bottom: 2.5rem; }
+
+    .header-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.75rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.75rem, 3vw + 1rem, 2.5rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      color: var(--color-ink);
+      margin-bottom: 0.5rem;
+    }
+
+    .subtitle {
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      line-height: 1.55;
+      color: var(--color-muted);
+      max-width: 66ch;
+    }
+
+    .diagram-container {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 0;
+      overflow-x: auto;
+    }
+
+    svg { width: 100%; min-width: 1280px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+
+    .footer {
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid rgba(45, 49, 66, 0.10);
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      letter-spacing: 0.04em;
+      color: var(--color-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <p class="header-eyebrow">Flowchart · Session &amp; Refresh</p>
+      <h1>How session tokens validate &amp; rotate</h1>
+      <p class="subtitle">Issued access tokens pass through AuthGuard while single-use refresh cookies rotate atomically in MongoDB with immediate reuse revocation.</p>
+    </div>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="session-refresh-flow-title session-refresh-flow-desc">
+        <title id="session-refresh-flow-title">Trimium session token and refresh flowchart</title>
+        <desc id="session-refresh-flow-desc">Flowchart detailing bearer access token validation in AuthGuard alongside atomic refresh token rotation and reuse detection in POST /api/v1/auth/refresh.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+          </marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+          </marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+          </marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+        <!-- Arrows drawn before nodes -->
+        <!-- 1. Session Issued -> AuthGuard valid? -->
+        <path d="M 320,56 H 188 Q 180,56 180,64 V 136" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 2. Session Issued -> Refresh unused? -->
+        <path d="M 560,56 H 752 Q 760,56 760,64 V 136" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 3. AuthGuard valid? -> API Allowed -->
+        <line x1="180" y1="232" x2="180" y2="344" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 4. AuthGuard valid? -> Reject 401 -->
+        <path d="M 300,184 H 380 Q 388,184 388,192 V 416" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 5. Refresh unused? -> Revoke Session (reuse) -->
+        <line x1="884" y1="184" x2="984" y2="184" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 6. Refresh unused? -> Session live & <abs? -->
+        <line x1="760" y1="232" x2="760" y2="280" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 7. Session live & <abs? -> Reject 401 -->
+        <path d="M 636,328 H 500 Q 492,328 492,336 V 416" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 8. Session live & <abs? -> Rotate Tokens -->
+        <line x1="760" y1="376" x2="760" y2="444" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 9. Rotate Tokens -> Refreshed 200 (coral focal) -->
+        <line x1="880" y1="472" x2="984" y2="472" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+
+        <!-- Arrow label masks -->
+        <rect x="212" y="36" width="76" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="250" y="45" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">BEARER API</text>
+
+        <rect x="616" y="36" width="92" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="662" y="45" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.04em">POST /refresh</text>
+
+        <rect x="188" y="282" width="32" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="204" y="291" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.10em">YES</text>
+
+        <rect x="396" y="282" width="24" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="408" y="291" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.10em">NO</text>
+
+        <rect x="898" y="164" width="72" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="934" y="173" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">NO · REUSE</text>
+
+        <rect x="768" y="250" width="32" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="784" y="259" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.10em">YES</text>
+
+        <rect x="520" y="308" width="88" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="564" y="317" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">NO · EXPIRED</text>
+
+        <rect x="768" y="404" width="32" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="784" y="413" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.10em">YES</text>
+
+        <rect x="908" y="452" width="48" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="932" y="461" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">200 OK</text>
+
+        <!-- Editorial annotation callout (1 max) -->
+        <text x="556" y="556" fill="#2d3142" font-size="15" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif" word-spacing="3" text-anchor="end">atomic used_at claim blocks concurrent replay</text>
+        <path d="M 567 552 Q 604 532 636 488" fill="none" stroke="rgba(45,49,66,0.40)" stroke-width="1" stroke-dasharray="4,3"/>
+        <circle cx="636" cy="488" r="2" fill="#2d3142"/>
+
+        <!-- 1. Start oval: Session Issued -->
+        <rect x="320" y="32" width="240" height="48" rx="20" fill="#f5f5f5"/>
+        <rect x="320" y="32" width="240" height="48" rx="20" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="440" y="52" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Session Issued</text>
+        <text x="440" y="68" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">15m JWT + 7d refresh cookie</text>
+
+        <!-- 2. Diamond 1 (Left): AuthGuard valid? -->
+        <polygon points="180,136 300,184 180,232 60,184" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="180" y="180" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">AuthGuard valid?</text>
+        <text x="180" y="196" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">HS256 + !session:revoked</text>
+
+        <!-- 3. End oval 1: API Allowed -->
+        <rect x="60" y="344" width="240" height="56" rx="20" fill="#f5f5f5"/>
+        <rect x="60" y="344" width="240" height="56" rx="20" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="180" y="368" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">API Authorized</text>
+        <text x="180" y="384" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">reqUserID · reqSessionID</text>
+
+        <!-- 4. End oval 2: Reject 401 -->
+        <rect x="320" y="416" width="240" height="56" rx="20" fill="#f5f5f5"/>
+        <rect x="320" y="416" width="240" height="56" rx="20" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="440" y="440" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Reject 401</text>
+        <text x="440" y="456" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">bad JWT or dead cookie cleared</text>
+
+        <!-- 5. Diamond 2 (Right): Refresh unused? -->
+        <polygon points="760,136 884,184 760,232 636,184" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="760" y="180" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Refresh unused?</text>
+        <text x="760" y="196" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">SHA-256 + used_at == nil</text>
+
+        <!-- 6. End oval 3: Revoke Session -->
+        <rect x="984" y="156" width="236" height="56" rx="20" fill="#f5f5f5"/>
+        <rect x="984" y="156" width="236" height="56" rx="20" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="1102" y="180" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Revoke Session</text>
+        <text x="1102" y="196" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">reuse_detected · clear cookie</text>
+
+        <!-- 7. Diamond 3: Session live & <abs? -->
+        <polygon points="760,280 884,328 760,376 636,328" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="760" y="324" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Session live &amp; &lt;abs?</text>
+        <text x="760" y="340" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">!revoked · &lt;7d · &lt;30d abs</text>
+
+        <!-- 8. Step: Rotate Tokens -->
+        <rect x="640" y="444" width="240" height="56" rx="6" fill="#f5f5f5"/>
+        <rect x="640" y="444" width="240" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="760" y="468" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Rotate Tokens</text>
+        <text x="760" y="484" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">used_at · new RT · last_active</text>
+
+        <!-- 9. End oval 4 (coral focal): Refreshed 200 -->
+        <rect x="984" y="444" width="236" height="56" rx="20" fill="#f5f5f5"/>
+        <rect x="984" y="444" width="236" height="56" rx="20" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.2"/>
+        <text x="1102" y="468" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Refreshed 200 OK</text>
+        <text x="1102" y="484" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">new JWT + rotated cookie</text>
+
+        <!-- Legend strip -->
+        <line x1="40" y1="632" x2="1240" y2="632" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="40" y="652" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">LEGEND · SHAPE CARRIES TYPE</text>
+
+        <rect x="40" y="672" width="24" height="12" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="72" y="682" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Start / end (oval)</text>
+
+        <rect x="236" y="672" width="24" height="12" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="268" y="682" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Step (rectangle)</text>
+
+        <polygon points="432,678 444,672 456,678 444,684" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="468" y="682" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Decision (diamond)</text>
+
+        <rect x="636" y="672" width="24" height="12" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.2"/>
+        <text x="668" y="682" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Focal outcome</text>
+
+        <line x1="816" y1="678" x2="846" y2="678" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <text x="854" y="682" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Rotation complete</text>
+
+        <line x1="1004" y1="678" x2="1034" y2="678" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="1042" y="682" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Branch</text>
+      </svg>
+    </div>
+
+    <div class="footer">
+      <span>HS256 15m · SHA-256 RT 7d (30d abs) · atomic used_at · reuse revokes</span>
+      <span>SOURCE · middleware/authguard + internal/modules/auth</span>
+    </div>
+  </div>
+</body>
+</html>

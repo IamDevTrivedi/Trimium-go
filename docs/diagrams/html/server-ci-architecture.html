@@ -23,7 +23,7 @@
       font-family: var(--font-sans);
       background: var(--color-paper);
       color: var(--color-ink);
-      min-height: 100vh;
+      min-height: max(100vh, 1023px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -39,15 +39,15 @@
       letter-spacing: 0.18em;
       text-transform: uppercase;
       color: var(--color-muted);
-      margin-bottom: 0.5rem;
+      margin-bottom: 0.75rem;
     }
 
     h1 {
       font-family: var(--font-serif);
-      font-size: clamp(1.6rem, 2.2vw + 0.9rem, 2rem);
+      font-size: clamp(1.75rem, 3vw + 1rem, 2.5rem);
       font-weight: 400;
       letter-spacing: -0.02em;
-      line-height: 1.15;
+      line-height: 1.1;
       color: var(--color-ink);
       margin-bottom: 0.5rem;
     }
@@ -56,8 +56,8 @@
       font-size: 1rem;
       line-height: 1.55;
       color: var(--color-muted);
-      max-width: 62ch;
-      margin-bottom: 2rem;
+      max-width: 68ch;
+      margin-bottom: 2.5rem;
     }
 
     .diagram-container { width: 100%; overflow-x: auto; }
@@ -66,10 +66,12 @@
     .diagram-meta {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
-      gap: 1rem;
+      align-items: center;
+      gap: 0.5rem;
       flex-wrap: wrap;
       margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid rgba(45, 49, 66, 0.10);
       font-family: var(--font-mono);
       font-size: 0.66rem;
       line-height: 1.5;

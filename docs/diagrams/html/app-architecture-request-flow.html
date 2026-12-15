@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Application architecture &amp; request flow · Trimium</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:       #f5f5f5;
+      --color-paper-2:     #ececec;
+      --color-ink:         #2d3142;
+      --color-muted:       #4f5d75;
+      --color-soft:        #5a6580;
+      --color-rule:        rgba(45, 49, 66, 0.12);
+      --color-rule-solid:  #bfc0c0;
+      --color-accent:      #bf4520;
+      --color-accent-tint: rgba(191, 69, 32, 0.08);
+      --color-link:        #2e5aa8;
+      --font-sans:         'Geist', system-ui, sans-serif;
+      --font-serif:        'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:         'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      min-height: 100vh;
+      padding: 3rem 2rem;
+      color: var(--color-ink);
+    }
+
+    .container { max-width: 1280px; margin: 0 auto; }
+
+    .header { margin-bottom: 2.5rem; }
+
+    .header-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.75rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.75rem, 3vw + 1rem, 2.5rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      color: var(--color-ink);
+      margin-bottom: 0.5rem;
+    }
+
+    .subtitle {
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      line-height: 1.55;
+      color: var(--color-muted);
+      max-width: 68ch;
+    }
+
+    .diagram-container {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 0;
+      overflow-x: auto;
+    }
+
+    svg { width: 100%; min-width: 1280px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+
+    .footer {
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid rgba(45, 49, 66, 0.10);
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      letter-spacing: 0.04em;
+      color: var(--color-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <p class="header-eyebrow">Architecture · Request Flow</p>
+      <h1>Trimium-go request &amp; system architecture</h1>
+      <p class="subtitle">Uniform request pipeline from HTTP ingress through Gin global middleware, per-route rate limiters, AuthGuard, module layers, and data stores.</p>
+    </div>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="app-architecture-request-flow-title app-architecture-request-flow-desc">
+        <title id="app-architecture-request-flow-title">Trimium-go application architecture and request flow</title>
+        <desc id="app-architecture-request-flow-desc">System architecture showing an HTTP request flowing from client through Gin global middleware, route rate limiters and AuthGuard, into module Handler, Service, and Repository layers backed by Redis, MongoDB, and the async Email Worker.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+          </marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+          </marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+          </marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+        <!-- Zones painted first (max 3 flat zones, no focal emphasis) -->
+        <!-- Zone 1: GIN · MIDDLEWARE -->
+        <rect x="208" y="116" width="200" height="288" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <rect x="220" y="120" width="116" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="278" y="129" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">GIN · MIDDLEWARE</text>
+
+        <!-- Zone 2: MODULE LAYERS -->
+        <rect x="488" y="116" width="224" height="372" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <rect x="504" y="120" width="96" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="552" y="129" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">MODULE LAYERS</text>
+
+        <!-- Zone 3: DATA STORES -->
+        <rect x="788" y="116" width="200" height="272" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <rect x="800" y="120" width="84" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="842" y="129" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">DATA STORES</text>
+
+        <!-- Arrows painted before nodes (11 arrows <= 12 cap, 0 crossings) -->
+        <!-- 1. Client -> Global Middleware -->
+        <line x1="176" y1="192" x2="224" y2="192" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <!-- 2. Global Middleware -> Route RL & AuthGuard -->
+        <line x1="308" y1="228" x2="308" y2="312" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 3. Global Middleware -> Redis (Global RL 1k/m, outer track, clears eyebrows) -->
+        <path d="M 364,156 V 60 Q 364,52 372,52 H 940 Q 948,52 948,60 V 156" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 4. Route RL & AuthGuard -> Handler -->
+        <path d="M 392,348 H 432 Q 440,348 440,340 V 196 Q 440,188 448,188 H 504" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 5. Route RL & AuthGuard -> Redis (Route RL + revoked check, inner track, clears DATA STORES) -->
+        <path d="M 392,324 H 408 Q 416,324 416,316 V 100 Q 416,92 424,92 H 900 Q 908,92 908,100 V 156" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 6. Handler -> Service -->
+        <line x1="600" y1="220" x2="600" y2="280" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 7. Service -> Repository -->
+        <line x1="600" y1="344" x2="600" y2="404" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 8. Service -> Redis (Asynq queue) -->
+        <path d="M 696,300 H 720 Q 728,300 728,292 V 204 Q 728,196 736,196 H 804" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <!-- 9. Repository -> Redis -->
+        <path d="M 696,420 H 748 Q 756,420 756,412 V 224 Q 756,216 764,216 H 804" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 10. Repository -> MongoDB (enters bottom edge to avoid crossing #9) -->
+        <path d="M 696,448 H 880 Q 888,448 888,440 V 368" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 11. Redis -> Email Worker -->
+        <line x1="972" y1="192" x2="1068" y2="192" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+
+        <!-- Arrow label masks -->
+        <rect x="180" y="172" width="40" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="200" y="181" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">HTTPS</text>
+
+        <rect x="316" y="264" width="36" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="334" y="273" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">NEXT</text>
+
+        <rect x="612" y="32" width="68" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="646" y="41" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">GLOBAL RL</text>
+
+        <rect x="444" y="168" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="472" y="177" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">DISPATCH</text>
+
+        <rect x="612" y="72" width="84" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="654" y="81" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">RL · REVOKED</text>
+
+        <rect x="608" y="244" width="36" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="626" y="253" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CALL</text>
+
+        <rect x="608" y="368" width="36" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="626" y="377" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DATA</text>
+
+        <rect x="744" y="176" width="44" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="766" y="185" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">QUEUE</text>
+
+        <rect x="700" y="400" width="52" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="726" y="409" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">KV · TTL</text>
+
+        <rect x="784" y="428" width="36" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="802" y="437" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CRUD</text>
+
+        <rect x="986" y="172" width="68" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="1020" y="181" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">EMAIL:SEND</text>
+
+        <!-- Editorial annotation callout (1 max, neutral, clear open band bottom-left) -->
+        <text x="48" y="544" fill="#2d3142" font-size="15" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif" word-spacing="3" text-anchor="start">every module wires route → handler → service → repo</text>
+        <path d="M 388 538 Q 448 524 500 460" fill="none" stroke="rgba(45,49,66,0.35)" stroke-width="1" stroke-dasharray="4,3"/>
+        <circle cx="500" cy="460" r="2" fill="#2d3142"/>
+
+        <!-- 1. Client App (input) -->
+        <rect x="40" y="156" width="136" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="40" y="156" width="136" height="72" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+        <rect x="48" y="162" width="32" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.40)" stroke-width="0.8"/>
+        <text x="64" y="171" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EXT</text>
+        <text x="108" y="192" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Client App</text>
+        <text x="108" y="210" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">HTTPS · JSON · JWT</text>
+
+        <!-- 2. Global Middleware (backend) -->
+        <rect x="224" y="156" width="168" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="224" y="156" width="168" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="232" y="162" width="32" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="248" y="171" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">GIN</text>
+        <text x="308" y="192" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Global Middleware</text>
+        <text x="308" y="210" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">ID · IP · UA · Geo · RL 1k</text>
+
+        <!-- 3. Route RL & AuthGuard (dashed ink gate, no coral) -->
+        <rect x="224" y="312" width="168" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="224" y="312" width="168" height="72" rx="6" fill="rgba(45,49,66,0.02)" stroke="#2d3142" stroke-width="1" stroke-dasharray="4,3"/>
+        <rect x="232" y="318" width="40" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="252" y="327" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">GUARD</text>
+        <text x="308" y="348" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Route RL &amp; Guard</text>
+        <text x="308" y="366" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">50/m · HS256 · !revoked</text>
+
+        <!-- 4. Module Handler -->
+        <rect x="504" y="156" width="192" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="504" y="156" width="192" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="512" y="162" width="44" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="534" y="171" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HANDLER</text>
+        <text x="600" y="190" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Handler</text>
+        <text x="600" y="206" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Bind · Validate · Response</text>
+
+        <!-- 5. Module Service -->
+        <rect x="504" y="280" width="192" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="504" y="280" width="192" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="512" y="286" width="44" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="534" y="295" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SERVICE</text>
+        <text x="600" y="314" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Service</text>
+        <text x="600" y="330" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Logic · Crypto · Enqueue</text>
+
+        <!-- 6. Module Repository -->
+        <rect x="504" y="404" width="192" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="504" y="404" width="192" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="512" y="410" width="36" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="530" y="419" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">REPO</text>
+        <text x="600" y="438" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Repository</text>
+        <text x="600" y="454" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">MongoDB · Redis Queries</text>
+
+        <!-- 7. Redis (store) -->
+        <rect x="804" y="156" width="168" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="804" y="156" width="168" height="72" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="812" y="162" width="28" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.50)" stroke-width="0.8"/>
+        <text x="826" y="171" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">KV</text>
+        <text x="888" y="192" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Redis</text>
+        <text x="888" y="210" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">rl:* · cid/rid · asynq</text>
+
+        <!-- 8. MongoDB (store) -->
+        <rect x="804" y="296" width="168" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="804" y="296" width="168" height="72" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="812" y="302" width="28" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.50)" stroke-width="0.8"/>
+        <text x="826" y="311" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DB</text>
+        <text x="888" y="332" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">MongoDB</text>
+        <text x="888" y="350" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">users · mfa · sessions</text>
+
+        <!-- 9. Email Worker (async process) -->
+        <rect x="1068" y="156" width="172" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="1068" y="156" width="172" height="72" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <rect x="1076" y="162" width="44" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.30)" stroke-width="0.8"/>
+        <text x="1098" y="171" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">WORKER</text>
+        <text x="1154" y="192" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Email Worker</text>
+        <text x="1154" y="210" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">cmd/emailworker · SMTP</text>
+
+        <!-- Legend strip (zero coral keys) -->
+        <line x1="40" y1="632" x2="1240" y2="632" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="40" y="652" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">LEGEND</text>
+
+        <rect x="40" y="672" width="14" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="60" y="680" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Middleware / layer</text>
+
+        <rect x="200" y="672" width="14" height="10" rx="2" fill="rgba(45,49,66,0.02)" stroke="#2d3142" stroke-width="1" stroke-dasharray="3,2"/>
+        <text x="220" y="680" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Rate / Auth gate</text>
+
+        <rect x="352" y="672" width="14" height="10" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="372" y="680" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Data store</text>
+
+        <rect x="472" y="672" width="14" height="10" rx="2" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+        <text x="492" y="680" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Client</text>
+
+        <rect x="568" y="672" width="14" height="10" rx="2" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="588" y="680" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Out-of-process worker</text>
+
+        <line x1="744" y1="677" x2="772" y2="677" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <text x="780" y="680" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">HTTPS ingress</text>
+
+        <line x1="896" y1="677" x2="924" y2="677" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="932" y="680" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Sync call / query</text>
+
+        <line x1="1064" y1="677" x2="1092" y2="677" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <text x="1100" y="680" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Async Asynq</text>
+      </svg>
+    </div>
+
+    <div class="footer">
+      <span>Global RL 1k/min · Route RL 50/min (5/min pwd) · Handler → Service → Repo</span>
+      <span>SOURCE · cmd/api &amp; cmd/emailworker</span>
+    </div>
+  </div>
+</body>
+</html>
