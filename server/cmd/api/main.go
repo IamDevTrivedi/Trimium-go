@@ -25,8 +25,10 @@ import (
 )
 
 const (
-	closeTimeout    = 5 * time.Second  // releasing database connections
-	shutdownTimeout = 10 * time.Second // graceful HTTP server shutdown
+	closeTimeout             = 5 * time.Second  // releasing database connections
+	shutdownTimeout          = 10 * time.Second // graceful HTTP server shutdown
+	fallbackProfilePhotoPath = "data/assets/fallback-profile-photo.webp"
+	geoIPDBPath              = "data/geoip/GeoLite2-City.mmdb"
 )
 
 func main() {
@@ -102,6 +104,27 @@ func run() error {
 
 	log.Info("Redis connection established")
 
+	// making a connection with S3 and ensuring bucket, policy, CORS, and fallback assets
+	s3Store, err := database.NewS3(ctx, database.S3Options{
+		Endpoint:                 cfg.S3Endpoint,
+		Region:                   cfg.S3Region,
+		Bucket:                   cfg.S3Bucket,
+		AccessKeyID:              cfg.AWSAccessKeyID,
+		SecretAccessKey:          cfg.AWSSecretAccessKey,
+		ForcePathStyle:           cfg.S3ForcePathStyle,
+		PublicPrefix:             cfg.S3PublicPrefix,
+		PublicBaseURL:            cfg.S3PublicBaseURL,
+		PresignExpires:           time.Duration(cfg.S3PresignExpiresSeconds) * time.Second,
+		CORSAllowedOrigins:       cfg.S3CORSAllowedOrigins,
+		FallbackProfilePhotoPath: fallbackProfilePhotoPath,
+		PingTimeout:              cfg.S3PingTimeout,
+	})
+	if err != nil {
+		return fmt.Errorf("s3 error: %w", err)
+	}
+
+	log.Info("S3 connection and bucket ready")
+
 	// task queue: the raw asynq client stays a compositional-root detail;
 	// modules receive it only behind the producer-facing queue.Queue wall
 	queueClient := asynq.NewClient(asynq.RedisClientOpt{
@@ -133,7 +156,7 @@ func run() error {
 
 	// registering middlewares
 	geo, err := middleware.NewGeoResolver(middleware.GeoResolverConfig{
-		DBPath: cfg.GeoIPDBPath,
+		DBPath: geoIPDBPath,
 	})
 	if err != nil {
 		return fmt.Errorf("failed to initialize GeoResolver: %w", err)
@@ -164,10 +187,10 @@ func run() error {
 	authGuard := middleware.AuthGuard(middleware.AuthGuardConfig{AccessTokenSecret: cfg.AccessTokenSecret, Client: redisStore.Client()})
 
 	// registering routes
-	root.Register(router, redisStore, mongoStore, taskQueue)
-	health.Register(router, redisStore, mongoStore, taskQueue)
-	auth.Register(router, authGuard, cfg.FrontendAppURL, cfg.AccessTokenSecret, cfg.MFAEncryptionKey, cfg.EmailSignOutSecret, cfg.AppEnv == "production", redisStore, mongoStore, taskQueue)
-	user.Register(router, authGuard, redisStore, mongoStore)
+	root.Register(router, redisStore, mongoStore, s3Store, taskQueue)
+	health.Register(router, redisStore, mongoStore, s3Store, taskQueue)
+	auth.Register(router, authGuard, cfg.FrontendAppURL, cfg.AccessTokenSecret, cfg.MFAEncryptionKey, cfg.EmailSignOutSecret, cfg.AppEnv == "production", redisStore, mongoStore, s3Store, taskQueue)
+	user.Register(router, authGuard, redisStore, mongoStore, s3Store)
 
 	// starting the HTTP server
 	srv := &http.Server{

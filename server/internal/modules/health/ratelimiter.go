@@ -13,9 +13,10 @@ const (
 	indexRatePerMinute = 50
 	redisRatePerMinute = 50
 	mongoRatePerMinute = 50
+	s3RatePerMinute    = 50
 )
 
-func NewRateLimiters(store *database.Redis) (indexRL, redisRL, mongoRL gin.HandlerFunc) {
+func NewRateLimiters(store *database.Redis) (indexRL, redisRL, mongoRL, s3RL gin.HandlerFunc) {
 	indexRL = middleware.RateLimiter(middleware.RateLimiterConfig{
 		Client: store.Client(),
 		Limit:  indexRatePerMinute,
@@ -43,5 +44,14 @@ func NewRateLimiters(store *database.Redis) (indexRL, redisRL, mongoRL gin.Handl
 		},
 	})
 
-	return indexRL, redisRL, mongoRL
+	s3RL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  s3RatePerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "health:s3:" + middleware.GetRequestIP(c)
+		},
+	})
+
+	return indexRL, redisRL, mongoRL, s3RL
 }

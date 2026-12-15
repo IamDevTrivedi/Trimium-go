@@ -15,7 +15,8 @@ import (
 )
 
 const (
-	editionID = "GeoLite2-City"
+	editionID   = "GeoLite2-City"
+	geoIPDBPath = "data/geoip/GeoLite2-City.mmdb"
 
 	// maxMMDBFileSize bounds how much data is extracted from the archive so a
 	// malicious or corrupted download cannot exhaust disk space.
@@ -36,10 +37,7 @@ func run() error {
 		return fmt.Errorf("MAXMIND_LICENSE_KEY environment variable is not set")
 	}
 
-	targetFile, err := targetPath()
-	if err != nil {
-		return err
-	}
+	targetFile := geoIPDBPath
 
 	q := url.Values{}
 	q.Set("edition_id", editionID)
@@ -115,21 +113,6 @@ func run() error {
 	}
 
 	return os.Rename(tmpName, targetFile)
-}
-
-// targetPath returns the operator-configured destination for the database.
-func targetPath() (string, error) {
-	raw := os.Getenv("GEOIP_DB_PATH")
-	if raw == "" {
-		return "", fmt.Errorf("GEOIP_DB_PATH environment variable is not set")
-	}
-
-	cleaned := filepath.Clean(raw)
-	if cleaned == "." || cleaned == string(filepath.Separator) {
-		return "", fmt.Errorf("invalid GEOIP_DB_PATH %q: must point to a file", raw)
-	}
-
-	return cleaned, nil
 }
 
 // sanitize strips the license key from URL errors so it never hits logs.

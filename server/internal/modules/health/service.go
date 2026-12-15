@@ -17,6 +17,7 @@ type Service interface {
 	GetAppStatus(ctx context.Context) (*StatusResponse, error)
 	GetRedisStatus(ctx context.Context) (*StatusResponse, error)
 	GetMongoStatus(ctx context.Context) (*StatusResponse, error)
+	GetS3Status(ctx context.Context) (*StatusResponse, error)
 }
 
 type service struct {
@@ -50,6 +51,16 @@ func (s *service) GetMongoStatus(ctx context.Context) (*StatusResponse, error) {
 	defer cancel()
 
 	if err := s.repo.PingMongo(ctx); err != nil {
+		return nil, err
+	}
+	return &StatusResponse{Status: "ok"}, nil
+}
+
+func (s *service) GetS3Status(ctx context.Context) (*StatusResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, pingTimeout)
+	defer cancel()
+
+	if err := s.repo.PingS3(ctx); err != nil {
 		return nil, err
 	}
 	return &StatusResponse{Status: "ok"}, nil
