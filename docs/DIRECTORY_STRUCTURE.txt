@@ -82,6 +82,8 @@
 │   │   └── geoipupdate
 │   │       └── main.go
 │   ├── data
+│   │   ├── assets
+│   │   │   └── fallback-profile-photo.webp
 │   │   └── geoip
 │   │       └── .gitkeep
 │   ├── docker-compose.dev.yml
@@ -107,7 +109,11 @@
 │       │   ├── mongo_test.go
 │       │   ├── mongoindex.go
 │       │   ├── redis.go
-│       │   └── redis_test.go
+│       │   ├── redis_test.go
+│       │   ├── s3.go
+│       │   ├── s3_test.go
+│       │   ├── s3policy.json
+│       │   └── s3setup.go
 │       ├── emailtemplates
 │       │   ├── mfa-disabled-acknowledgement.go
 │       │   ├── mfa-enabled-acknowledgement.go
@@ -210,4 +216,4 @@
 │           └── email_test.go
 └── skills-lock.json
 
-45 directories, 166 files
+46 directories, 171 files
