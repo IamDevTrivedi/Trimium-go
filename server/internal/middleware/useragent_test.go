@@ -193,3 +193,48 @@ func TestGetRequestUA_Fallbacks(t *testing.T) {
 		t.Errorf("expected empty UserAgentInfo for a non-struct value, got %+v", *got)
 	}
 }
+
+func TestGetStringRequestUA(t *testing.T) {
+	tests := []struct {
+		name string
+		ua   any
+		want string
+	}{
+		{name: "no middleware", ua: nil, want: "Unknown Device"},
+		{name: "wrong type", ua: 42, want: "Unknown Device"},
+		{name: "empty info", ua: &UserAgentInfo{}, want: "Unknown Device"},
+		{name: "nil info", ua: (*UserAgentInfo)(nil), want: "Unknown Device"},
+		{
+			name: "browser, device and os",
+			ua:   &UserAgentInfo{Browser: "Safari", Device: "iPhone", OS: "iOS"},
+			want: "Safari on iPhone (iOS)",
+		},
+		{name: "browser and os", ua: &UserAgentInfo{Browser: "Chrome", OS: "Windows"}, want: "Chrome on Windows"},
+		{name: "browser and device", ua: &UserAgentInfo{Browser: "Chrome", Device: "Pixel 8"}, want: "Chrome on Pixel 8"},
+		{name: "browser only", ua: &UserAgentInfo{Browser: "Firefox"}, want: "Firefox"},
+		{name: "device and os", ua: &UserAgentInfo{Device: "iPhone", OS: "iOS"}, want: "iPhone (iOS)"},
+		{name: "os only", ua: &UserAgentInfo{OS: "Android"}, want: "Android"},
+		{name: "device only", ua: &UserAgentInfo{Device: "Pixel 8"}, want: "Pixel 8"},
+		{name: "raw header only", ua: &UserAgentInfo{Raw: "  curl/8.5.0  "}, want: "curl/8.5.0"},
+		{name: "whitespace raw header", ua: &UserAgentInfo{Raw: "   "}, want: "Unknown Device"},
+		{name: "bot with a browser", ua: &UserAgentInfo{IsBot: true, Browser: "Googlebot"}, want: "Googlebot Bot"},
+		{
+			name: "bot without a browser",
+			ua:   &UserAgentInfo{IsBot: true, Raw: "curl/8.5.0"},
+			want: "Automated Bot",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			if tt.ua != nil {
+				c.Set(ReqUAKey, tt.ua)
+			}
+
+			if got := GetStringRequestUA(c); got != tt.want {
+				t.Errorf("expected user agent %q, got %q", tt.want, got)
+			}
+		})
+	}
+}

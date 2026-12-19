@@ -209,6 +209,28 @@ func TestLoad_S3EmptyEndpointAndFalsePathStyleAllowed(t *testing.T) {
 	}
 }
 
+func TestLoad_TrimsCORSOrigins(t *testing.T) {
+	resetConfigState()
+	setValidEnv(t)
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("CORS_ALLOWED_ORIGINS", " http://localhost:3001 , http://localhost:3000 ")
+	t.Setenv("S3_CORS_ALLOWED_ORIGINS", " http://localhost:3001 , http://localhost:3000 ")
+	chdirToTemp(t)
+
+	cfg, err := load()
+	if err != nil {
+		t.Fatalf("load() error = %v", err)
+	}
+
+	want := []string{"http://localhost:3001", "http://localhost:3000"}
+	if len(cfg.CORSAllowedOrigins) != len(want) || cfg.CORSAllowedOrigins[0] != want[0] || cfg.CORSAllowedOrigins[1] != want[1] {
+		t.Errorf("CORSAllowedOrigins = %#v, want %#v", cfg.CORSAllowedOrigins, want)
+	}
+	if len(cfg.S3CORSAllowedOrigins) != len(want) || cfg.S3CORSAllowedOrigins[0] != want[0] || cfg.S3CORSAllowedOrigins[1] != want[1] {
+		t.Errorf("S3CORSAllowedOrigins = %#v, want %#v", cfg.S3CORSAllowedOrigins, want)
+	}
+}
+
 func TestLoad_ProductionWithoutEnvFile(t *testing.T) {
 	resetConfigState()
 	setValidEnv(t)
@@ -336,9 +358,12 @@ func TestLoad_ParseErrors(t *testing.T) {
 		value string
 	}{
 		{name: "invalid int", key: "PORT", value: "not-a-number"},
+		{name: "invalid smtp port", key: "SMTP_PORT", value: "not-a-number"},
+		{name: "invalid redis port", key: "REDIS_PORT", value: "not-a-number"},
 		{name: "invalid uint", key: "MONGO_MAX_POOL_SIZE", value: "-1"},
 		{name: "invalid duration", key: "MONGO_CONNECT_TIMEOUT", value: "soon"},
 		{name: "empty required variable", key: "MONGO_DATABASE", value: ""},
+		{name: "empty aws access key id", key: "AWS_ACCESS_KEY_ID", value: ""},
 		{name: "invalid s3 bool", key: "S3_FORCE_PATH_STYLE", value: "maybe"},
 		{name: "invalid s3 presign int", key: "S3_PRESIGN_EXPIRES_SECONDS", value: "abc"},
 		{name: "empty s3 bucket", key: "S3_BUCKET", value: ""},
@@ -391,6 +416,7 @@ func TestLoad_ValidationErrors(t *testing.T) {
 		{name: "redis port too low", key: "REDIS_PORT", value: "0", wantSub: []string{"RedisPort", "min"}},
 		{name: "redis port too high", key: "REDIS_PORT", value: "65536", wantSub: []string{"RedisPort", "max"}},
 		{name: "asynq concurrency zero", key: "ASYNQ_CONCURRENCY", value: "0", wantSub: []string{"AsynqConcurrency", "min"}},
+		{name: "asynq concurrency negative", key: "ASYNQ_CONCURRENCY", value: "-1", wantSub: []string{"AsynqConcurrency", "min"}},
 		{name: "redis pool zero", key: "REDIS_POOL_SIZE", value: "0", wantSub: []string{"RedisPoolSize", "min"}},
 		{name: "redis min idle above pool", key: "REDIS_MIN_IDLE_CONNS", value: "11", wantSub: []string{"RedisMinIdleConns", "ltefield"}},
 		{name: "redis dial timeout zero", key: "REDIS_DIAL_TIMEOUT", value: "0s", wantSub: []string{"RedisDialTimeout", "gt"}},
@@ -399,13 +425,19 @@ func TestLoad_ValidationErrors(t *testing.T) {
 		{name: "redis ping timeout zero", key: "REDIS_PING_TIMEOUT", value: "0s", wantSub: []string{"RedisPingTimeout", "gt"}},
 		// REDIS_DB upper-bound: validate:"min=0,max=15" — 16 must be rejected.
 		{name: "redis db too high", key: "REDIS_DB", value: "16", wantSub: []string{"RedisDB", "max"}},
+		{name: "redis db negative", key: "REDIS_DB", value: "-1", wantSub: []string{"RedisDB", "min"}},
 		{name: "invalid s3 endpoint", key: "S3_ENDPOINT", value: "not-a-url", wantSub: []string{"S3Endpoint", "http_url"}},
 		{name: "invalid s3 public base url", key: "S3_PUBLIC_BASE_URL", value: "ftp://example.com", wantSub: []string{"S3PublicBaseURL", "http_url"}},
 		{name: "s3 presign expires zero", key: "S3_PRESIGN_EXPIRES_SECONDS", value: "0", wantSub: []string{"S3PresignExpiresSeconds", "min"}},
 		{name: "empty cors allowed origins", key: "CORS_ALLOWED_ORIGINS", value: "", wantSub: []string{"CORS_ALLOWED_ORIGINS"}},
 		{name: "invalid cors allowed origin", key: "CORS_ALLOWED_ORIGINS", value: "http://localhost:3001,not-a-url", wantSub: []string{"CORSAllowedOrigins", "http_url"}},
 		{name: "blank cors allowed origin entry", key: "CORS_ALLOWED_ORIGINS", value: "http://localhost:3001, ", wantSub: []string{"CORSAllowedOrigins", "http_url"}},
+		{name: "access token secret too short", key: "ACCESS_TOKEN_SECRET", value: "short-access-token-secret", wantSub: []string{"AccessTokenSecret", "min"}},
+		{name: "mfa encryption key too short", key: "MFA_ENCRYPTION_KEY", value: "short-mfa-encryption-key", wantSub: []string{"MFAEncryptionKey", "min"}},
+		{name: "email signout secret too short", key: "EMAIL_SIGNOUT_SECRET", value: "short-signout-secret", wantSub: []string{"EmailSignOutSecret", "min"}},
+		{name: "email signout secret equals access token secret", key: "EMAIL_SIGNOUT_SECRET", value: "access-token-secret-for-config-tests", wantSub: []string{"EmailSignOutSecret", "nefield"}},
 		{name: "invalid s3 cors origin", key: "S3_CORS_ALLOWED_ORIGINS", value: "http://localhost:3001,http://localhost:3000.", wantSub: []string{"S3CORSAllowedOrigins", "http_url"}},
+		{name: "empty s3 cors origin", key: "S3_CORS_ALLOWED_ORIGINS", value: "http://localhost:3001,", wantSub: []string{"S3CORSAllowedOrigins", "http_url"}},
 		{name: "s3 ping timeout zero", key: "S3_PING_TIMEOUT", value: "0s", wantSub: []string{"S3PingTimeout", "gt"}},
 	}
 
