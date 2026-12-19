@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/hibiken/asynq"
 
@@ -13,14 +14,18 @@ import (
 )
 
 func main() {
-	cfg, err := config.Get()
-
-	if err != nil {
-		fmt.Printf("config error: %v", err)
-		return
-	}
-
 	log := logger.Get()
+	if err := run(); err != nil {
+		log.Error(fmt.Sprintf("Application error: %v", err))
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	cfg, err := config.Get()
+	if err != nil {
+		return fmt.Errorf("config error: %w", err)
+	}
 
 	mailClient, err := mailer.New(mailer.Options{
 		Host:     cfg.SMTPHost,
@@ -30,8 +35,7 @@ func main() {
 		TLS:      mailer.TLSOpportunistic,
 	})
 	if err != nil {
-		log.Error(fmt.Sprintf("mailer init error: %v", err))
-		return
+		return fmt.Errorf("mailer init error: %w", err)
 	}
 
 	emailWorker := workers.NewEmailWorker(cfg.FromEmail, mailClient)
@@ -54,6 +58,8 @@ func main() {
 	mux.HandleFunc(tasks.TypeEmailSend, emailWorker.HandleEmailSend)
 
 	if err := server.Run(mux); err != nil {
-		log.Error(fmt.Sprintf("could not run asynq server: %v", err))
+		return fmt.Errorf("could not run asynq server: %w", err)
 	}
+
+	return nil
 }
