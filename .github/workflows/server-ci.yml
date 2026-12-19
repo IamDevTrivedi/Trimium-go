@@ -20,11 +20,14 @@ defaults:
     working-directory: server
 
 jobs:
+  # ---------------------------------------------------------------------------
+  # Wave 1 — Fast Gate (runs immediately in parallel)
+  # ---------------------------------------------------------------------------
   quality:
     name: Quality (mod, fmt, lint, vet)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -62,11 +65,51 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+  build:
+    name: Build (binaries + test tags)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: Build all packages
+        run: go build ./...
+
+      - name: Build API and worker binaries
+        run: |
+          mkdir -p bin
+          go build -o bin/api ./cmd/api
+          go build -o bin/emailworker ./cmd/emailworker
+
+      - name: Compile integration and e2e test suites
+        run: |
+          go test -tags=integration -run='^$' ./...
+          E2E_API_BIN="$PWD/bin/api" E2E_EMAILWORKER_BIN="$PWD/bin/emailworker" go test -tags=e2e -run='^$' ./e2e/...
+
+      - name: Upload server binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-binaries
+          path: |
+            server/bin/api
+            server/bin/emailworker
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
   test-unit:
     name: Test (unit)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -84,7 +127,7 @@ jobs:
     name: Test (coverage)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -115,25 +158,7 @@ jobs:
           retention-days: 7
           overwrite: true
 
-  build:
-    name: Build (ubuntu)
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
-
-      - name: Build all packages
-        run: go build ./...
-
-  govulncheck:
+  security:
     name: Security (govulncheck)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -150,10 +175,214 @@ jobs:
       - name: Scan for vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 
+  # ---------------------------------------------------------------------------
+  # Wave 2 — Deep & Stateful (runs in parallel once build + test-unit pass)
+  # ---------------------------------------------------------------------------
+  test-integration:
+    name: Test (integration)
+    needs: [build, test-unit]
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: Start test service stack
+        run: docker compose -f docker-compose.test.yml up -d --wait
+
+      - name: Run integration tests
+        run: go test -tags=integration -race -count=1 -p 1 -v ./...
+
+      - name: Collect container logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.test.yml logs --no-color > integration-services.log || true
+
+      - name: Upload integration logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: integration-logs
+          path: server/integration-services.log
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
+      - name: Stop test service stack
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v --remove-orphans
+
+  test-e2e:
+    name: Test (e2e)
+    needs: [build, test-unit]
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: Download server binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: server-binaries
+          path: server/bin
+
+      - name: Make server binaries executable
+        run: chmod +x bin/api bin/emailworker
+
+      - name: Start test service stack
+        run: docker compose -f docker-compose.test.yml up -d --wait
+
+      - name: Run end-to-end journeys
+        run: |
+          E2E_API_BIN="$PWD/bin/api" \
+          E2E_EMAILWORKER_BIN="$PWD/bin/emailworker" \
+          go test -tags=e2e -race -count=1 -v ./e2e/...
+
+      - name: Collect container logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.test.yml logs --no-color > e2e-services.log || true
+
+      - name: Upload e2e logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-logs
+          path: server/e2e-services.log
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
+      - name: Stop test service stack
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v --remove-orphans
+
+  test-fuzz:
+    name: Test (fuzz)
+    needs: [build, test-unit]
+    if: >-
+      !cancelled() && (
+        github.event_name == 'schedule' ||
+        (needs.build.result == 'success' && needs.test-unit.result == 'success')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: Run full fuzz suite
+        env:
+          FUZZ_TIME: 1m
+        run: |
+          targets=(
+            "./internal/crypto:FuzzDecryptSecret"
+            "./internal/crypto:FuzzAESRoundTrip"
+            "./internal/crypto:FuzzVerifyAccessToken"
+            "./internal/crypto:FuzzVerifyTOTP"
+            "./internal/crypto:FuzzVerifyPassword"
+            "./internal/validation:FuzzValidators"
+            "./internal/pagination:FuzzPagination"
+            "./internal/request:FuzzBindJSON"
+            "./internal/emailtemplates:FuzzEmailTemplatesEscape"
+            "./internal/middleware:FuzzUserAgentAndIP"
+            "./internal/tasks:FuzzParseEmailPayload"
+          )
+          for entry in "${targets[@]}"; do
+            pkg="${entry%%:*}"
+            fn="${entry##*:}"
+            echo "::group::Fuzz ${pkg} :: ${fn} (${FUZZ_TIME})"
+            go test "$pkg" -run='^$' -fuzz="^${fn}$" -fuzztime="${FUZZ_TIME}"
+            echo "::endgroup::"
+          done
+
+      - name: Upload fuzz crashers on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-crashers
+          path: server/**/testdata/fuzz/**
+          if-no-files-found: ignore
+          retention-days: 14
+          overwrite: true
+
+  test-bench:
+    name: Test (benchmark)
+    needs: [build, test-unit]
+    if: >-
+      !cancelled() && (
+        github.event_name == 'schedule' ||
+        (needs.build.result == 'success' && needs.test-unit.result == 'success')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: Run benchmarks
+        shell: bash
+        run: go test -run='^$' -bench=. -benchmem -count=5 -benchtime=1s ./... | tee bench.txt
+
+      - name: Publish benchmark summary
+        run: |
+          {
+            echo "## Benchmarks"
+            echo '```text'
+            cat bench.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@v7
+        with:
+          name: bench-report
+          path: server/bench.txt
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
+  # ---------------------------------------------------------------------------
+  # Wave 3 — Aggregator Gate
+  # ---------------------------------------------------------------------------
   ci:
     name: CI
     if: always()
-    needs: [quality, test-unit, test-coverage, build, govulncheck]
+    needs:
+      - quality
+      - build
+      - test-unit
+      - test-coverage
+      - security
+      - test-integration
+      - test-e2e
+      - test-fuzz
+      - test-bench
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
