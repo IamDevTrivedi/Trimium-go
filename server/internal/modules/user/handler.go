@@ -6,9 +6,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"server/internal/middleware"
-	"server/internal/response"
-	"server/internal/validation"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/middleware"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/request"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/response"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/validation"
 )
 
 type Handler interface {
@@ -49,8 +50,7 @@ func (h *handler) HandleGetProfile(c *gin.Context) {
 
 func (h *handler) HandleUpdateProfile(c *gin.Context) {
 	var req updateProfileRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 

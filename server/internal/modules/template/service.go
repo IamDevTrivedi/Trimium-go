@@ -1,6 +1,6 @@
 package template
 
-import "server/internal/queue"
+import "github.com/IamDevTrivedi/Trimium-go/server/internal/queue"
 
 type Service interface {
 }

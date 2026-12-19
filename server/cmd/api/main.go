@@ -13,20 +13,21 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/hibiken/asynq"
 
-	"server/internal/config"
-	"server/internal/database"
-	"server/internal/logger"
-	"server/internal/middleware"
-	"server/internal/modules/auth"
-	"server/internal/modules/health"
-	"server/internal/modules/root"
-	"server/internal/modules/user"
-	"server/internal/queue"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/config"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/database"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/logger"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/middleware"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/modules/auth"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/modules/health"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/modules/root"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/modules/user"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/queue"
 )
 
 const (
 	closeTimeout             = 5 * time.Second  // releasing database connections
 	shutdownTimeout          = 10 * time.Second // graceful HTTP server shutdown
+	globalRateLimitPerMinute = 300
 	fallbackProfilePhotoPath = "data/assets/fallback-profile-photo.webp"
 	geoIPDBPath              = "data/geoip/GeoLite2-City.mmdb"
 )
@@ -172,14 +173,19 @@ func run() error {
 		middleware.RequestID(),
 		middleware.RequestIP(),
 		middleware.RequestLogger(),
+		middleware.CORS(middleware.CORSConfig{
+			AllowedOrigins: cfg.CORSAllowedOrigins,
+		}),
 		middleware.RequestUserAgent(),
 		middleware.RequestGeo(geo),
 		middleware.RateLimiter(
 			middleware.RateLimiterConfig{
 				Client: redisStore.Client(),
-				Limit:  1000,
+				Limit:  globalRateLimitPerMinute,
 				Window: time.Minute,
-				KeyGen: middleware.GetRequestIP,
+				KeyGen: func(c *gin.Context) string {
+					return "global:" + middleware.GetRequestIP(c)
+				},
 			},
 		),
 	)

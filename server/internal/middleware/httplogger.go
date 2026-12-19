@@ -7,7 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"server/internal/logger"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/logger"
 )
 
 // RequestLogger returns a Gin middleware that emits one structured JSON log

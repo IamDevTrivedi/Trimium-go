@@ -3,17 +3,17 @@ package health
 import (
 	"time"
 
-	"server/internal/database"
-	"server/internal/middleware"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/database"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/middleware"
 
 	"github.com/gin-gonic/gin"
 )
 
 const (
-	indexRatePerMinute = 50
-	redisRatePerMinute = 50
-	mongoRatePerMinute = 50
-	s3RatePerMinute    = 50
+	indexRatePerMinute = 120
+	redisRatePerMinute = 30
+	mongoRatePerMinute = 30
+	s3RatePerMinute    = 20
 )
 
 func NewRateLimiters(store *database.Redis) (indexRL, redisRL, mongoRL, s3RL gin.HandlerFunc) {

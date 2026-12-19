@@ -1,6 +1,6 @@
 package root
 
-import "server/internal/database"
+import "github.com/IamDevTrivedi/Trimium-go/server/internal/database"
 
 type Repository interface{}
 

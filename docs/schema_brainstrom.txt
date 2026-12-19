@@ -1,50 +1,68 @@
 ---
-Table: users
+Collection: users
 ---
 _id            ObjectId   (PK)
-first_name     string     (non-empty)
-last_name      string     (non-empty)
-email          string     (lowercased, trimmed, regex-validated; UNIQUE index email_1, ensured at API start)
-username       string     (lowercased + "_" + num; UNIQUE index username_1, ensured at API start)
-password_hash  string     (argon2id; salt and params embedded)
-created_at     int        (epoch ms)
-updated_at     int        (epoch ms; set on every write)
+first_name     string     (1-50 chars; letters, marks, spaces, hyphens, apostrophes; at least one letter; no leading/trailing space)
+last_name      string     (same rules as first_name)
+email          string     (plain ASCII, lowercase, no "+" alias, net/mail-validated; UNIQUE index email_1, ensured at API start)
+username       string     (3-30 chars; ASCII letters, digits, underscores; case-sensitive; UNIQUE index username_1, ensured at API start)
+password_hash  string     (argon2id; time=1, memory=64 MiB, threads=4, key=32 B, salt=16 B; salt and params embedded)
+created_at     int64      (epoch ms)
+updated_at     int64      (epoch ms; set on create, password change/reset, and profile update)
 
 
 ---
-Table: mfa
+Collection: mfa
 ---
 _id                ObjectId   (PK)
 user_id            ObjectId   (-> users._id; UNIQUE index user_id_1, ensured at API start)
-device_name        string     (user label, e.g. "Pixel 8 Authenticator")
-encrypted_secret   string     (TOTP secret, AES-256-GCM; key held in KMS/env, never in DB)
-created_at         int        (epoch ms)
-verified_at        int        (epoch ms; 0 until the setup is completed with a TOTP code)
-recovery_codes     array      (SHA-256 hex of each of the 8 recovery codes, shown once in clear when MFA is enabled; no "used" marker: a recovery code is spent by deleting the document, which turns MFA off and takes the secret and the other codes with it)
+device_name        string     (1-50 chars; no leading/trailing space, e.g. "Pixel 8 Authenticator")
+encrypted_secret   string     (TOTP secret, AES-256-GCM; key held in MFA_ENCRYPTION_KEY env, never in DB)
+created_at         int64      (epoch ms; unverified setup expires after 10m)
+verified_at        int64      (epoch ms; 0 until setup is completed with a 6-digit TOTP code)
+recovery_codes     array      (SHA-256 hex of each of the 8 10-char recovery codes; [] until verified; shown once in clear when MFA is enabled; not decoded into mfaDocument; no "used" marker: a recovery code is spent by deleting the document, which turns MFA off and removes the secret and the other codes with it)
 
 
 ---
-Table: sessions
+Collection: sessions
 ---
-_id              ObjectId   (the "sid"; PK)
-user_id          ObjectId   (-> users._id; compound index user_id_1_revoked_at_1 on {user_id: 1, revoked_at: 1}, ensured at API start)
-useragent        string     (readble UA)
-ip               string     (login IP)
-geolocation      string     (e.g. "IN, Mumbai"; derived from IP at login)
-abs_expiry       int        (hard cap, epoch ms; refresh fails after this)
-created_at       int        (login time, epoch ms)
-last_active_at   int        (updated on each successful refresh)
-revoked_at       int|null   (epoch ms; null while alive)
-revoked_reason   string|null    (logout | user_revoked | reuse_detected | password_change | evicted; empty while alive)
+_id              ObjectId      (the "sid"; PK)
+user_id          ObjectId      (-> users._id; compound index user_id_1_revoked_at_1 on {user_id: 1, revoked_at: 1}, ensured at API start)
+useragent        string        (readable UA)
+ip               string        (login IP)
+geolocation      string        ("City, Region, CountryName" — Country code fallback, omits Region when equal to City, or "Unknown Location"; derived from IP at login via GeoLite2)
+abs_expiry       int64         (hard cap, epoch ms = created_at + 30d; refresh fails after this)
+created_at       int64         (login time, epoch ms)
+last_active_at   int64         (epoch ms; initialized at login, updated on each successful refresh)
+revoked_at       int64|null    (epoch ms; null while alive)
+revoked_reason   string|null   (logout | user_revoked | reuse_detected | password_change; null while alive)
 
 
 ---
-Table: refresh_tokens
+Collection: refresh_tokens
 ---
 _id            ObjectId        (PK)
 session_id     ObjectId        (-> sessions._id; not indexed)
-token_hash     string          (SHA-256 hex of raw token; UNIQUE index token_hash_1, ensured at API start)
-created_at     int             (epoch ms)
-expires_at     int             (min(created_at + TOKEN_TTL, session.abs_expiry); no TTL index yet — epoch ms number, not BSON Date)
-used_at        int|null        (null = live token; non-null = spent)
+token_hash     string          (SHA-256 hex of raw 32-byte token; UNIQUE index token_hash_1, ensured at API start)
+created_at     int64           (epoch ms)
+expires_at     int64           (min(created_at + 7d, session.abs_expiry); no TTL index yet — epoch ms number, not BSON Date)
+used_at        int64|null      (null = live token; non-null = spent, epoch ms)
 replaced_by    ObjectId|null   (successor token; audit only)
+
+
+---
+Redis keys (ephemeral)
+---
+signup:cid:NON_VERIFIED:<cid>    JSON {email, IP, UA}   (TTL 5m; pending signup email verification)
+signup:cid:VERIFIED:<cid>        JSON {email, IP, UA}   (TTL 10m; verified signup awaiting account creation)
+reset:rid:NON_VERIFIED:<rid>     JSON {email, IP, UA}   (TTL 5m; pending password-reset verification)
+reset:rid:VERIFIED:<rid>         JSON {email, IP, UA}   (TTL 10m; verified reset awaiting completion)
+reset:email:cooldown:<email>     "1"                    (TTL 1m; SET NX cooldown between reset emails)
+session:revoked:<sid>            "1"                    (TTL 15m = access token expiry; checked by AuthGuard)
+rl:<key>                         counter                (per-route and global rate limiters)
+
+
+---
+S3 objects
+---
+<S3_PUBLIC_PREFIX>fallback-profile-photo   image/webp   (ensured at API start from data/assets/fallback-profile-photo.webp)

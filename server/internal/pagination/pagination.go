@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"server/internal/validation"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/validation"
 )
 
 // Metadata describes one page of a list.

@@ -5,37 +5,37 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"server/internal/database"
-	"server/internal/middleware"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/database"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/middleware"
 )
 
 const (
-	signUpInitRateLimitPerMinute                 = 50
-	signUpVerifyRateLimitPerMinute               = 50
-	signUpCreateRateLimitPerMinute               = 50
-	signUpUsernameAvailabilityRateLimitPerMinute = 50
+	signUpInitRateLimitPerMinute                 = 5
+	signUpVerifyRateLimitPerMinute               = 10
+	signUpCreateRateLimitPerMinute               = 5
+	signUpUsernameAvailabilityRateLimitPerMinute = 30
 
-	signInRateLimitPerMinute        = 50
-	signInWithMFARateLimitPerMinute = 50
+	signInRateLimitPerMinute        = 10
+	signInWithMFARateLimitPerMinute = 5
 
-	refreshRateLimitPerMinute = 50
+	refreshRateLimitPerMinute = 30
 
-	signOutMeRateLimitPerMinute      = 50
-	signOutSessionRateLimitPerMinute = 50
-	signOutOthersRateLimitPerMinute  = 50
+	signOutMeRateLimitPerMinute      = 20
+	signOutSessionRateLimitPerMinute = 20
+	signOutOthersRateLimitPerMinute  = 10
 	changePasswordRateLimitPerMinute = 5
-	signOutEmailRateLimitPerMinute   = 50
+	signOutEmailRateLimitPerMinute   = 10
 
-	sessionsRateLimitPerMinute = 50
+	sessionsRateLimitPerMinute = 60
 
-	mfaInitRateLimitPerMinute   = 50
-	mfaVerifyRateLimitPerMinute = 50
-	mfaOffRateLimitPerMinute    = 50
-	mfaForgotRateLimitPerMinute = 50
+	mfaInitRateLimitPerMinute   = 5
+	mfaVerifyRateLimitPerMinute = 5
+	mfaOffRateLimitPerMinute    = 5
+	mfaForgotRateLimitPerMinute = 5
 
-	resetPasswordInitRateLimitPerMinute     = 50
-	resetPasswordVerifyRateLimitPerMinute   = 50
-	resetPasswordCompleteRateLimitPerMinute = 50
+	resetPasswordInitRateLimitPerMinute     = 5
+	resetPasswordVerifyRateLimitPerMinute   = 10
+	resetPasswordCompleteRateLimitPerMinute = 5
 )
 
 func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, signOutMeRL, signOutSessionRL, signOutEmailRL, signOutOthersRL, sessionsRL, changePasswordRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL gin.HandlerFunc) {

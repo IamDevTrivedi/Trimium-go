@@ -37,7 +37,7 @@ docs {
   - **Method:** `GET`
   - **Endpoint:** `/api/v1/healthz/redis`
   - **Authentication:** None
-  - **Rate Limit:** 50 requests/minute per IP (Key: `health:redis:<ip>`)
+  - **Rate Limit:** 30 requests/minute per IP (Key: `health:redis:<ip>`)
   
   ## Responses
   - **200 OK:** Redis is reachable and responding to PING.

@@ -52,7 +52,7 @@ docs {
   - **Method:** `POST`
   - **Endpoint:** `/api/v1/auth/mfa/init`
   - **Authentication:** `Authorization: Bearer <access token>` from `Signin` or `Refresh`
-  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:mfa:init:<ip>`)
+  - **Rate Limit:** 5 requests/minute per IP (Key: `auth:mfa:init:<ip>`)
   
   ## Request Body
   | Field | Type | Required | Description |

@@ -62,8 +62,8 @@ jobs:
       - name: Vet
         run: go vet ./...
 
-  test-race:
-    name: Test (race)
+  test-unit:
+    name: Test (unit)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -77,7 +77,7 @@ jobs:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
 
-      - name: Run race tests
+      - name: Run unit tests
         run: go test ./... -race -count=1
 
   test-coverage:
@@ -153,7 +153,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [quality, test-race, test-coverage, build, govulncheck]
+    needs: [quality, test-unit, test-coverage, build, govulncheck]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:

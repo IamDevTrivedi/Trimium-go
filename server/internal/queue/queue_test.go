@@ -7,7 +7,7 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/hibiken/asynq"
 
-	"server/internal/tasks"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/tasks"
 )
 
 func TestNew(t *testing.T) {

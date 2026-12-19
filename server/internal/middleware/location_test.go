@@ -185,3 +185,52 @@ func TestGeoInfo_ZeroValue(t *testing.T) {
 		t.Errorf("expected zero coordinates, got lat=%f lon=%f", info.Latitude, info.Longitude)
 	}
 }
+
+func TestGetStringRequestLocation(t *testing.T) {
+	tests := []struct {
+		name string
+		geo  any
+		want string
+	}{
+		{name: "no middleware", geo: nil, want: "Unknown Location"},
+		{name: "wrong type", geo: 42, want: "Unknown Location"},
+		{name: "empty info", geo: &GeoInfo{}, want: "Unknown Location"},
+		{name: "nil info", geo: (*GeoInfo)(nil), want: "Unknown Location"},
+		{
+			name: "city, region and country name",
+			geo:  &GeoInfo{City: "San Francisco", Region: "California", CountryName: "United States", Country: "US"},
+			want: "San Francisco, California, United States",
+		},
+		{
+			name: "region equal to the city is not repeated",
+			geo:  &GeoInfo{City: "New York", Region: "New York", CountryName: "United States"},
+			want: "New York, United States",
+		},
+		{
+			name: "country code when the name is missing",
+			geo:  &GeoInfo{City: "Paris", Region: "Ile-de-France", Country: "FR"},
+			want: "Paris, Ile-de-France, FR",
+		},
+		{
+			name: "region without a city",
+			geo:  &GeoInfo{Region: "California", CountryName: "United States"},
+			want: "California, United States",
+		},
+		{name: "country name only", geo: &GeoInfo{CountryName: "Germany", Country: "DE"}, want: "Germany"},
+		{name: "country code only", geo: &GeoInfo{Country: "IN"}, want: "IN"},
+		{name: "city only", geo: &GeoInfo{City: "Tokyo"}, want: "Tokyo"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			if tt.geo != nil {
+				c.Set(ReqGeoKey, tt.geo)
+			}
+
+			if got := GetStringRequestLocation(c); got != tt.want {
+				t.Errorf("expected location %q, got %q", tt.want, got)
+			}
+		})
+	}
+}

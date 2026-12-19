@@ -17,7 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 
-	"server/internal/response"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/response"
 )
 
 func newRateLimiterRedis(t *testing.T) (*redis.Client, *miniredis.Miniredis) {

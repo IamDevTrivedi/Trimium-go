@@ -41,7 +41,7 @@ docs {
   - **Method:** `GET`
   - **Endpoint:** `/api/v1/auth/sessions`
   - **Authentication:** `Authorization: Bearer <access token>` from `Signin`, `Signin With MFA` or `Refresh`
-  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:sessions:<ip>`)
+  - **Rate Limit:** 60 requests/minute per IP (Key: `auth:sessions:<ip>`)
   
   ```http
   GET /api/v1/auth/sessions?page=1&limit=10

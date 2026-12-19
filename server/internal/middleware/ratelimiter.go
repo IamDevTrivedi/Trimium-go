@@ -8,8 +8,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 
-	"server/internal/logger"
-	"server/internal/response"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/logger"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/response"
 )
 
 const rateLimitKeyPrefix = "rl"

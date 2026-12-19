@@ -91,7 +91,7 @@ services:
         condition: service_healthy
 
   asynqmon:
-    image: hibiken/asynqmon:latest
+    image: hibiken/asynqmon:0.7.2
     restart: unless-stopped
     ports:
       - "5007:5007"
@@ -104,7 +104,7 @@ services:
         condition: service_healthy
 
   seaweedfs:
-    image: chrislusf/seaweedfs:latest
+    image: chrislusf/seaweedfs:4.58
     restart: unless-stopped
     ports:
       - "5008:8333"  # S3 Endpoint

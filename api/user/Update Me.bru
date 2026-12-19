@@ -50,7 +50,7 @@ docs {
   - **Method:** `PATCH`
   - **Endpoint:** `/api/v1/user/me`
   - **Authentication:** `Authorization: Bearer <access token>` from `Signin` or `Refresh`
-  - **Rate Limit:** 50 requests/minute per IP (Key: `user:me:update:<ip>`)
+  - **Rate Limit:** 10 requests/minute per IP (Key: `user:me:update:<ip>`)
   
   ## Request Body
   All three fields are required. Each one must pass its rule, also when it did not change.

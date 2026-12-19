@@ -5,12 +5,12 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"server/internal/database"
-	"server/internal/middleware"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/database"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/middleware"
 )
 
-const meRateLimitPerMinute = 50
-const updateMeRateLimitPerMinute = 50
+const meRateLimitPerMinute = 60
+const updateMeRateLimitPerMinute = 10
 
 func NewRateLimiters(store *database.Redis) (meRL, updateMeRL gin.HandlerFunc) {
 	meRL = middleware.RateLimiter(middleware.RateLimiterConfig{
