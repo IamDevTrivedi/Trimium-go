@@ -271,12 +271,13 @@ func (b *syncBuffer) String() string {
 }
 
 type managedProc struct {
-	name   string
-	cmd    *exec.Cmd
-	cancel context.CancelFunc
-	stdout *syncBuffer
-	stderr *syncBuffer
-	done   chan error
+	name    string
+	cmd     *exec.Cmd
+	cancel  context.CancelFunc
+	stdout  *syncBuffer
+	stderr  *syncBuffer
+	exited  chan struct{}
+	exitErr error
 }
 
 func startProcess(t *testing.T, name, binPath, workDir string, env []string) *managedProc {
@@ -302,10 +303,11 @@ func startProcess(t *testing.T, name, binPath, workDir string, env []string) *ma
 		cancel: cancel,
 		stdout: stdout,
 		stderr: stderr,
-		done:   make(chan error, 1),
+		exited: make(chan struct{}),
 	}
 	go func() {
-		p.done <- cmd.Wait()
+		p.exitErr = cmd.Wait()
+		close(p.exited)
 	}()
 	return p
 }
@@ -316,10 +318,10 @@ func (p *managedProc) stop() {
 	}
 	_ = p.cmd.Process.Signal(syscall.SIGTERM)
 	select {
-	case <-p.done:
+	case <-p.exited:
 	case <-time.After(8 * time.Second):
 		p.cancel()
-		<-p.done
+		<-p.exited
 	}
 	p.cancel()
 }
@@ -497,10 +499,10 @@ func (e *testEnv) waitReady(t *testing.T) {
 
 	for time.Now().Before(deadline) {
 		select {
-		case err := <-e.apiProc.done:
-			t.Fatalf("e2e: api exited prematurely (%v)\n%s", err, e.apiProc.logs())
-		case err := <-e.wrkProc.done:
-			t.Fatalf("e2e: emailworker exited prematurely (%v)\n%s", err, e.wrkProc.logs())
+		case <-e.apiProc.exited:
+			t.Fatalf("e2e: api exited prematurely (%v)\n%s", e.apiProc.exitErr, e.apiProc.logs())
+		case <-e.wrkProc.exited:
+			t.Fatalf("e2e: emailworker exited prematurely (%v)\n%s", e.wrkProc.exitErr, e.wrkProc.logs())
 		default:
 		}
 

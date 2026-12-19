@@ -195,6 +195,7 @@ func TestLoad_S3EmptyEndpointAndFalsePathStyleAllowed(t *testing.T) {
 	t.Setenv("APP_ENV", "production")
 	t.Setenv("S3_ENDPOINT", "")
 	t.Setenv("S3_FORCE_PATH_STYLE", "false")
+	unsetEnv(t, "GEOIP_DB_PATH")
 	chdirToTemp(t)
 
 	cfg, err := load()

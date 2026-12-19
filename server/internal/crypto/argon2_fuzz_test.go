@@ -24,6 +24,8 @@ func FuzzVerifyPassword(f *testing.F) {
 	f.Add("correct", "$argon2id$v=19$m=65536,t=1,p=0$"+salt+"$"+digest)
 	f.Add("correct", "$argon2id$v=19$m=0,t=1,p=4$"+salt+"$"+digest)
 	f.Add("correct", fmt.Sprintf("$argon2id$v=19$m=%d,t=1,p=4$%s$%s", maxArgonMemory+1, salt, digest))
+	f.Add("correct", fmt.Sprintf("$argon2id$v=19$m=65536,t=%d,p=4$%s$%s", maxArgonTime+1, salt, digest))
+	f.Add("correct", fmt.Sprintf("$argon2id$v=19$m=65536,t=1,p=%d$%s$%s", maxArgonThreads+1, salt, digest))
 	f.Add("correct", "$argon2id$v=19$m=65536,t=1,p=4$"+salt+"$")
 	f.Add("", "$argon2id$v=19$m=8,t=1,p=1$$"+digest)
 

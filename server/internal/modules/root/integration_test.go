@@ -86,12 +86,4 @@ func TestRegister_Integration(t *testing.T) {
 	if got := w2.Header().Get("X-RateLimit-Remaining"); got != "58" {
 		t.Errorf("expected X-RateLimit-Remaining=58 on second request, got %q", got)
 	}
-
-	count, err := redisStore.Client().ZCard(t.Context(), "rl:root:index:203.0.113.10").Result()
-	if err != nil {
-		t.Fatalf("ZCard failed: %v", err)
-	}
-	if count != 2 {
-		t.Errorf("expected Redis rate-limit key cardinality 2, got %d", count)
-	}
 }

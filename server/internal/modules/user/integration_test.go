@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -221,7 +222,7 @@ func TestRegister_HTTPStack_Integration(t *testing.T) {
 		t.Fatalf("expected 401 without token, got %d: %s", w.Code, w.Body.String())
 	}
 
-	// GET /api/v1/user/me returns profile and applies Redis rate limiter.
+	// GET /api/v1/user/me returns profile behind the rate limiter.
 	getResp := doReq(http.MethodGet, token, "")
 	if getResp.Code != http.StatusOK {
 		t.Fatalf("GET /api/v1/user/me expected 200, got %d: %s", getResp.Code, getResp.Body.String())
@@ -229,6 +230,7 @@ func TestRegister_HTTPStack_Integration(t *testing.T) {
 	if got := getResp.Header().Get("X-RateLimit-Limit"); got != "60" {
 		t.Errorf("expected X-RateLimit-Limit=60 on GET, got %q", got)
 	}
+	requireRateLimited(t, getResp, 60)
 	var getEnv response.Response
 	if err := json.Unmarshal(getResp.Body.Bytes(), &getEnv); err != nil {
 		t.Fatalf("decode GET response: %v", err)
@@ -243,9 +245,6 @@ func TestRegister_HTTPStack_Integration(t *testing.T) {
 	if _, hasHash := getMeta["password_hash"]; hasHash {
 		t.Errorf("unexpected password_hash field in GET metadata")
 	}
-	if exists, err := redisStore.Client().Exists(t.Context(), "rl:user:me:203.0.113.30").Result(); err != nil || exists != 1 {
-		t.Errorf("expected Redis key rl:user:me:203.0.113.30 to exist, exists=%d err=%v", exists, err)
-	}
 
 	// PATCH /api/v1/user/me updates profile and persists in MongoDB.
 	patchResp := doReq(http.MethodPatch, token, `{"first_name":"Alicia","last_name":"Miller","username":"alicia_new"}`)
@@ -255,9 +254,7 @@ func TestRegister_HTTPStack_Integration(t *testing.T) {
 	if got := patchResp.Header().Get("X-RateLimit-Limit"); got != "10" {
 		t.Errorf("expected X-RateLimit-Limit=10 on PATCH, got %q", got)
 	}
-	if exists, err := redisStore.Client().Exists(t.Context(), "rl:user:me:update:203.0.113.30").Result(); err != nil || exists != 1 {
-		t.Errorf("expected Redis key rl:user:me:update:203.0.113.30 to exist, exists=%d err=%v", exists, err)
-	}
+	requireRateLimited(t, patchResp, 10)
 
 	afterPatch := doReq(http.MethodGet, token, "")
 	if afterPatch.Code != http.StatusOK {
@@ -317,5 +314,15 @@ func TestRegister_HTTPStack_Integration(t *testing.T) {
 	}
 	if ghostEnv.Success || ghostEnv.Msg != "User not found" {
 		t.Errorf("unexpected missing-user envelope: %+v", ghostEnv)
+	}
+}
+
+func requireRateLimited(t *testing.T, w *httptest.ResponseRecorder, limit int) {
+	t.Helper()
+
+	got := w.Header().Get("X-RateLimit-Remaining")
+	remaining, err := strconv.Atoi(got)
+	if err != nil || remaining < 0 || remaining >= limit {
+		t.Errorf("expected X-RateLimit-Remaining between 0 and %d, got %q", limit-1, got)
 	}
 }

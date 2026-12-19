@@ -92,7 +92,7 @@ jobs:
       - name: Compile integration and e2e test suites
         run: |
           go test -tags=integration -run='^$' ./...
-          go test -tags=e2e -run='^$' ./e2e/...
+          E2E_API_BIN="$PWD/bin/api" E2E_EMAILWORKER_BIN="$PWD/bin/emailworker" go test -tags=e2e -run='^$' ./e2e/...
 
       - name: Upload server binaries
         uses: actions/upload-artifact@v7
@@ -346,6 +346,7 @@ jobs:
           cache-dependency-path: server/go.sum
 
       - name: Run benchmarks
+        shell: bash
         run: go test -run='^$' -bench=. -benchmem -count=5 -benchtime=1s ./... | tee bench.txt
 
       - name: Publish benchmark summary

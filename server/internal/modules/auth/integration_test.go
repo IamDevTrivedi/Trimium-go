@@ -308,36 +308,6 @@ func TestRepository_MFA_Integration(t *testing.T) {
 		t.Fatalf("expected recovery_codes %v, got %v", hashes, rawDoc.RecoveryCodes)
 	}
 
-	// Finding 2: StoreMFADevice filters only on user_id (not verified_at: 0), so it currently
-	// overwrites even an already-verified MFA record, resetting verified_at to 0 and clearing recovery_codes.
-	overwritten := mfa{ // #nosec G101 -- test fixture
-		DeviceName:      "Phone Overwrite",
-		EncryptedSecret: "enc-secret-3",
-		CreatedAt:       1700000004000,
-	}
-	if err := repo.StoreMFADevice(ctx, userID, overwritten); err != nil {
-		t.Fatalf("StoreMFADevice overwrite verified: %v", err)
-	}
-	got, err = repo.GetMFAByUserID(ctx, userID)
-	if err != nil {
-		t.Fatalf("GetMFAByUserID after overwrite: %v", err)
-	}
-	if got == nil || *got != overwritten || got.VerifiedAt != 0 {
-		t.Fatalf("expected pinned overwrite behavior %+v with verified_at=0, got %+v", overwritten, got)
-	}
-	if err := mongoStore.Collection(database.MFACollection).FindOne(ctx, bson.M{"user_id": userObjID}).Decode(&rawDoc); err != nil {
-		t.Fatalf("read raw mfa doc after overwrite: %v", err)
-	}
-	if rawDoc.VerifiedAt != 0 || len(rawDoc.RecoveryCodes) != 0 {
-		t.Fatalf("expected pinned overwrite to reset verified_at=0 and clear recovery_codes, got %+v", rawDoc)
-	}
-
-	// Re-verify to exercise DeleteMFA and DeleteMFAByRecoveryCode.
-	ok, err = repo.MarkMFAVerified(ctx, userID, verifiedAt, hashes)
-	if err != nil || !ok {
-		t.Fatalf("MarkMFAVerified before DeleteMFA: ok=%v err=%v", ok, err)
-	}
-
 	deleted, err = repo.DeleteMFA(ctx, userID)
 	if err != nil {
 		t.Fatalf("DeleteMFA verified: %v", err)
@@ -390,6 +360,60 @@ func TestRepository_MFA_Integration(t *testing.T) {
 	}
 	if deleted {
 		t.Fatal("expected second recovery code to fail after entire doc deletion")
+	}
+}
+
+// Pin: StoreMFADevice filters on user_id only, so it replaces an already-verified device and
+// resets verified_at to 0 and recovery_codes to empty. An MFAInit racing MFAVerify can undo the
+// verification; the service's ErrMFAAlreadyEnabled check is the only guard today. Once the
+// repository filter gains verified_at: 0, invert these assertions.
+func TestRepository_StoreMFADeviceOverwritesVerifiedDevice_Integration(t *testing.T) {
+	repo, _, mongoStore := newIntegrationRepo(t)
+	ctx := t.Context()
+
+	userObjID := bson.NewObjectID()
+	userID := userObjID.Hex()
+
+	if err := repo.StoreMFADevice(ctx, userID, mfa{ // #nosec G101 -- test fixture
+		DeviceName:      "Phone 1",
+		EncryptedSecret: "enc-secret-1",
+		CreatedAt:       1700000001000,
+	}); err != nil {
+		t.Fatalf("StoreMFADevice insert: %v", err)
+	}
+
+	hashes := []string{"hash-a", "hash-b"}
+	ok, err := repo.MarkMFAVerified(ctx, userID, 1700000003000, hashes)
+	if err != nil || !ok {
+		t.Fatalf("MarkMFAVerified: ok=%v err=%v", ok, err)
+	}
+
+	overwritten := mfa{ // #nosec G101 -- test fixture
+		DeviceName:      "Phone Overwrite",
+		EncryptedSecret: "enc-secret-3",
+		CreatedAt:       1700000004000,
+	}
+	if err := repo.StoreMFADevice(ctx, userID, overwritten); err != nil {
+		t.Fatalf("StoreMFADevice overwrite verified: %v", err)
+	}
+
+	got, err := repo.GetMFAByUserID(ctx, userID)
+	if err != nil {
+		t.Fatalf("GetMFAByUserID after overwrite: %v", err)
+	}
+	if got == nil || *got != overwritten || got.VerifiedAt != 0 {
+		t.Fatalf("expected pinned overwrite behavior %+v with verified_at=0, got %+v", overwritten, got)
+	}
+
+	var rawDoc struct {
+		VerifiedAt    int64    `bson:"verified_at"`
+		RecoveryCodes []string `bson:"recovery_codes"`
+	}
+	if err := mongoStore.Collection(database.MFACollection).FindOne(ctx, bson.M{"user_id": userObjID}).Decode(&rawDoc); err != nil {
+		t.Fatalf("read raw mfa doc after overwrite: %v", err)
+	}
+	if rawDoc.VerifiedAt != 0 || len(rawDoc.RecoveryCodes) != 0 {
+		t.Fatalf("expected pinned overwrite to reset verified_at=0 and clear recovery_codes, got %+v", rawDoc)
 	}
 }
 

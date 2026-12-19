@@ -200,6 +200,24 @@ func TestVerifyPassword(t *testing.T) {
 			wantErr:     ErrInvalidHash,
 		},
 		{
+			name:        "time rounds above maximum",
+			password:    "correct",
+			encodedHash: fmt.Sprintf("$argon2id$v=19$m=65536,t=%d,p=4$%s$%s", maxArgonTime+1, salt, key),
+			wantErr:     ErrInvalidHash,
+		},
+		{
+			name:        "threads above maximum",
+			password:    "correct",
+			encodedHash: fmt.Sprintf("$argon2id$v=19$m=65536,t=1,p=%d$%s$%s", maxArgonThreads+1, salt, key),
+			wantErr:     ErrInvalidHash,
+		},
+		{
+			name:        "time rounds and threads at the maximum are accepted",
+			password:    "correct",
+			encodedHash: fmt.Sprintf("$argon2id$v=19$m=1024,t=%d,p=%d$%s$%s", maxArgonTime, maxArgonThreads, salt, key),
+			wantOK:      false,
+		},
+		{
 			name:        "empty key digest",
 			password:    "correct",
 			encodedHash: "$argon2id$v=19$m=65536,t=1,p=4$" + salt + "$",
