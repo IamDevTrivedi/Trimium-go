@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"server/internal/middleware"
+	"server/internal/request"
 	"server/internal/response"
 	"server/internal/validation"
 )
@@ -49,8 +50,7 @@ func (h *handler) HandleGetProfile(c *gin.Context) {
 
 func (h *handler) HandleUpdateProfile(c *gin.Context) {
 	var req updateProfileRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 

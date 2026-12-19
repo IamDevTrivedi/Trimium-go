@@ -8,6 +8,7 @@ import (
 
 	"server/internal/middleware"
 	"server/internal/pagination"
+	"server/internal/request"
 	"server/internal/response"
 	"server/internal/validation"
 )
@@ -126,8 +127,7 @@ var (
 
 func (h *handler) HandleChangePassword(c *gin.Context) {
 	var req changePasswordRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 
@@ -168,8 +168,7 @@ func (h *handler) HandleChangePassword(c *gin.Context) {
 
 func (h *handler) HandleSignUpInit(c *gin.Context) {
 	var req signUpInitRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 
@@ -195,8 +194,7 @@ func (h *handler) HandleSignUpInit(c *gin.Context) {
 
 func (h *handler) HandleSignUpVerify(c *gin.Context) {
 	var req signUpVerifyRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 
@@ -223,8 +221,7 @@ func (h *handler) HandleSignUpVerify(c *gin.Context) {
 
 func (h *handler) HandleCreateUser(c *gin.Context) {
 	var req createUserRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 
@@ -283,8 +280,7 @@ func (h *handler) HandleCheckUsernameAvailability(c *gin.Context) {
 
 func (h *handler) HandleSignIn(c *gin.Context) {
 	var req signInRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 
@@ -334,8 +330,7 @@ func (h *handler) HandleSignIn(c *gin.Context) {
 
 func (h *handler) HandleSignInWithMFA(c *gin.Context) {
 	var req signInWithMFARequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 
@@ -454,8 +449,7 @@ func (h *handler) HandleSignOut(c *gin.Context) {
 
 func (h *handler) HandleSignOutSession(c *gin.Context) {
 	var req signOutSessionRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 
@@ -482,8 +476,7 @@ func (h *handler) HandleSignOutSession(c *gin.Context) {
 
 func (h *handler) HandleSignOutEmail(c *gin.Context) {
 	var req signOutEmailRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 
@@ -540,8 +533,7 @@ func (h *handler) HandleGetSessions(c *gin.Context) {
 
 func (h *handler) HandleMFAInit(c *gin.Context) {
 	var req mfaInitRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 
@@ -579,8 +571,7 @@ func (h *handler) HandleMFAInit(c *gin.Context) {
 
 func (h *handler) HandleMFAVerify(c *gin.Context) {
 	var req mfaVerifyRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 
@@ -619,8 +610,7 @@ func (h *handler) HandleMFAVerify(c *gin.Context) {
 
 func (h *handler) HandleMFAOff(c *gin.Context) {
 	var req mfaOffRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 
@@ -668,8 +658,7 @@ func (h *handler) HandleMFAOff(c *gin.Context) {
 
 func (h *handler) HandleMFAForgot(c *gin.Context) {
 	var req mfaForgotRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 
@@ -715,8 +704,7 @@ func (h *handler) HandleMFAForgot(c *gin.Context) {
 
 func (h *handler) HandleResetPasswordInit(c *gin.Context) {
 	var req resetPasswordInitRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 
@@ -742,8 +730,7 @@ func (h *handler) HandleResetPasswordInit(c *gin.Context) {
 
 func (h *handler) HandleResetPasswordVerify(c *gin.Context) {
 	var req resetPasswordVerifyRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 
@@ -770,8 +757,7 @@ func (h *handler) HandleResetPasswordVerify(c *gin.Context) {
 
 func (h *handler) HandleResetPasswordComplete(c *gin.Context) {
 	var req resetPasswordCompleteRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Invalid request body")
+	if !request.BindJSON(c, &req) {
 		return
 	}
 
