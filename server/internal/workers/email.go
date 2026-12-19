@@ -6,9 +6,9 @@ import (
 
 	"github.com/hibiken/asynq"
 
-	"server/internal/logger"
-	"server/internal/mailer"
-	"server/internal/tasks"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/logger"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/mailer"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/tasks"
 )
 
 type EmailWorker struct {

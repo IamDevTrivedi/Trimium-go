@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
-	"server/internal/crypto"
-	"server/internal/emailtemplates"
-	"server/internal/logger"
-	"server/internal/pagination"
-	"server/internal/queue"
-	"server/internal/tasks"
-	"server/internal/validation"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/crypto"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/emailtemplates"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/logger"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/pagination"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/queue"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/tasks"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/validation"
 )
 
 type SignUpInitInput struct {

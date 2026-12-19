@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"server/internal/response"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/response"
 )
 
 // MaxJSONBodyBytes is the maximum allowed size for JSON request bodies (1 MiB).

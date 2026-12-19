@@ -12,8 +12,8 @@ import (
 
 	"github.com/hibiken/asynq"
 
-	"server/internal/mailer"
-	"server/internal/tasks"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/mailer"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/tasks"
 )
 
 // smtpSink is a minimal in-process SMTP server that accepts every message so

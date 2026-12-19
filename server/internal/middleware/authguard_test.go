@@ -10,8 +10,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 
-	"server/internal/crypto"
-	"server/internal/response"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/crypto"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/response"
 )
 
 const (

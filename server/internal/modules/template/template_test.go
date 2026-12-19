@@ -11,8 +11,8 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
 
-	"server/internal/database"
-	"server/internal/middleware"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/database"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/middleware"
 )
 
 func TestMain(m *testing.M) {

@@ -3,7 +3,7 @@ package middleware
 import (
 	"github.com/gin-gonic/gin"
 
-	"server/internal/crypto"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/crypto"
 )
 
 const ReqIDKey = "reqID"

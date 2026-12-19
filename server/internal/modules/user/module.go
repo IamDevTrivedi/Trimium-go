@@ -3,7 +3,7 @@ package user
 import (
 	"github.com/gin-gonic/gin"
 
-	"server/internal/database"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/database"
 )
 
 func Register(router gin.IRouter, authGuard gin.HandlerFunc, redis *database.Redis, mongo *database.Mongo, s3 *database.S3) {

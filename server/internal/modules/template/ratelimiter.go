@@ -3,8 +3,8 @@ package template
 import (
 	"time"
 
-	"server/internal/database"
-	"server/internal/middleware"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/database"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/middleware"
 
 	"github.com/gin-gonic/gin"
 )

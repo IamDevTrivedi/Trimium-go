@@ -8,7 +8,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
-	"server/internal/database"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/database"
 )
 
 type user struct {

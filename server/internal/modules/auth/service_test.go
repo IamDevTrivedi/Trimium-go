@@ -15,9 +15,9 @@ import (
 
 	"github.com/pquerna/otp/totp"
 
-	"server/internal/crypto"
-	"server/internal/pagination"
-	"server/internal/tasks"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/crypto"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/pagination"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/tasks"
 )
 
 const (

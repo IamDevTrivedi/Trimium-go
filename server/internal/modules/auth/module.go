@@ -3,8 +3,8 @@ package auth
 import (
 	"github.com/gin-gonic/gin"
 
-	"server/internal/database"
-	"server/internal/queue"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/database"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/queue"
 )
 
 func Register(router gin.IRouter, authGuard gin.HandlerFunc, frontendAppURL, accessTokenSecret, mfaEncryptionKey, emailSignOutSecret string, secureCookies bool, redis *database.Redis, mongo *database.Mongo, s3 *database.S3, queue queue.Queue) {

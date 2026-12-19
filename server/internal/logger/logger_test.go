@@ -3,7 +3,7 @@ package logger_test
 import (
 	"testing"
 
-	"server/internal/logger"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/logger"
 )
 
 func TestGet(t *testing.T) {

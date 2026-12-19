@@ -13,15 +13,15 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/hibiken/asynq"
 
-	"server/internal/config"
-	"server/internal/database"
-	"server/internal/logger"
-	"server/internal/middleware"
-	"server/internal/modules/auth"
-	"server/internal/modules/health"
-	"server/internal/modules/root"
-	"server/internal/modules/user"
-	"server/internal/queue"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/config"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/database"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/logger"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/middleware"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/modules/auth"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/modules/health"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/modules/root"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/modules/user"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/queue"
 )
 
 const (

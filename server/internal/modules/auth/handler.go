@@ -6,11 +6,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"server/internal/middleware"
-	"server/internal/pagination"
-	"server/internal/request"
-	"server/internal/response"
-	"server/internal/validation"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/middleware"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/pagination"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/request"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/response"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/validation"
 )
 
 type Handler interface {

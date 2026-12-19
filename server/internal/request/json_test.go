@@ -10,7 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"server/internal/response"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/response"
 )
 
 type samplePayload struct {

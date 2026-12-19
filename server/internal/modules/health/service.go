@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"server/internal/queue"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/queue"
 )
 
 const pingTimeout = 2 * time.Second

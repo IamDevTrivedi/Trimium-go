@@ -3,7 +3,7 @@ package root
 import (
 	"context"
 
-	"server/internal/queue"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/queue"
 )
 
 type Service interface {

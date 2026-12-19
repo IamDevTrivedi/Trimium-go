@@ -36,7 +36,7 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - server
+        - github.com/IamDevTrivedi/Trimium-go/server
   exclusions:
     generated: lax
     paths:
