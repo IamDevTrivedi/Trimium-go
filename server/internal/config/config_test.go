@@ -19,11 +19,12 @@ func resetConfigState() {
 func validEnvValues() map[string]string {
 	return map[string]string{
 		// Application
-		"APP_ENV":             "development",
-		"PORT":                "8080",
-		"BACKEND_URL":         "http://localhost:8080",
-		"FRONTEND_LANDER_URL": "http://localhost:3000",
-		"FRONTEND_APP_URL":    "http://localhost:3001",
+		"APP_ENV":              "development",
+		"PORT":                 "8080",
+		"BACKEND_URL":          "http://localhost:8080",
+		"FRONTEND_LANDER_URL":  "http://localhost:3000",
+		"FRONTEND_APP_URL":     "http://localhost:3001",
+		"CORS_ALLOWED_ORIGINS": "http://localhost:3001,http://localhost:3000",
 
 		// Security
 		"ACCESS_TOKEN_SECRET":  "access-token-secret-for-config-tests",
@@ -140,6 +141,9 @@ func TestLoad_DevelopmentSuccess(t *testing.T) {
 	}
 	if cfg.FrontendAppURL != "http://localhost:3001" {
 		t.Errorf("FrontendAppURL = %q, want %q", cfg.FrontendAppURL, "http://localhost:3001")
+	}
+	if len(cfg.CORSAllowedOrigins) != 2 || cfg.CORSAllowedOrigins[0] != "http://localhost:3001" || cfg.CORSAllowedOrigins[1] != "http://localhost:3000" {
+		t.Errorf("CORSAllowedOrigins = %#v, want [http://localhost:3001 http://localhost:3000]", cfg.CORSAllowedOrigins)
 	}
 	if cfg.MongoConnectTimeout != 5*time.Second {
 		t.Errorf("MongoConnectTimeout = %v, want %v", cfg.MongoConnectTimeout, 5*time.Second)
@@ -398,6 +402,9 @@ func TestLoad_ValidationErrors(t *testing.T) {
 		{name: "invalid s3 endpoint", key: "S3_ENDPOINT", value: "not-a-url", wantSub: []string{"S3Endpoint", "http_url"}},
 		{name: "invalid s3 public base url", key: "S3_PUBLIC_BASE_URL", value: "ftp://example.com", wantSub: []string{"S3PublicBaseURL", "http_url"}},
 		{name: "s3 presign expires zero", key: "S3_PRESIGN_EXPIRES_SECONDS", value: "0", wantSub: []string{"S3PresignExpiresSeconds", "min"}},
+		{name: "empty cors allowed origins", key: "CORS_ALLOWED_ORIGINS", value: "", wantSub: []string{"CORS_ALLOWED_ORIGINS"}},
+		{name: "invalid cors allowed origin", key: "CORS_ALLOWED_ORIGINS", value: "http://localhost:3001,not-a-url", wantSub: []string{"CORSAllowedOrigins", "http_url"}},
+		{name: "blank cors allowed origin entry", key: "CORS_ALLOWED_ORIGINS", value: "http://localhost:3001, ", wantSub: []string{"CORSAllowedOrigins", "http_url"}},
 		{name: "invalid s3 cors origin", key: "S3_CORS_ALLOWED_ORIGINS", value: "http://localhost:3001,http://localhost:3000.", wantSub: []string{"S3CORSAllowedOrigins", "http_url"}},
 		{name: "s3 ping timeout zero", key: "S3_PING_TIMEOUT", value: "0s", wantSub: []string{"S3PingTimeout", "gt"}},
 	}

@@ -20,6 +20,7 @@ type Config struct {
 	FrontendAppURL          string        `env:"FRONTEND_APP_URL,required,notEmpty"  validate:"http_url"`
 	FrontendLanderURL       string        `env:"FRONTEND_LANDER_URL,required,notEmpty" validate:"http_url"`
 	BackendURL              string        `env:"BACKEND_URL,required,notEmpty"       validate:"http_url"`
+	CORSAllowedOrigins      []string      `env:"CORS_ALLOWED_ORIGINS,required,notEmpty" validate:"min=1,dive,http_url"`
 	AccessTokenSecret       string        `env:"ACCESS_TOKEN_SECRET,required,notEmpty" validate:"min=32"`
 	MFAEncryptionKey        string        `env:"MFA_ENCRYPTION_KEY,required,notEmpty" validate:"min=32"`
 	EmailSignOutSecret      string        `env:"EMAIL_SIGNOUT_SECRET,required,notEmpty" validate:"min=32,nefield=AccessTokenSecret"`
@@ -87,6 +88,9 @@ func load() (*Config, error) {
 		return nil, fmt.Errorf("config parse: %w", err)
 	}
 
+	for i, origin := range cfg.CORSAllowedOrigins {
+		cfg.CORSAllowedOrigins[i] = strings.TrimSpace(origin)
+	}
 	for i, origin := range cfg.S3CORSAllowedOrigins {
 		cfg.S3CORSAllowedOrigins[i] = strings.TrimSpace(origin)
 	}

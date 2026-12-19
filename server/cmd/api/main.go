@@ -172,6 +172,9 @@ func run() error {
 		middleware.RequestID(),
 		middleware.RequestIP(),
 		middleware.RequestLogger(),
+		middleware.CORS(middleware.CORSConfig{
+			AllowedOrigins: cfg.CORSAllowedOrigins,
+		}),
 		middleware.RequestUserAgent(),
 		middleware.RequestGeo(geo),
 		middleware.RateLimiter(
