@@ -29,7 +29,7 @@ const (
 	shutdownTimeout          = 10 * time.Second // graceful HTTP server shutdown
 	globalRateLimitPerMinute = 300
 	fallbackProfilePhotoPath = "data/assets/fallback-profile-photo.webp"
-	geoIPDBPath              = "data/geoip/GeoLite2-City.mmdb"
+	defaultGeoIPDBPath       = "data/geoip/GeoLite2-City.mmdb"
 )
 
 func main() {
@@ -156,8 +156,13 @@ func run() error {
 	router := gin.New()
 
 	// registering middlewares
+	dbPath := cfg.GeoIPDBPath
+	if dbPath == "" {
+		dbPath = defaultGeoIPDBPath
+	}
+
 	geo, err := middleware.NewGeoResolver(middleware.GeoResolverConfig{
-		DBPath: geoIPDBPath,
+		DBPath: dbPath,
 	})
 	if err != nil {
 		return fmt.Errorf("failed to initialize GeoResolver: %w", err)

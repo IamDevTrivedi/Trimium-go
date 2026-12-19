@@ -207,6 +207,25 @@ func TestLoad_S3EmptyEndpointAndFalsePathStyleAllowed(t *testing.T) {
 	if cfg.S3ForcePathStyle {
 		t.Error("S3ForcePathStyle = true, want false")
 	}
+	if cfg.GeoIPDBPath != "" {
+		t.Errorf("GeoIPDBPath = %q, want empty", cfg.GeoIPDBPath)
+	}
+}
+
+func TestLoad_OptionalGeoIPDBPath(t *testing.T) {
+	resetConfigState()
+	setValidEnv(t)
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("GEOIP_DB_PATH", "/tmp/custom.mmdb")
+	chdirToTemp(t)
+
+	cfg, err := load()
+	if err != nil {
+		t.Fatalf("load() error = %v", err)
+	}
+	if cfg.GeoIPDBPath != "/tmp/custom.mmdb" {
+		t.Errorf("GeoIPDBPath = %q, want %q", cfg.GeoIPDBPath, "/tmp/custom.mmdb")
+	}
 }
 
 func TestLoad_TrimsCORSOrigins(t *testing.T) {

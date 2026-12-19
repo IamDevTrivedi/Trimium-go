@@ -175,6 +175,36 @@ func TestVerifyPassword(t *testing.T) {
 			encodedHash: "$argon2id$v=19$m=65536,t=1,p=4$" + salt + "$!!!",
 			wantErr:     ErrInvalidHash,
 		},
+		{
+			name:        "zero time rounds",
+			password:    "correct",
+			encodedHash: "$argon2id$v=19$m=65536,t=0,p=4$" + salt + "$" + key,
+			wantErr:     ErrInvalidHash,
+		},
+		{
+			name:        "zero threads",
+			password:    "correct",
+			encodedHash: "$argon2id$v=19$m=65536,t=1,p=0$" + salt + "$" + key,
+			wantErr:     ErrInvalidHash,
+		},
+		{
+			name:        "zero memory",
+			password:    "correct",
+			encodedHash: "$argon2id$v=19$m=0,t=1,p=4$" + salt + "$" + key,
+			wantErr:     ErrInvalidHash,
+		},
+		{
+			name:        "memory above maximum",
+			password:    "correct",
+			encodedHash: fmt.Sprintf("$argon2id$v=19$m=%d,t=1,p=4$%s$%s", maxArgonMemory+1, salt, key),
+			wantErr:     ErrInvalidHash,
+		},
+		{
+			name:        "empty key digest",
+			password:    "correct",
+			encodedHash: "$argon2id$v=19$m=65536,t=1,p=4$" + salt + "$",
+			wantErr:     ErrInvalidHash,
+		},
 	}
 
 	for _, tt := range tests {

@@ -13,11 +13,12 @@ import (
 )
 
 const (
-	argonTime    uint32 = 1
-	argonMemory  uint32 = 64 * 1024
-	argonThreads uint8  = 4
-	argonKeyLen  uint32 = 32
-	argonSaltLen        = 16
+	argonTime      uint32 = 1
+	argonMemory    uint32 = 64 * 1024
+	argonThreads   uint8  = 4
+	argonKeyLen    uint32 = 32
+	argonSaltLen          = 16
+	maxArgonMemory uint32 = 256 * 1024
 )
 
 var (
@@ -78,7 +79,7 @@ func VerifyPassword(password, encodedHash string) (bool, error) {
 	}
 
 	keyLen := len(expected)
-	if keyLen < 0 || keyLen > math.MaxUint32 {
+	if time < 1 || threads < 1 || memory == 0 || memory > maxArgonMemory || keyLen <= 0 || keyLen > math.MaxUint32 {
 		return false, ErrInvalidHash
 	}
 
