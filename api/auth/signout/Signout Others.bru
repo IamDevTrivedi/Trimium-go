@@ -37,7 +37,7 @@ docs {
   - **Method:** `POST`
   - **Endpoint:** `/api/v1/auth/signout/others`
   - **Authentication:** `Authorization: Bearer <access token>` from `Signin`, `Signin With MFA` or `Refresh`
-  - **Rate Limit:** 50 requests/minute per IP (Key: `auth:signout:others:<ip>`)
+  - **Rate Limit:** 10 requests/minute per IP (Key: `auth:signout:others:<ip>`)
 
   ## Request Body
   None.

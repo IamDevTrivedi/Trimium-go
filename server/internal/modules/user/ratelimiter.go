@@ -9,8 +9,8 @@ import (
 	"server/internal/middleware"
 )
 
-const meRateLimitPerMinute = 50
-const updateMeRateLimitPerMinute = 50
+const meRateLimitPerMinute = 60
+const updateMeRateLimitPerMinute = 10
 
 func NewRateLimiters(store *database.Redis) (meRL, updateMeRL gin.HandlerFunc) {
 	meRL = middleware.RateLimiter(middleware.RateLimiterConfig{

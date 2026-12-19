@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	indexRateLimitPerMinute = 50
+	indexRateLimitPerMinute = 60
 )
 
 func NewRateLimiter(store *database.Redis) (indexRL gin.HandlerFunc) {
