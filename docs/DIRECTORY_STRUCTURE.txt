@@ -80,7 +80,8 @@
 │   │   ├── emailworker
 │   │   │   └── main.go
 │   │   └── geoipupdate
-│   │       └── main.go
+│   │       ├── main.go
+│   │       └── main_test.go
 │   ├── data
 │   │   ├── assets
 │   │   │   └── fallback-profile-photo.webp
@@ -95,26 +96,35 @@
 │       │   └── config_test.go
 │       ├── crypto
 │       │   ├── aes.go
+│       │   ├── aes_test.go
 │       │   ├── argon2.go
 │       │   ├── argon2_test.go
 │       │   ├── jwt.go
+│       │   ├── jwt_test.go
 │       │   ├── recoverycode.go
+│       │   ├── recoverycode_test.go
 │       │   ├── sha256.go
+│       │   ├── sha256_test.go
 │       │   ├── token.go
+│       │   ├── token_test.go
 │       │   ├── totp.go
+│       │   ├── totp_test.go
 │       │   ├── uuid.go
 │       │   └── uuid_test.go
 │       ├── database
 │       │   ├── mongo.go
 │       │   ├── mongo_test.go
 │       │   ├── mongoindex.go
+│       │   ├── mongoindex_test.go
 │       │   ├── redis.go
 │       │   ├── redis_test.go
 │       │   ├── s3.go
 │       │   ├── s3_test.go
 │       │   ├── s3policy.json
-│       │   └── s3setup.go
+│       │   ├── s3setup.go
+│       │   └── s3setup_test.go
 │       ├── emailtemplates
+│       │   ├── emailtemplates_test.go
 │       │   ├── mfa-disabled-acknowledgement.go
 │       │   ├── mfa-enabled-acknowledgement.go
 │       │   ├── password-changed-acknowledgement.go
@@ -131,6 +141,9 @@
 │       │   └── mailer_test.go
 │       ├── middleware
 │       │   ├── authguard.go
+│       │   ├── authguard_test.go
+│       │   ├── cors.go
+│       │   ├── cors_test.go
 │       │   ├── httplogger.go
 │       │   ├── httplogger_test.go
 │       │   ├── ip.go
@@ -147,11 +160,16 @@
 │       │   ├── auth
 │       │   │   ├── constant.go
 │       │   │   ├── handler.go
+│       │   │   ├── handler_test.go
 │       │   │   ├── module.go
 │       │   │   ├── ratelimiter.go
+│       │   │   ├── ratelimiter_test.go
 │       │   │   ├── repository.go
+│       │   │   ├── repository_test.go
 │       │   │   ├── route.go
-│       │   │   └── service.go
+│       │   │   ├── route_test.go
+│       │   │   ├── service.go
+│       │   │   └── service_test.go
 │       │   ├── health
 │       │   │   ├── handler.go
 │       │   │   ├── handler_test.go
@@ -181,20 +199,30 @@
 │       │   │   ├── ratelimiter.go
 │       │   │   ├── repository.go
 │       │   │   ├── route.go
-│       │   │   └── service.go
+│       │   │   ├── service.go
+│       │   │   └── template_test.go
 │       │   └── user
 │       │       ├── constant.go
 │       │       ├── handler.go
+│       │       ├── handler_test.go
 │       │       ├── module.go
 │       │       ├── ratelimiter.go
+│       │       ├── ratelimiter_test.go
 │       │       ├── repository.go
+│       │       ├── repository_test.go
 │       │       ├── route.go
-│       │       └── service.go
+│       │       ├── route_test.go
+│       │       ├── service.go
+│       │       └── service_test.go
 │       ├── pagination
-│       │   └── pagination.go
+│       │   ├── pagination.go
+│       │   └── pagination_test.go
 │       ├── queue
 │       │   ├── queue.go
 │       │   └── queue_test.go
+│       ├── request
+│       │   ├── json.go
+│       │   └── json_test.go
 │       ├── response
 │       │   ├── response.go
 │       │   └── response_test.go
@@ -203,17 +231,26 @@
 │       │   └── email_test.go
 │       ├── validation
 │       │   ├── email.go
+│       │   ├── email_test.go
 │       │   ├── limit.go
+│       │   ├── limit_test.go
 │       │   ├── mfa.go
+│       │   ├── mfa_test.go
 │       │   ├── name.go
+│       │   ├── name_test.go
 │       │   ├── page.go
+│       │   ├── page_test.go
 │       │   ├── password.go
+│       │   ├── password_test.go
 │       │   ├── session.go
+│       │   ├── session_test.go
 │       │   ├── username.go
-│       │   └── wholenumber.go
+│       │   ├── username_test.go
+│       │   ├── wholenumber.go
+│       │   └── wholenumber_test.go
 │       └── workers
 │           ├── email.go
 │           └── email_test.go
 └── skills-lock.json
 
-46 directories, 171 files
+47 directories, 207 files
