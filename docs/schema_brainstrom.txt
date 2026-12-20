@@ -51,6 +51,17 @@ replaced_by    ObjectId|null   (successor token; audit only)
 
 
 ---
+Collection: pending_uploads
+---
+_id             ObjectId   (PK)
+user_id         ObjectId   (-> users._id; a user may have several; compound index user_id_1_status_1 on {user_id: 1, status: 1}, ensured at API start)
+content_type    string     (MIME type of the upload; stored as given, no validation rule yet)
+status          string     (pending | processing | processed | failed)
+created_at      int64      (epoch ms)
+updated_at      int64      (epoch ms; set on create and updated on each status change)
+
+
+---
 Redis keys (ephemeral)
 ---
 signup:cid:NON_VERIFIED:<cid>    JSON {email, IP, UA}   (TTL 5m; pending signup email verification)

@@ -91,7 +91,7 @@ func TestNewMongo_Integration(t *testing.T) {
 		t.Fatalf("Ping failed: %v", err)
 	}
 
-	// Verify all 5 indexes declared in mongoIndexes exist with the right uniqueness.
+	// Verify all indexes declared in mongoIndexes exist with the right uniqueness.
 	for _, want := range mongoIndexes {
 		cur, err := store.Collection(want.collection).Indexes().List(t.Context())
 		if err != nil {
