@@ -64,7 +64,7 @@ docs {
   2. The content type is checked against its rule.
   3. The account is loaded by the `sub` of the token.
   4. A new document is inserted into the `uploads` collection with the content type, `status` `pending`, and `created_at` and `updated_at` set to now.
-  5. A presigned `PUT` URL is created for the object `uploads/profile_photo/<upload_id>`. It is valid for `S3_PRESIGN_EXPIRES_SECONDS`.
+  5. A presigned `PUT` URL is created for the object `upload/profile_photo/<upload_id>`. It is valid for `S3_PRESIGN_EXPIRES_SECONDS`.
   6. The URL and the upload id are returned.
   
   The server writes nothing to S3. The file reaches S3 when the client sends `PUT <url>` with the `Content-Type` header it declared. A `PUT` with another `Content-Type` is rejected, because the content type is part of the signature. The object is outside the public prefix, so it is not publicly readable.
@@ -76,7 +76,7 @@ docs {
       "success": true,
       "msg": "Profile photo upload URL created successfully",
       "metadata": {
-        "url": "http://<s3-endpoint>/<bucket>/uploads/profile_photo/000000000000000000000000?X-Amz-Algorithm=...",
+        "url": "http://<s3-endpoint>/<bucket>/upload/profile_photo/000000000000000000000000?X-Amz-Algorithm=...",
         "upload_id": "000000000000000000000000"
       },
       "timestamp": 1732550000000
@@ -93,4 +93,5 @@ docs {
   - After the `PUT` has finished, send `Confirm Profile Photo` with the `upload_id`. It checks the file against the profile photo rules and makes it the profile photo of the account.
   - The URL points at `S3_ENDPOINT`, so the client must be able to reach that address. `S3_PUBLIC_BASE_URL` is not used for it.
   - The bucket CORS rule allows `PUT` from the allowed origins, so a browser can upload straight to the URL.
+  - The object is removed by the bucket's lifecycle rule once it is a day old. Confirm within a day; after that `Confirm Profile Photo` answers `Upload not found`.
 }

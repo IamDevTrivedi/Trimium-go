@@ -77,7 +77,7 @@ docs {
   3. The account is loaded by the `sub` of the token.
   4. The upload is loaded by `_id` from the `uploads` collection. Its `user_id` must be this account. An unknown id and the id of another account answer the same.
   5. The `status` of the upload decides the way. `pending`: continue. `processed`: the upload was confirmed before, so only step 11 runs and the response is `200`. Any other status (`failed`): `409`.
-  6. The object `uploads/profile_photo/<upload_id>` must exist in S3. The size comes from the object's metadata. Of its content, only the image header is read, never the whole file.
+  6. The object `upload/profile_photo/<upload_id>` must exist in S3. The size comes from the object's metadata. Of its content, only the image header is read, never the whole file.
   7. The header is read with the decoder of the declared `content_type`, which gives the width and the height. Bytes that are not an image of that type leave both at 0.
   8. The rules run in the order of the table. The first one that fails sets `status` to `failed` on the upload and answers `400`.
   9. The object is copied to `public/profile_photo/<upload_id>`, which is publicly readable, and the uploaded object is deleted.
@@ -87,7 +87,7 @@ docs {
   
   The writes of steps 9 to 11 are not one transaction. Each is atomic on its own. A request that fails between steps 10 and 11 can be repeated: it finds the `processed` upload and finishes at step 11.
   
-  Nothing is cleaned up. A `failed` upload keeps its object in `uploads/profile_photo/`, and the photo that this one replaces keeps its object in `public/profile_photo/`.
+  The object of an upload that is not confirmed is removed by the bucket's lifecycle rule once it is a day old. The document keeps its `status`. Nothing deletes the photo that this one replaces: it keeps its object in `public/profile_photo/`.
   
   ## Responses
   - **200 OK:** The account with the new profile photo.
@@ -109,7 +109,7 @@ docs {
       "timestamp": 1732550000000
     }
     ```
-  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), the `upload_id` is not 24 lowercase hex characters (`Invalid upload id`), the upload is unknown, belongs to another account or its object is not in S3 (`Upload not found`), or a rule fails (`Profile photo must be at most 2 MiB`, `Profile photo is not a valid image`, `Profile photo must be at most 4096 x 4096 pixels`).
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), the `upload_id` is not 24 lowercase hex characters (`Invalid upload id`), the upload is unknown, belongs to another account or its object is not in S3 (`Upload not found`; also the answer after the bucket's lifecycle rule removed the object), or a rule fails (`Profile photo must be at most 2 MiB`, `Profile photo is not a valid image`, `Profile photo must be at most 4096 x 4096 pixels`).
   - **401 Unauthorized:** No or bad access token, or the session is revoked (from `AuthGuard`), or the account behind the token no longer exists (`User not found`).
   - **409 Conflict:** The upload is not pending, which is the case after it failed a rule (`Upload is not pending`). Nothing is changed.
   - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
@@ -120,4 +120,5 @@ docs {
   - Send this request only after the `PUT` has finished. Before that the object is missing, which answers `Upload not found` and leaves the upload `pending`.
   - A failed rule is final for that upload. Ask for a new upload URL to try another file.
   - A repeated call with the same `upload_id` answers `200` again and sets the same photo.
+  - Confirm within a day of the upload. The bucket's lifecycle rule removes the object once it is a day old, and a confirm after that answers `Upload not found`. Ask for a new upload URL.
 }
