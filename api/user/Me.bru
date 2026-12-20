@@ -53,7 +53,8 @@ docs {
   1. `AuthGuard` reads the `Authorization` header. It must start with `Bearer ` followed by a token.
   2. The signature of the token is checked with `ACCESS_TOKEN_SECRET`, and the token must not be past its `exp`. Only HS256 is accepted.
   3. The user id from the `sub` claim is looked up by `_id` in the `users` collection.
-  4. The account is returned. `password_hash` is never read, and `_id` is returned as `id`.
+  4. `profile_photo_url` is resolved as the S3 public base URL + `public/profile_photo/` + `profile_photo_id`. A new account has the id `fallback-profile-photo`.
+  5. The account is returned. `password_hash` is never read, and `_id` is returned as `id`.
   
   `AuthGuard` only checks the token. It does not read the session, so an access token keeps working until it expires even if its session was closed in the meantime. An access token lives 15 minutes.
   
@@ -69,6 +70,8 @@ docs {
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "username": "john_doe",
+        "profile_photo_id": "fallback-profile-photo",
+        "profile_photo_url": "http://<s3-public-base-url>/public/profile_photo/fallback-profile-photo",
         "created_at": 1732550400000,
         "updated_at": 1732550400000
       },

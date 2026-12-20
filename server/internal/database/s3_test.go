@@ -214,7 +214,7 @@ func TestNewS3_BucketSetupAndOperations(t *testing.T) {
 			case http.MethodPut:
 				body, _ := io.ReadAll(r.Body)
 				objects[key] = string(body)
-				if key == "public/fallback-profile-photo" {
+				if key == "public/profile_photo/fallback-profile-photo" {
 					uploadedPhotos++
 				}
 				w.WriteHeader(http.StatusOK)
@@ -272,8 +272,8 @@ func TestNewS3_BucketSetupAndOperations(t *testing.T) {
 	if !strings.Contains(storedCORS, "http://localhost:3001") {
 		t.Errorf("unexpected storedCORS: %s", storedCORS)
 	}
-	if objects["public/fallback-profile-photo"] != "webp-bytes" || uploadedPhotos != 1 {
-		t.Errorf("unexpected fallback upload state: val=%q count=%d", objects["public/fallback-profile-photo"], uploadedPhotos)
+	if objects["public/profile_photo/fallback-profile-photo"] != "webp-bytes" || uploadedPhotos != 1 {
+		t.Errorf("unexpected fallback upload state: val=%q count=%d", objects["public/profile_photo/fallback-profile-photo"], uploadedPhotos)
 	}
 	mu.Unlock()
 
@@ -490,8 +490,8 @@ func TestS3_Ping(t *testing.T) {
 			if err == nil {
 				t.Fatal("expected error, got nil")
 			}
-			if got := isS3NotFound(err); got != tt.wantIsNotFound {
-				t.Errorf("expected isS3NotFound %v, got %v: %v", tt.wantIsNotFound, got, err)
+			if got := IsS3NotFound(err); got != tt.wantIsNotFound {
+				t.Errorf("expected IsS3NotFound %v, got %v: %v", tt.wantIsNotFound, got, err)
 			}
 		})
 	}

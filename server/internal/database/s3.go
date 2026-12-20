@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/smithy-go"
 )
 
 type S3Options struct {
@@ -145,6 +147,26 @@ func (s *S3) PresignExpires() time.Duration {
 	return s.presignExpires
 }
 
+// PublicProfilePhotoKey is the key of a confirmed profile photo under the public prefix.
+func (s *S3) PublicProfilePhotoKey(profilePhotoID string) string {
+	return publicProfilePhotoKeyPrefix + profilePhotoID
+}
+
+// PublicProfilePhotoURL is the URL that reads a confirmed profile photo.
+func (s *S3) PublicProfilePhotoURL(profilePhotoID string) string {
+	return s.publicBaseURL + "/" + s.PublicProfilePhotoKey(profilePhotoID)
+}
+
+// ProfilePhotoUploadKey is the key that a client uploads a profile photo to.
+func (s *S3) ProfilePhotoUploadKey(uploadID string) string {
+	return profilePhotoUploadKeyPrefix + uploadID
+}
+
+// ProfilePhotoUploadCopySource is the source path that copies an uploaded profile photo from.
+func (s *S3) ProfilePhotoUploadCopySource(uploadID string) string {
+	return s.bucket + "/" + s.ProfilePhotoUploadKey(uploadID)
+}
+
 func (s *S3) Ping(ctx context.Context) error {
 	_, err := s.client.HeadBucket(ctx, &s3.HeadBucketInput{
 		Bucket: aws.String(s.bucket),
@@ -170,4 +192,26 @@ func validateRequiredHTTPURL(raw, label string) (string, error) {
 		return "", fmt.Errorf("s3: invalid %s %q", label, raw)
 	}
 	return strings.TrimRight(trimmed, "/"), nil
+}
+
+// IsS3NotFound reports whether an S3 error says that a bucket or an object does not exist.
+func IsS3NotFound(err error) bool {
+	if err == nil {
+		return false
+	}
+
+	var statusErr interface{ HTTPStatusCode() int }
+	if errors.As(err, &statusErr) && statusErr.HTTPStatusCode() == http.StatusNotFound {
+		return true
+	}
+
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) {
+		switch apiErr.ErrorCode() {
+		case "NotFound", "NoSuchBucket", "NoSuchKey":
+			return true
+		}
+	}
+
+	return false
 }

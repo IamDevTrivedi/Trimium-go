@@ -352,7 +352,7 @@ func TestNewS3_Integration(t *testing.T) {
 		t.Errorf("expected CORS MaxAgeSeconds=%d, got %d", corsMaxAgeSeconds, aws.ToInt32(rule.MaxAgeSeconds))
 	}
 
-	key := S3PublicPrefix + fallbackProfilePhotoObjectName
+	key := store.PublicProfilePhotoKey(FallbackProfilePhotoObjectName)
 	headOut, err := store.Client().HeadObject(t.Context(), &s3.HeadObjectInput{
 		Bucket: aws.String(bucket),
 		Key:    aws.String(key),

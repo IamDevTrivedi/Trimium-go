@@ -5,9 +5,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,7 +13,6 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
-	"github.com/aws/smithy-go"
 )
 
 //go:embed s3policy.json
@@ -40,7 +37,7 @@ func ensureBucketSetup(ctx context.Context, store *S3, opts S3Options) error {
 func ensureBucketExists(ctx context.Context, store *S3) error {
 	if err := store.Ping(ctx); err == nil {
 		return nil
-	} else if !isS3NotFound(err) {
+	} else if !IsS3NotFound(err) {
 		return err
 	}
 
@@ -72,7 +69,7 @@ func renderPublicBucketPolicy(bucket, publicPrefix string) (string, error) {
 }
 
 func applyPublicBucketPolicy(ctx context.Context, store *S3) error {
-	policy, err := renderPublicBucketPolicy(store.bucket, S3PublicPrefix)
+	policy, err := renderPublicBucketPolicy(store.bucket, publicKeyPrefix)
 	if err != nil {
 		return err
 	}
@@ -103,7 +100,7 @@ func applyBucketCORS(ctx context.Context, store *S3, allowedOrigins []string) er
 }
 
 func ensureFallbackProfilePhoto(ctx context.Context, store *S3, assetPath string) error {
-	key := S3PublicPrefix + fallbackProfilePhotoObjectName
+	key := store.PublicProfilePhotoKey(FallbackProfilePhotoObjectName)
 
 	_, err := store.client.HeadObject(ctx, &s3.HeadObjectInput{
 		Bucket: aws.String(store.bucket),
@@ -112,7 +109,7 @@ func ensureFallbackProfilePhoto(ctx context.Context, store *S3, assetPath string
 	if err == nil {
 		return nil
 	}
-	if !isS3NotFound(err) {
+	if !IsS3NotFound(err) {
 		return fmt.Errorf("head object %q: %w", key, err)
 	}
 
@@ -133,25 +130,4 @@ func ensureFallbackProfilePhoto(ctx context.Context, store *S3, assetPath string
 	}
 
 	return nil
-}
-
-func isS3NotFound(err error) bool {
-	if err == nil {
-		return false
-	}
-
-	var statusErr interface{ HTTPStatusCode() int }
-	if errors.As(err, &statusErr) && statusErr.HTTPStatusCode() == http.StatusNotFound {
-		return true
-	}
-
-	var apiErr smithy.APIError
-	if errors.As(err, &apiErr) {
-		switch apiErr.ErrorCode() {
-		case "NotFound", "NoSuchBucket", "NoSuchKey":
-			return true
-		}
-	}
-
-	return false
 }

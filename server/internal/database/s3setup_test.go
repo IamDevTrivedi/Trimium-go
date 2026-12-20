@@ -142,7 +142,7 @@ func requireEqualJSON(t *testing.T, got, want string) {
 func TestEnsureBucketSetup(t *testing.T) {
 	head := fakeS3Request{method: http.MethodHead, path: "/local-app-bucket"}
 	write := fakeS3Request{method: http.MethodPut, path: "/local-app-bucket"}
-	headPhoto := fakeS3Request{method: http.MethodHead, path: "/local-app-bucket/public/fallback-profile-photo"}
+	headPhoto := fakeS3Request{method: http.MethodHead, path: "/local-app-bucket/public/profile_photo/fallback-profile-photo"}
 
 	tests := []struct {
 		name         string
@@ -470,8 +470,8 @@ func TestApplyBucketCORS(t *testing.T) {
 }
 
 func TestEnsureFallbackProfilePhoto(t *testing.T) {
-	head := fakeS3Request{method: http.MethodHead, path: "/local-app-bucket/public/fallback-profile-photo"}
-	put := fakeS3Request{method: http.MethodPut, path: "/local-app-bucket/public/fallback-profile-photo"}
+	head := fakeS3Request{method: http.MethodHead, path: "/local-app-bucket/public/profile_photo/fallback-profile-photo"}
+	put := fakeS3Request{method: http.MethodPut, path: "/local-app-bucket/public/profile_photo/fallback-profile-photo"}
 
 	tests := []struct {
 		name         string
@@ -492,7 +492,7 @@ func TestEnsureFallbackProfilePhoto(t *testing.T) {
 		{
 			name:         "head rejected",
 			statuses:     map[string]int{http.MethodHead: http.StatusForbidden},
-			wantErr:      `head object "public/fallback-profile-photo"`,
+			wantErr:      `head object "public/profile_photo/fallback-profile-photo"`,
 			wantRequests: []fakeS3Request{head},
 		},
 		{
@@ -505,7 +505,7 @@ func TestEnsureFallbackProfilePhoto(t *testing.T) {
 		{
 			name:         "put rejected",
 			statuses:     map[string]int{http.MethodHead: http.StatusNotFound, http.MethodPut: http.StatusForbidden},
-			wantErr:      `put object "public/fallback-profile-photo"`,
+			wantErr:      `put object "public/profile_photo/fallback-profile-photo"`,
 			wantRequests: []fakeS3Request{head, put},
 		},
 	}
@@ -588,8 +588,8 @@ func TestIsS3NotFound(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := isS3NotFound(tt.err); got != tt.want {
-				t.Errorf("expected isS3NotFound %v, got %v", tt.want, got)
+			if got := IsS3NotFound(tt.err); got != tt.want {
+				t.Errorf("expected IsS3NotFound %v, got %v", tt.want, got)
 			}
 		})
 	}

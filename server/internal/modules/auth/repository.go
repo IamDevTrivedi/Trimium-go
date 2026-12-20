@@ -17,14 +17,15 @@ import (
 )
 
 type user struct {
-	ID           string
-	FirstName    string
-	LastName     string
-	Email        string
-	Username     string
-	PasswordHash string
-	CreatedAt    int64
-	UpdatedAt    int64
+	ID             string
+	FirstName      string
+	LastName       string
+	Email          string
+	Username       string
+	ProfilePhotoID string
+	PasswordHash   string
+	CreatedAt      int64
+	UpdatedAt      int64
 }
 
 type signUpCID struct {
@@ -70,14 +71,15 @@ type refreshToken struct {
 
 // The MongoDB form of the records above. Only the repository works with these.
 type userDocument struct {
-	ID           bson.ObjectID `bson:"_id"`
-	FirstName    string        `bson:"first_name"`
-	LastName     string        `bson:"last_name"`
-	Email        string        `bson:"email"`
-	Username     string        `bson:"username"`
-	PasswordHash string        `bson:"password_hash"`
-	CreatedAt    int64         `bson:"created_at"`
-	UpdatedAt    int64         `bson:"updated_at"`
+	ID             bson.ObjectID `bson:"_id"`
+	FirstName      string        `bson:"first_name"`
+	LastName       string        `bson:"last_name"`
+	Email          string        `bson:"email"`
+	Username       string        `bson:"username"`
+	ProfilePhotoID string        `bson:"profile_photo_id"`
+	PasswordHash   string        `bson:"password_hash"`
+	CreatedAt      int64         `bson:"created_at"`
+	UpdatedAt      int64         `bson:"updated_at"`
 }
 
 type mfaDocument struct {
@@ -174,14 +176,15 @@ func (r *repository) GetUserByEmail(ctx context.Context, email string) (*user, e
 	}
 
 	return &user{
-		ID:           doc.ID.Hex(),
-		FirstName:    doc.FirstName,
-		LastName:     doc.LastName,
-		Email:        doc.Email,
-		Username:     doc.Username,
-		PasswordHash: doc.PasswordHash,
-		CreatedAt:    doc.CreatedAt,
-		UpdatedAt:    doc.UpdatedAt,
+		ID:             doc.ID.Hex(),
+		FirstName:      doc.FirstName,
+		LastName:       doc.LastName,
+		Email:          doc.Email,
+		Username:       doc.Username,
+		ProfilePhotoID: doc.ProfilePhotoID,
+		PasswordHash:   doc.PasswordHash,
+		CreatedAt:      doc.CreatedAt,
+		UpdatedAt:      doc.UpdatedAt,
 	}, nil
 }
 
@@ -203,14 +206,15 @@ func (r *repository) GetUserByID(ctx context.Context, id string) (*user, error) 
 	}
 
 	return &user{
-		ID:           doc.ID.Hex(),
-		FirstName:    doc.FirstName,
-		LastName:     doc.LastName,
-		Email:        doc.Email,
-		Username:     doc.Username,
-		PasswordHash: doc.PasswordHash,
-		CreatedAt:    doc.CreatedAt,
-		UpdatedAt:    doc.UpdatedAt,
+		ID:             doc.ID.Hex(),
+		FirstName:      doc.FirstName,
+		LastName:       doc.LastName,
+		Email:          doc.Email,
+		Username:       doc.Username,
+		ProfilePhotoID: doc.ProfilePhotoID,
+		PasswordHash:   doc.PasswordHash,
+		CreatedAt:      doc.CreatedAt,
+		UpdatedAt:      doc.UpdatedAt,
 	}, nil
 }
 
@@ -228,14 +232,15 @@ var errDuplicateUser = errors.New("auth: duplicate user")
 // CreateUser inserts a new user and returns errDuplicateUser when a unique index rejects the write.
 func (r *repository) CreateUser(ctx context.Context, u user) error {
 	doc := userDocument{
-		ID:           bson.NewObjectID(),
-		FirstName:    u.FirstName,
-		LastName:     u.LastName,
-		Email:        u.Email,
-		Username:     u.Username,
-		PasswordHash: u.PasswordHash,
-		CreatedAt:    u.CreatedAt,
-		UpdatedAt:    u.UpdatedAt,
+		ID:             bson.NewObjectID(),
+		FirstName:      u.FirstName,
+		LastName:       u.LastName,
+		Email:          u.Email,
+		Username:       u.Username,
+		ProfilePhotoID: database.FallbackProfilePhotoObjectName,
+		PasswordHash:   u.PasswordHash,
+		CreatedAt:      u.CreatedAt,
+		UpdatedAt:      u.UpdatedAt,
 	}
 
 	if _, err := r.mongo.Collection(database.UsersCollection).InsertOne(ctx, doc); err != nil {

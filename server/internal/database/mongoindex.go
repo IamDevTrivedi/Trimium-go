@@ -22,7 +22,7 @@ var mongoIndexes = []mongoIndex{
 	{collection: MFACollection, keys: bson.D{{Key: "user_id", Value: 1}}, unique: true},
 	{collection: SessionsCollection, keys: bson.D{{Key: "user_id", Value: 1}, {Key: "revoked_at", Value: 1}}},
 	{collection: RefreshTokensCollection, keys: bson.D{{Key: "token_hash", Value: 1}}, unique: true},
-	{collection: PendingUploadsCollection, keys: bson.D{{Key: "user_id", Value: 1}, {Key: "status", Value: 1}}},
+	{collection: UploadsCollection, keys: bson.D{{Key: "user_id", Value: 1}, {Key: "status", Value: 1}}},
 }
 
 func ensureIndexes(ctx context.Context, db *mongo.Database) error {

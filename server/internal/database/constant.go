@@ -2,18 +2,25 @@ package database
 
 // MongoDB
 const (
-	UsersCollection          = "users"
-	MFACollection            = "mfa"
-	SessionsCollection       = "sessions"
-	RefreshTokensCollection  = "refresh_tokens"
-	PendingUploadsCollection = "pending_uploads"
+	UsersCollection         = "users"
+	MFACollection           = "mfa"
+	SessionsCollection      = "sessions"
+	RefreshTokensCollection = "refresh_tokens"
+	UploadsCollection       = "uploads"
 )
 
-// S3 & Related
-const S3PublicPrefix = "public/"
-
+// S3 prefixes
 const (
-	fallbackProfilePhotoObjectName  = "fallback-profile-photo"
+	publicKeyPrefix             = "public/"
+	uploadKeyPrefix             = "upload/"
+	profilePhoto                = "profile_photo/"
+	publicProfilePhotoKeyPrefix = publicKeyPrefix + profilePhoto
+	profilePhotoUploadKeyPrefix = uploadKeyPrefix + profilePhoto
+)
+
+// Profile Photo Related
+const (
+	FallbackProfilePhotoObjectName  = "fallback-profile-photo"
 	fallbackProfilePhotoContentType = "image/webp"
 	corsMaxAgeSeconds               = int32(3000)
 )

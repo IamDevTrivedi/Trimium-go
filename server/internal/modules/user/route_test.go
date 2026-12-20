@@ -32,31 +32,62 @@ func (r *callRecorder) HandleUpdateProfile(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+func (r *callRecorder) HandleCreateProfilePhotoUploadURL(c *gin.Context) {
+	r.calls = append(r.calls, "create profile photo upload url")
+	c.Status(http.StatusNoContent)
+}
+
+func (r *callRecorder) HandleConfirmProfilePhoto(c *gin.Context) {
+	r.calls = append(r.calls, "confirm profile photo")
+	c.Status(http.StatusNoContent)
+}
+
 func noopMiddleware(*gin.Context) {}
 
 func TestRegisterRoutes_WiresMiddlewareAndHandlers(t *testing.T) {
 	tests := []struct {
 		method    string
+		path      string
 		wantCalls []string
 	}{
 		{
 			method:    http.MethodGet,
+			path:      "/api/v1/user/me",
 			wantCalls: []string{"me limiter", "auth guard", "get profile"},
 		},
 		{
 			method:    http.MethodPatch,
+			path:      "/api/v1/user/me",
 			wantCalls: []string{"update me limiter", "auth guard", "update profile"},
+		},
+		{
+			method:    http.MethodPost,
+			path:      "/api/v1/user/profile-photo/upload-url",
+			wantCalls: []string{"create profile photo upload url limiter", "auth guard", "create profile photo upload url"},
+		},
+		{
+			method:    http.MethodPost,
+			path:      "/api/v1/user/profile-photo/confirm",
+			wantCalls: []string{"confirm profile photo limiter", "auth guard", "confirm profile photo"},
 		},
 	}
 
 	for _, tt := range tests {
-		t.Run(tt.method, func(t *testing.T) {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
 			rec := &callRecorder{}
 			router := gin.New()
-			RegisterRoutes(router, rec.step("me limiter"), rec.step("update me limiter"), rec.step("auth guard"), rec)
+			RegisterRoutes(
+				router,
+				rec.step("me limiter"),
+				rec.step("update me limiter"),
+				rec.step("create profile photo upload url limiter"),
+				rec.step("confirm profile photo limiter"),
+				rec.step("auth guard"),
+				rec,
+			)
 
 			w := httptest.NewRecorder()
-			router.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), tt.method, "/api/v1/user/me", http.NoBody))
+			router.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), tt.method, tt.path, http.NoBody))
 
 			if w.Code != http.StatusNoContent {
 				t.Fatalf("expected status %d, got %d: %s", http.StatusNoContent, w.Code, w.Body.String())
@@ -70,7 +101,7 @@ func TestRegisterRoutes_WiresMiddlewareAndHandlers(t *testing.T) {
 
 func TestRegisterRoutes_RegistersExpectedRoutes(t *testing.T) {
 	router := gin.New()
-	RegisterRoutes(router, noopMiddleware, noopMiddleware, noopMiddleware, &callRecorder{})
+	RegisterRoutes(router, noopMiddleware, noopMiddleware, noopMiddleware, noopMiddleware, noopMiddleware, &callRecorder{})
 
 	routes := router.Routes()
 	got := make([]string, 0, len(routes))
@@ -79,7 +110,12 @@ func TestRegisterRoutes_RegistersExpectedRoutes(t *testing.T) {
 	}
 	slices.Sort(got)
 
-	want := []string{http.MethodGet + " /api/v1/user/me", http.MethodPatch + " /api/v1/user/me"}
+	want := []string{
+		http.MethodGet + " /api/v1/user/me",
+		http.MethodPatch + " /api/v1/user/me",
+		http.MethodPost + " /api/v1/user/profile-photo/confirm",
+		http.MethodPost + " /api/v1/user/profile-photo/upload-url",
+	}
 	if !slices.Equal(got, want) {
 		t.Errorf("expected routes %v, got %v", want, got)
 	}
@@ -88,20 +124,33 @@ func TestRegisterRoutes_RegistersExpectedRoutes(t *testing.T) {
 func TestRegister_RoutesCarryTheirOwnLimiter(t *testing.T) {
 	tests := []struct {
 		method  string
+		path    string
 		wantKey string
 	}{
 		{
 			method:  http.MethodGet,
+			path:    "/api/v1/user/me",
 			wantKey: "rl:user:me:203.0.113.7",
 		},
 		{
 			method:  http.MethodPatch,
+			path:    "/api/v1/user/me",
 			wantKey: "rl:user:me:update:203.0.113.7",
+		},
+		{
+			method:  http.MethodPost,
+			path:    "/api/v1/user/profile-photo/upload-url",
+			wantKey: "rl:user:profile-photo:upload-url:203.0.113.7",
+		},
+		{
+			method:  http.MethodPost,
+			path:    "/api/v1/user/profile-photo/confirm",
+			wantKey: "rl:user:profile-photo:confirm:203.0.113.7",
 		},
 	}
 
 	for _, tt := range tests {
-		t.Run(tt.method, func(t *testing.T) {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
 			store := newTestRedis(t)
 
 			router := gin.New()
@@ -110,7 +159,7 @@ func TestRegister_RoutesCarryTheirOwnLimiter(t *testing.T) {
 				c.AbortWithStatus(http.StatusTeapot)
 			}, store, nil, nil)
 
-			w := serveLimitedRequest(t, router, tt.method, "/api/v1/user/me")
+			w := serveLimitedRequest(t, router, tt.method, tt.path)
 
 			if w.Code != http.StatusTeapot {
 				t.Fatalf("expected status %d, got %d: %s", http.StatusTeapot, w.Code, w.Body.String())

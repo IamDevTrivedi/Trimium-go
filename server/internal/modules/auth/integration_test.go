@@ -147,6 +147,7 @@ func TestRepository_Users_Integration(t *testing.T) {
 	}
 	want := input
 	want.ID = gotByEmail.ID
+	want.ProfilePhotoID = database.FallbackProfilePhotoObjectName
 	if *gotByEmail != want {
 		t.Errorf("GetUserByEmail mismatch: got %+v, want %+v", *gotByEmail, want)
 	}
