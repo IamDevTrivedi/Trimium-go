@@ -91,7 +91,7 @@ func TestNewMongo_Integration(t *testing.T) {
 		t.Fatalf("Ping failed: %v", err)
 	}
 
-	// Verify all 5 indexes declared in mongoIndexes exist with the right uniqueness.
+	// Verify all indexes declared in mongoIndexes exist with the right uniqueness.
 	for _, want := range mongoIndexes {
 		cur, err := store.Collection(want.collection).Indexes().List(t.Context())
 		if err != nil {
@@ -281,7 +281,6 @@ func TestNewS3_Integration(t *testing.T) {
 		AccessKeyID:              accessKey,
 		SecretAccessKey:          secretKey,
 		ForcePathStyle:           true,
-		PublicPrefix:             "public/",
 		PublicBaseURL:            endpoint + "/" + bucket,
 		PresignExpires:           5 * time.Minute,
 		CORSAllowedOrigins:       []string{origin},
@@ -353,7 +352,7 @@ func TestNewS3_Integration(t *testing.T) {
 		t.Errorf("expected CORS MaxAgeSeconds=%d, got %d", corsMaxAgeSeconds, aws.ToInt32(rule.MaxAgeSeconds))
 	}
 
-	key := store.PublicPrefix() + fallbackProfilePhotoObjectName
+	key := store.PublicProfilePhotoKey(FallbackProfilePhotoObjectName)
 	headOut, err := store.Client().HeadObject(t.Context(), &s3.HeadObjectInput{
 		Bucket: aws.String(bucket),
 		Key:    aws.String(key),

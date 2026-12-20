@@ -28,8 +28,6 @@ const (
 	closeTimeout             = 5 * time.Second  // releasing database connections
 	shutdownTimeout          = 10 * time.Second // graceful HTTP server shutdown
 	globalRateLimitPerMinute = 300
-	fallbackProfilePhotoPath = "data/assets/fallback-profile-photo.webp"
-	defaultGeoIPDBPath       = "data/geoip/GeoLite2-City.mmdb"
 )
 
 func main() {
@@ -113,11 +111,10 @@ func run() error {
 		AccessKeyID:              cfg.AWSAccessKeyID,
 		SecretAccessKey:          cfg.AWSSecretAccessKey,
 		ForcePathStyle:           cfg.S3ForcePathStyle,
-		PublicPrefix:             cfg.S3PublicPrefix,
 		PublicBaseURL:            cfg.S3PublicBaseURL,
 		PresignExpires:           time.Duration(cfg.S3PresignExpiresSeconds) * time.Second,
 		CORSAllowedOrigins:       cfg.S3CORSAllowedOrigins,
-		FallbackProfilePhotoPath: fallbackProfilePhotoPath,
+		FallbackProfilePhotoPath: cfg.FallbackProfilePhotoPath,
 		PingTimeout:              cfg.S3PingTimeout,
 	})
 	if err != nil {
@@ -156,13 +153,8 @@ func run() error {
 	router := gin.New()
 
 	// registering middlewares
-	dbPath := cfg.GeoIPDBPath
-	if dbPath == "" {
-		dbPath = defaultGeoIPDBPath
-	}
-
 	geo, err := middleware.NewGeoResolver(middleware.GeoResolverConfig{
-		DBPath: dbPath,
+		DBPath: cfg.GeoIPDBPath,
 	})
 	if err != nil {
 		return fmt.Errorf("failed to initialize GeoResolver: %w", err)

@@ -71,6 +71,11 @@ func NewMongo(ctx context.Context, opts MongoOptions) (*Mongo, error) {
 		return nil, fmt.Errorf("mongo: ensure indexes: %w", err)
 	}
 
+	if err := ensureFallbackProfilePhotoUpload(ctx, m.db); err != nil {
+		_ = client.Disconnect(context.Background())
+		return nil, fmt.Errorf("mongo: ensure fallback profile photo upload: %w", err)
+	}
+
 	return m, nil
 }
 

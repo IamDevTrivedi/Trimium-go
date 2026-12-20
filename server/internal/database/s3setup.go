@@ -5,9 +5,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,13 +13,6 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
-	"github.com/aws/smithy-go"
-)
-
-const (
-	fallbackProfilePhotoObjectName  = "fallback-profile-photo"
-	fallbackProfilePhotoContentType = "image/webp"
-	corsMaxAgeSeconds               = int32(3000)
 )
 
 //go:embed s3policy.json
@@ -37,6 +28,9 @@ func ensureBucketSetup(ctx context.Context, store *S3, opts S3Options) error {
 	if err := applyBucketCORS(ctx, store, opts.CORSAllowedOrigins); err != nil {
 		return fmt.Errorf("apply cors: %w", err)
 	}
+	if err := applyUploadLifecycleRule(ctx, store); err != nil {
+		return fmt.Errorf("apply upload lifecycle: %w", err)
+	}
 	if err := ensureFallbackProfilePhoto(ctx, store, opts.FallbackProfilePhotoPath); err != nil {
 		return fmt.Errorf("ensure fallback profile photo: %w", err)
 	}
@@ -46,7 +40,7 @@ func ensureBucketSetup(ctx context.Context, store *S3, opts S3Options) error {
 func ensureBucketExists(ctx context.Context, store *S3) error {
 	if err := store.Ping(ctx); err == nil {
 		return nil
-	} else if !isS3NotFound(err) {
+	} else if !IsS3NotFound(err) {
 		return err
 	}
 
@@ -78,7 +72,7 @@ func renderPublicBucketPolicy(bucket, publicPrefix string) (string, error) {
 }
 
 func applyPublicBucketPolicy(ctx context.Context, store *S3) error {
-	policy, err := renderPublicBucketPolicy(store.bucket, store.publicPrefix)
+	policy, err := renderPublicBucketPolicy(store.bucket, publicKeyPrefix)
 	if err != nil {
 		return err
 	}
@@ -108,8 +102,24 @@ func applyBucketCORS(ctx context.Context, store *S3, allowedOrigins []string) er
 	return err
 }
 
+func applyUploadLifecycleRule(ctx context.Context, store *S3) error {
+	_, err := store.client.PutBucketLifecycleConfiguration(ctx, &s3.PutBucketLifecycleConfigurationInput{
+		Bucket: aws.String(store.bucket),
+		LifecycleConfiguration: &types.BucketLifecycleConfiguration{
+			Rules: []types.LifecycleRule{
+				{
+					Status:     types.ExpirationStatusEnabled,
+					Filter:     &types.LifecycleRuleFilter{Prefix: aws.String(uploadKeyPrefix)},
+					Expiration: &types.LifecycleExpiration{Days: aws.Int32(uploadLifecycleExpirationDays)},
+				},
+			},
+		},
+	})
+	return err
+}
+
 func ensureFallbackProfilePhoto(ctx context.Context, store *S3, assetPath string) error {
-	key := store.publicPrefix + fallbackProfilePhotoObjectName
+	key := store.PublicProfilePhotoKey(FallbackProfilePhotoObjectName)
 
 	_, err := store.client.HeadObject(ctx, &s3.HeadObjectInput{
 		Bucket: aws.String(store.bucket),
@@ -118,7 +128,7 @@ func ensureFallbackProfilePhoto(ctx context.Context, store *S3, assetPath string
 	if err == nil {
 		return nil
 	}
-	if !isS3NotFound(err) {
+	if !IsS3NotFound(err) {
 		return fmt.Errorf("head object %q: %w", key, err)
 	}
 
@@ -139,25 +149,4 @@ func ensureFallbackProfilePhoto(ctx context.Context, store *S3, assetPath string
 	}
 
 	return nil
-}
-
-func isS3NotFound(err error) bool {
-	if err == nil {
-		return false
-	}
-
-	var statusErr interface{ HTTPStatusCode() int }
-	if errors.As(err, &statusErr) && statusErr.HTTPStatusCode() == http.StatusNotFound {
-		return true
-	}
-
-	var apiErr smithy.APIError
-	if errors.As(err, &apiErr) {
-		switch apiErr.ErrorCode() {
-		case "NotFound", "NoSuchBucket", "NoSuchKey":
-			return true
-		}
-	}
-
-	return false
 }

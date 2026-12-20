@@ -39,7 +39,6 @@ func validS3Options(t *testing.T, endpoint string) S3Options {
 		AccessKeyID:              "test-access-key",
 		SecretAccessKey:          "test-secret-key",
 		ForcePathStyle:           true,
-		PublicPrefix:             "public/",
 		PublicBaseURL:            "http://localhost:5008/local-app-bucket",
 		PresignExpires:           5 * time.Minute,
 		CORSAllowedOrigins:       []string{"http://localhost:3001"},
@@ -78,11 +77,6 @@ func TestNewS3_Validation(t *testing.T) {
 			name:    "empty secret access key",
 			mutate:  func(o *S3Options) { o.SecretAccessKey = "" },
 			wantErr: "s3: secret access key is required",
-		},
-		{
-			name:    "empty public prefix",
-			mutate:  func(o *S3Options) { o.PublicPrefix = "/" },
-			wantErr: "s3: public prefix is required",
 		},
 		{
 			name:    "empty public base url",
@@ -220,7 +214,7 @@ func TestNewS3_BucketSetupAndOperations(t *testing.T) {
 			case http.MethodPut:
 				body, _ := io.ReadAll(r.Body)
 				objects[key] = string(body)
-				if key == "public/fallback-profile-photo" {
+				if key == "public/profile_photo/fallback-profile-photo" {
 					uploadedPhotos++
 				}
 				w.WriteHeader(http.StatusOK)
@@ -246,7 +240,6 @@ func TestNewS3_BucketSetupAndOperations(t *testing.T) {
 	defer srv.Close()
 
 	opts := validS3Options(t, srv.URL)
-	opts.PublicPrefix = "/public"
 
 	store, err := NewS3(t.Context(), opts)
 	if err != nil {
@@ -261,9 +254,6 @@ func TestNewS3_BucketSetupAndOperations(t *testing.T) {
 	}
 	if store.Region() != "us-east-1" {
 		t.Errorf("Region() = %q, want %q", store.Region(), "us-east-1")
-	}
-	if store.PublicPrefix() != "public/" {
-		t.Errorf("PublicPrefix() = %q, want %q", store.PublicPrefix(), "public/")
 	}
 	if store.PublicBaseURL() != "http://localhost:5008/local-app-bucket" {
 		t.Errorf("PublicBaseURL() = %q, want %q", store.PublicBaseURL(), "http://localhost:5008/local-app-bucket")
@@ -282,8 +272,8 @@ func TestNewS3_BucketSetupAndOperations(t *testing.T) {
 	if !strings.Contains(storedCORS, "http://localhost:3001") {
 		t.Errorf("unexpected storedCORS: %s", storedCORS)
 	}
-	if objects["public/fallback-profile-photo"] != "webp-bytes" || uploadedPhotos != 1 {
-		t.Errorf("unexpected fallback upload state: val=%q count=%d", objects["public/fallback-profile-photo"], uploadedPhotos)
+	if objects["public/profile_photo/fallback-profile-photo"] != "webp-bytes" || uploadedPhotos != 1 {
+		t.Errorf("unexpected fallback upload state: val=%q count=%d", objects["public/profile_photo/fallback-profile-photo"], uploadedPhotos)
 	}
 	mu.Unlock()
 
@@ -368,50 +358,8 @@ func newTestS3Store(endpoint, region string) *S3 {
 			o.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenRequired
 			o.ResponseChecksumValidation = aws.ResponseChecksumValidationWhenRequired
 		}),
-		bucket:       "local-app-bucket",
-		region:       region,
-		publicPrefix: "public/",
-	}
-}
-
-func TestNormalizeS3Prefix(t *testing.T) {
-	tests := []struct {
-		name    string
-		raw     string
-		want    string
-		wantErr string
-	}{
-		{name: "name without slashes", raw: "public", want: "public/"},
-		{name: "name with a trailing slash", raw: "public/", want: "public/"},
-		{name: "name wrapped in slashes", raw: "/public/", want: "public/"},
-		{name: "name with spaces", raw: " public/ ", want: "public/"},
-		{name: "nested path", raw: "/static/public/", want: "static/public/"},
-		{name: "empty", raw: "", wantErr: "s3: public prefix is required"},
-		{name: "spaces only", raw: "   ", wantErr: "s3: public prefix is required"},
-		{name: "slash only", raw: "/", wantErr: "s3: public prefix is required"},
-		{name: "slashes only", raw: "///", wantErr: "s3: public prefix is required"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := normalizeS3Prefix(tt.raw)
-
-			if tt.wantErr != "" {
-				if err == nil {
-					t.Fatalf("expected error %q, got nil", tt.wantErr)
-				}
-				if err.Error() != tt.wantErr {
-					t.Errorf("expected error %q, got %q", tt.wantErr, err.Error())
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("expected nil error, got %v", err)
-			}
-			if got != tt.want {
-				t.Errorf("expected prefix %q, got %q", tt.want, got)
-			}
-		})
+		bucket: "local-app-bucket",
+		region: region,
 	}
 }
 
@@ -542,8 +490,8 @@ func TestS3_Ping(t *testing.T) {
 			if err == nil {
 				t.Fatal("expected error, got nil")
 			}
-			if got := isS3NotFound(err); got != tt.wantIsNotFound {
-				t.Errorf("expected isS3NotFound %v, got %v: %v", tt.wantIsNotFound, got, err)
+			if got := IsS3NotFound(err); got != tt.wantIsNotFound {
+				t.Errorf("expected IsS3NotFound %v, got %v: %v", tt.wantIsNotFound, got, err)
 			}
 		})
 	}

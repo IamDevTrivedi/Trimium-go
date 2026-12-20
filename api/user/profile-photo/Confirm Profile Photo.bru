@@ -1,0 +1,124 @@
+meta {
+  name: Confirm Profile Photo
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{appURL}}/api/v1/user/profile-photo/confirm
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "upload_id": "6b27e93c802627adb44b8b89"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response returns the account with the new profile photo", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("Profile photo confirmed successfully");
+    expect(body.metadata.id).to.be.a("string").and.not.empty;
+    expect(body.metadata.profile_photo_id).to.be.a("string").and.match(/^[0-9a-f]{24}$/);
+    expect(body.metadata.profile_photo_url).to.contain("/public/profile_photo/" + body.metadata.profile_photo_id);
+    expect(body.metadata.password_hash).to.be.undefined;
+  });
+}
+
+docs {
+  # Confirm Profile Photo
+  
+  Checks an uploaded profile photo against the profile photo rules and makes it the profile photo of the signed-in user. It is the last step of the upload, after `Profile Photo Upload URL`.
+  
+  ## Request
+  - **Method:** `POST`
+  - **Endpoint:** `/api/v1/user/profile-photo/confirm`
+  - **Authentication:** `Authorization: Bearer <access token>` from `Signin` or `Refresh`
+  - **Rate Limit:** 10 requests/minute per IP (Key: `user:profile-photo:confirm:<ip>`)
+  
+  ## Request Body
+  
+  | Field | Type | Required | Rule |
+  |---|---|---|---|
+  | `upload_id` | `string` | Yes | 24 lowercase hex characters. The `upload_id` that `Profile Photo Upload URL` returned. |
+  
+  ```json
+  {
+    "upload_id": "65f1c2a3b4d5e6f7a8b9c0d1"
+  }
+  ```
+  
+  ## Profile Photo Rules
+  
+  The content type is fixed to the declared `content_type` by the signature of the upload URL. The other rules run on the uploaded file, in this order:
+  
+  | # | Rule | Limit |
+  |---|---|---|
+  | 1 | Size | 1 byte to 2 MiB (2,097,152 bytes) |
+  | 2 | Image | The bytes are an image of the declared content type: WebP, JPEG or PNG |
+  | 3 | Dimensions | Width up to 4096 pixels and height up to 4096 pixels |
+  
+  ## Behaviour
+  1. `AuthGuard` verifies the access token and checks that its session is not revoked.
+  2. The `upload_id` must be 24 lowercase hex characters.
+  3. The account is loaded by the `sub` of the token.
+  4. The upload is loaded by `_id` from the `uploads` collection. Its `user_id` must be this account. An unknown id and the id of another account answer the same.
+  5. The `status` of the upload decides the way. `pending`: continue. `processed`: the upload was confirmed before, so only step 11 runs and the response is `200`. Any other status (`failed`): `409`.
+  6. The object `upload/profile_photo/<upload_id>` must exist in S3. The size comes from the object's metadata. Of its content, only the image header is read, never the whole file.
+  7. The header is read with the decoder of the declared `content_type`, which gives the width and the height. Bytes that are not an image of that type leave both at 0.
+  8. The rules run in the order of the table. The first one that fails sets `status` to `failed` on the upload and answers `400`.
+  9. The object is copied to `public/profile_photo/<upload_id>`, which is publicly readable, and the uploaded object is deleted.
+  10. The upload gets `status` `processed` and a new `updated_at`.
+  11. One update sets `profile_photo_id` = the upload id and `updated_at` = now on the account.
+  12. The account is returned in the shape of `Me`.
+  
+  The writes of steps 9 to 11 are not one transaction. Each is atomic on its own. A request that fails between steps 10 and 11 can be repeated: it finds the `processed` upload and finishes at step 11.
+  
+  The object of an upload that is not confirmed is removed by the bucket's lifecycle rule once it is a day old. The document keeps its `status`. Nothing deletes the photo that this one replaces: it keeps its object in `public/profile_photo/`.
+  
+  ## Responses
+  - **200 OK:** The account with the new profile photo.
+    ```json
+    {
+      "success": true,
+      "msg": "Profile photo confirmed successfully",
+      "metadata": {
+        "id": "000000000000000000000000",
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "username": "john_doe",
+        "profile_photo_id": "65f1c2a3b4d5e6f7a8b9c0d1",
+        "profile_photo_url": "http://<s3-public-base-url>/public/profile_photo/65f1c2a3b4d5e6f7a8b9c0d1",
+        "created_at": 1732550400000,
+        "updated_at": 1732550500000
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), the `upload_id` is not 24 lowercase hex characters (`Invalid upload id`), the upload is unknown, belongs to another account or its object is not in S3 (`Upload not found`; also the answer after the bucket's lifecycle rule removed the object), or a rule fails (`Profile photo must be at most 2 MiB`, `Profile photo is not a valid image`, `Profile photo must be at most 4096 x 4096 pixels`).
+  - **401 Unauthorized:** No or bad access token, or the session is revoked (from `AuthGuard`), or the account behind the token no longer exists (`User not found`).
+  - **409 Conflict:** The upload is not pending, which is the case after it failed a rule (`Upload is not pending`). Nothing is changed.
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** S3 or MongoDB failed (`Failed to confirm profile photo`). The upload stays `pending`, so the request can be repeated.
+  
+  ## Notes
+  - The order is `Profile Photo Upload URL`, then `PUT` the file to the returned `url`, then this request with the returned `upload_id`.
+  - Send this request only after the `PUT` has finished. Before that the object is missing, which answers `Upload not found` and leaves the upload `pending`.
+  - A failed rule is final for that upload. Ask for a new upload URL to try another file.
+  - A repeated call with the same `upload_id` answers `200` again and sets the same photo.
+  - Confirm within a day of the upload. The bucket's lifecycle rule removes the object once it is a day old, and a confirm after that answers `Upload not found`. Ask for a new upload URL.
+}

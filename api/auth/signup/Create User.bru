@@ -19,7 +19,7 @@ body:json {
     "first_name": "John",
     "last_name": "Doe",
     "username": "john_doe",
-    "cid": "01a260c4-48d7-75a9-a4ed-a56b21f425bc",
+    "cid": "01a2937b-6414-7ab3-a6a2-cdf2ad1e89f6",
     "password": "S3curePassw0rd!"
   }
 }
@@ -88,12 +88,13 @@ docs {
     "email": "john.doe@example.com",
     "username": "john_doe",
     "password_hash": "$argon2id$v=19$m=...,t=...,p=...$...$...",
+    "profile_photo_id": "fallback-profile-photo",
     "created_at": 1732550000000,
     "updated_at": 1732550000000
   }
   ```
   
-  `created_at` and `updated_at` are epoch milliseconds.
+  `created_at` and `updated_at` are epoch milliseconds. `profile_photo_id` is the upload id of the fallback profile photo, which every new account starts with.
   
   ## Responses
   - **201 Created:** The account is created and the `cid` is deleted.

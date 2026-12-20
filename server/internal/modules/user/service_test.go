@@ -11,10 +11,19 @@ import (
 )
 
 type mockRepository struct {
-	t               *testing.T
-	getUserByID     func(context.Context, string) (*user, error)
-	usernameTakenBy func(context.Context, string, string) (bool, error)
-	updateProfile   func(context.Context, string, string, string, string, int64) error
+	t                           *testing.T
+	getUserByID                 func(context.Context, string) (*user, error)
+	usernameTakenBy             func(context.Context, string, string) (bool, error)
+	updateProfile               func(context.Context, string, string, string, string, int64) error
+	profilePhotoURL             func(string) string
+	newUploadID                 func() string
+	createUpload                func(context.Context, upload) error
+	createProfilePhotoUploadURL func(context.Context, string, string) (string, error)
+	getUploadByID               func(context.Context, string) (*upload, error)
+	getProfilePhotoUploadObject func(context.Context, string, string) (*profilePhotoUploadObject, error)
+	moveProfilePhotoToPublic    func(context.Context, string) error
+	updateUploadStatus          func(context.Context, string, string, string, int64) error
+	updateProfilePhotoID        func(context.Context, string, string, int64) error
 }
 
 func (m *mockRepository) GetUserByID(ctx context.Context, id string) (*user, error) {
@@ -38,17 +47,83 @@ func (m *mockRepository) UpdateProfile(ctx context.Context, id, firstName, lastN
 	return m.updateProfile(ctx, id, firstName, lastName, username, updatedAt)
 }
 
+func (m *mockRepository) ProfilePhotoURL(profilePhotoID string) string {
+	if m.profilePhotoURL == nil {
+		m.t.Fatalf("unexpected call to ProfilePhotoURL")
+	}
+	return m.profilePhotoURL(profilePhotoID)
+}
+
+func (m *mockRepository) NewUploadID() string {
+	if m.newUploadID == nil {
+		m.t.Fatalf("unexpected call to NewUploadID")
+	}
+	return m.newUploadID()
+}
+
+func (m *mockRepository) CreateUpload(ctx context.Context, u upload) error {
+	if m.createUpload == nil {
+		m.t.Fatalf("unexpected call to CreateUpload")
+	}
+	return m.createUpload(ctx, u)
+}
+
+func (m *mockRepository) CreateProfilePhotoUploadURL(ctx context.Context, uploadID, contentType string) (string, error) {
+	if m.createProfilePhotoUploadURL == nil {
+		m.t.Fatalf("unexpected call to CreateProfilePhotoUploadURL")
+	}
+	return m.createProfilePhotoUploadURL(ctx, uploadID, contentType)
+}
+
+func (m *mockRepository) GetUploadByID(ctx context.Context, id string) (*upload, error) {
+	if m.getUploadByID == nil {
+		m.t.Fatalf("unexpected call to GetUploadByID")
+	}
+	return m.getUploadByID(ctx, id)
+}
+
+func (m *mockRepository) GetProfilePhotoUploadObject(ctx context.Context, uploadID, contentType string) (*profilePhotoUploadObject, error) {
+	if m.getProfilePhotoUploadObject == nil {
+		m.t.Fatalf("unexpected call to GetProfilePhotoUploadObject")
+	}
+	return m.getProfilePhotoUploadObject(ctx, uploadID, contentType)
+}
+
+func (m *mockRepository) MoveProfilePhotoToPublic(ctx context.Context, uploadID string) error {
+	if m.moveProfilePhotoToPublic == nil {
+		m.t.Fatalf("unexpected call to MoveProfilePhotoToPublic")
+	}
+	return m.moveProfilePhotoToPublic(ctx, uploadID)
+}
+
+func (m *mockRepository) UpdateUploadStatus(ctx context.Context, id, fromStatus, toStatus string, updatedAt int64) error {
+	if m.updateUploadStatus == nil {
+		m.t.Fatalf("unexpected call to UpdateUploadStatus")
+	}
+	return m.updateUploadStatus(ctx, id, fromStatus, toStatus, updatedAt)
+}
+
+func (m *mockRepository) UpdateProfilePhotoID(ctx context.Context, userID, profilePhotoID string, updatedAt int64) error {
+	if m.updateProfilePhotoID == nil {
+		m.t.Fatalf("unexpected call to UpdateProfilePhotoID")
+	}
+	return m.updateProfilePhotoID(ctx, userID, profilePhotoID, updatedAt)
+}
+
 func sampleUser() *user {
 	return &user{
-		ID:        "65f1c2a3b4d5e6f7a8b9c0d1",
-		FirstName: "John",
-		LastName:  "Doe",
-		Email:     "john.doe@example.com",
-		Username:  "john_doe",
-		CreatedAt: 1732550400000,
-		UpdatedAt: 1732550400000,
+		ID:             "65f1c2a3b4d5e6f7a8b9c0d1",
+		FirstName:      "John",
+		LastName:       "Doe",
+		Email:          "john.doe@example.com",
+		Username:       "john_doe",
+		ProfilePhotoID: "fallback-profile-photo",
+		CreatedAt:      1732550400000,
+		UpdatedAt:      1732550400000,
 	}
 }
+
+const sampleProfilePhotoURL = "http://localhost:5008/local-app-bucket/public/profile_photo/fallback-profile-photo"
 
 func (m *mockRepository) requireContext(ctx context.Context) {
 	m.t.Helper()
@@ -113,6 +188,14 @@ func TestService_GetProfile(t *testing.T) {
 				}
 				return tt.account, tt.repoErr
 			}
+			if tt.wantErr == nil {
+				repo.profilePhotoURL = func(profilePhotoID string) string {
+					if profilePhotoID != account.ProfilePhotoID {
+						t.Errorf("expected profile photo id %q, got %q", account.ProfilePhotoID, profilePhotoID)
+					}
+					return sampleProfilePhotoURL
+				}
+			}
 
 			got, err := NewService(repo).GetProfile(t.Context(), GetProfileInput{UserID: userID})
 
@@ -128,13 +211,15 @@ func TestService_GetProfile(t *testing.T) {
 			}
 
 			want := &ProfileResponse{
-				ID:        account.ID,
-				FirstName: account.FirstName,
-				LastName:  account.LastName,
-				Email:     account.Email,
-				Username:  account.Username,
-				CreatedAt: account.CreatedAt,
-				UpdatedAt: account.UpdatedAt,
+				ID:              account.ID,
+				FirstName:       account.FirstName,
+				LastName:        account.LastName,
+				Email:           account.Email,
+				Username:        account.Username,
+				ProfilePhotoID:  account.ProfilePhotoID,
+				ProfilePhotoURL: sampleProfilePhotoURL,
+				CreatedAt:       account.CreatedAt,
+				UpdatedAt:       account.UpdatedAt,
 			}
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("expected profile %+v, got %+v", want, got)
@@ -237,6 +322,12 @@ func TestService_UpdateProfile(t *testing.T) {
 					writtenAt = updatedAt
 					return nil
 				}
+				repo.profilePhotoURL = func(profilePhotoID string) string {
+					if profilePhotoID != account.ProfilePhotoID {
+						t.Errorf("expected profile photo id %q, got %q", account.ProfilePhotoID, profilePhotoID)
+					}
+					return sampleProfilePhotoURL
+				}
 			}
 
 			before := time.Now().UnixMilli()
@@ -255,13 +346,15 @@ func TestService_UpdateProfile(t *testing.T) {
 			}
 
 			want := &ProfileResponse{
-				ID:        account.ID,
-				FirstName: input.FirstName,
-				LastName:  input.LastName,
-				Email:     account.Email,
-				Username:  input.Username,
-				CreatedAt: account.CreatedAt,
-				UpdatedAt: writtenAt,
+				ID:              account.ID,
+				FirstName:       input.FirstName,
+				LastName:        input.LastName,
+				Email:           account.Email,
+				Username:        input.Username,
+				ProfilePhotoID:  account.ProfilePhotoID,
+				ProfilePhotoURL: sampleProfilePhotoURL,
+				CreatedAt:       account.CreatedAt,
+				UpdatedAt:       writtenAt,
 			}
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("expected profile %+v, got %+v", want, got)
@@ -316,13 +409,15 @@ func TestProfileResponse_JSON(t *testing.T) {
 	}
 
 	want := map[string]any{
-		"id":         "65f1c2a3b4d5e6f7a8b9c0d1",
-		"first_name": "John",
-		"last_name":  "Doe",
-		"email":      "john.doe@example.com",
-		"username":   "john_doe",
-		"created_at": float64(1732550400000),
-		"updated_at": float64(1732550500000),
+		"id":                "65f1c2a3b4d5e6f7a8b9c0d1",
+		"first_name":        "John",
+		"last_name":         "Doe",
+		"email":             "john.doe@example.com",
+		"username":          "john_doe",
+		"profile_photo_id":  "fallback-profile-photo",
+		"profile_photo_url": sampleProfilePhotoURL,
+		"created_at":        float64(1732550400000),
+		"updated_at":        float64(1732550500000),
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("expected JSON %v, got %v", want, got)

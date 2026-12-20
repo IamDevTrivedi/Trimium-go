@@ -7,8 +7,9 @@ last_name      string     (same rules as first_name)
 email          string     (plain ASCII, lowercase, no "+" alias, net/mail-validated; UNIQUE index email_1, ensured at API start)
 username       string     (3-30 chars; ASCII letters, digits, underscores; case-sensitive; UNIQUE index username_1, ensured at API start)
 password_hash  string     (argon2id; time=1, memory=64 MiB, threads=4, key=32 B, salt=16 B; salt and params embedded)
+profile_photo_id string  (-> uploads._id as a string; "fallback-profile-photo" for every new account; never empty)
 created_at     int64      (epoch ms)
-updated_at     int64      (epoch ms; set on create, password change/reset, and profile update)
+updated_at     int64      (epoch ms; set on create, password change/reset, profile update and profile photo confirm)
 
 
 ---
@@ -51,6 +52,21 @@ replaced_by    ObjectId|null   (successor token; audit only)
 
 
 ---
+Collection: uploads
+---
+_id             ObjectId|string (PK; an ObjectId for a user's upload, the string "fallback-profile-photo" for the seeded fallback document)
+user_id         ObjectId   (-> users._id; a user may have several; absent on the fallback document; compound index user_id_1_status_1 on {user_id: 1, status: 1}, ensured at API start)
+content_type    string     (MIME type of the upload; for a profile photo one of image/webp, image/jpeg, image/png, checked by validation.IsValidProfilePhotoContentType)
+status          string     (pending | processing | processed | failed; "pending" on create; "processed" or "failed" set by POST /api/v1/user/profile-photo/confirm)
+created_at      int64      (epoch ms)
+updated_at      int64      (epoch ms; set on create and updated on each status change)
+
+Fallback document, ensured at API start by database.NewMongo: _id "fallback-profile-photo", no user_id, content_type image/webp, status "processed". profile_photo_id of a new account points at it.
+
+POST /api/v1/user/profile-photo/confirm takes a pending upload of the signed-in user and checks its S3 object against the profile photo rules: validation.IsValidProfilePhotoSize (1 byte to 2 MiB), validation.IsValidProfilePhotoImage (the bytes are an image of the content_type), validation.IsValidProfilePhotoDimensions (width and height at most 4096 pixels). A rejected upload gets status "failed". An accepted one is copied to public/profile_photo/<upload_id>, gets status "processed", and its _id becomes profile_photo_id of the account. The object of an upload that is never confirmed is removed by the bucket lifecycle rule once it is a day old (see S3 objects); the document keeps its status. Nothing deletes the object of a photo that gets replaced.
+
+
+---
 Redis keys (ephemeral)
 ---
 signup:cid:NON_VERIFIED:<cid>    JSON {email, IP, UA}   (TTL 5m; pending signup email verification)
@@ -65,4 +81,9 @@ rl:<key>                         counter                (per-route and global ra
 ---
 S3 objects
 ---
-<S3_PUBLIC_PREFIX>fallback-profile-photo   image/webp   (ensured at API start from data/assets/fallback-profile-photo.webp)
+upload/profile_photo/<upload_id>                      declared content type   (private, outside the public prefix; written by the client through the presigned PUT URL of POST /api/v1/user/profile-photo/upload-url; deleted by POST /api/v1/user/profile-photo/confirm once the object is copied, otherwise by the bucket lifecycle rule once it is a day old)
+public/profile_photo/<profile_photo_id>               declared content type   (publicly readable; written by POST /api/v1/user/profile-photo/confirm as a copy of upload/profile_photo/<upload_id>; profile_photo_url of the account resolves to it; also holds the fallback profile photo, profile_photo_id "fallback-profile-photo", ensured at API start from data/assets/fallback-profile-photo.webp)
+
+Key and URL formulation lives in database/s3.go: PublicProfilePhotoKey, PublicProfilePhotoURL (S3 public base URL + public/profile_photo/ + profile_photo_id), ProfilePhotoUploadKey and ProfilePhotoUploadCopySource.
+
+Bucket setup lives in database/s3setup.go and runs at API start from database.NewS3: ensure bucket, public policy, CORS, lifecycle rule, fallback profile photo. The lifecycle rule (applyUploadLifecycleRule) is one enabled rule with filter prefix upload/ and Expiration Days uploadLifecycleExpirationDays (database/constant.go, 1). S3 removes an object under upload/ once it is a day old, on its own daily schedule. It does not update the uploads document. A confirm of an upload whose object is gone answers 400 "Upload not found".

@@ -43,7 +43,7 @@ func newTestRedis(t *testing.T) *database.Redis {
 
 type rateLimiterCase struct {
 	name  string
-	pick  func(meRL, updateMeRL gin.HandlerFunc) gin.HandlerFunc
+	pick  func(meRL, updateMeRL, createProfilePhotoUploadURLRL, confirmProfilePhotoRL gin.HandlerFunc) gin.HandlerFunc
 	limit int
 	key   string
 }
@@ -52,7 +52,7 @@ func rateLimiterCases() []rateLimiterCase {
 	return []rateLimiterCase{
 		{
 			name: "me",
-			pick: func(meRL, _ gin.HandlerFunc) gin.HandlerFunc {
+			pick: func(meRL, _, _, _ gin.HandlerFunc) gin.HandlerFunc {
 				return meRL
 			},
 			limit: meRateLimitPerMinute,
@@ -60,11 +60,27 @@ func rateLimiterCases() []rateLimiterCase {
 		},
 		{
 			name: "update me",
-			pick: func(_, updateMeRL gin.HandlerFunc) gin.HandlerFunc {
+			pick: func(_, updateMeRL, _, _ gin.HandlerFunc) gin.HandlerFunc {
 				return updateMeRL
 			},
 			limit: updateMeRateLimitPerMinute,
 			key:   "rl:user:me:update:203.0.113.7",
+		},
+		{
+			name: "create profile photo upload url",
+			pick: func(_, _, createProfilePhotoUploadURLRL, _ gin.HandlerFunc) gin.HandlerFunc {
+				return createProfilePhotoUploadURLRL
+			},
+			limit: createProfilePhotoUploadURLRateLimitPerMinute,
+			key:   "rl:user:profile-photo:upload-url:203.0.113.7",
+		},
+		{
+			name: "confirm profile photo",
+			pick: func(_, _, _, confirmProfilePhotoRL gin.HandlerFunc) gin.HandlerFunc {
+				return confirmProfilePhotoRL
+			},
+			limit: confirmProfilePhotoRateLimitPerMinute,
+			key:   "rl:user:profile-photo:confirm:203.0.113.7",
 		},
 	}
 }
@@ -106,10 +122,10 @@ func requireRedisKeys(t *testing.T, store *database.Redis, want ...string) {
 }
 
 func TestNewRateLimiters(t *testing.T) {
-	meRL, updateMeRL := NewRateLimiters(newTestRedis(t))
+	meRL, updateMeRL, createProfilePhotoUploadURLRL, confirmProfilePhotoRL := NewRateLimiters(newTestRedis(t))
 
-	if meRL == nil || updateMeRL == nil {
-		t.Fatal("expected NewRateLimiters to return two non-nil rate limiters")
+	if meRL == nil || updateMeRL == nil || createProfilePhotoUploadURLRL == nil || confirmProfilePhotoRL == nil {
+		t.Fatal("expected NewRateLimiters to return four non-nil rate limiters")
 	}
 }
 
@@ -117,8 +133,8 @@ func TestRateLimiter_EnforceLimit(t *testing.T) {
 	for _, tt := range rateLimiterCases() {
 		t.Run(tt.name, func(t *testing.T) {
 			store := newTestRedis(t)
-			meRL, updateMeRL := NewRateLimiters(store)
-			router := newLimitedRouter(tt.pick(meRL, updateMeRL))
+			meRL, updateMeRL, createProfilePhotoUploadURLRL, confirmProfilePhotoRL := NewRateLimiters(store)
+			router := newLimitedRouter(tt.pick(meRL, updateMeRL, createProfilePhotoUploadURLRL, confirmProfilePhotoRL))
 
 			for i := 1; i <= tt.limit+1; i++ {
 				w := serveLimitedRequest(t, router, http.MethodGet, "/test")
@@ -144,8 +160,8 @@ func TestRateLimiter_Keys(t *testing.T) {
 	for _, tt := range rateLimiterCases() {
 		t.Run(tt.name, func(t *testing.T) {
 			store := newTestRedis(t)
-			meRL, updateMeRL := NewRateLimiters(store)
-			router := newLimitedRouter(tt.pick(meRL, updateMeRL))
+			meRL, updateMeRL, createProfilePhotoUploadURLRL, confirmProfilePhotoRL := NewRateLimiters(store)
+			router := newLimitedRouter(tt.pick(meRL, updateMeRL, createProfilePhotoUploadURLRL, confirmProfilePhotoRL))
 
 			w := serveLimitedRequest(t, router, http.MethodGet, "/test")
 

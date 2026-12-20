@@ -18,6 +18,7 @@ func TestMongoIndexes(t *testing.T) {
 		{collection: "mfa", keys: bson.D{{Key: "user_id", Value: 1}}, unique: true},
 		{collection: "sessions", keys: bson.D{{Key: "user_id", Value: 1}, {Key: "revoked_at", Value: 1}}},
 		{collection: "refresh_tokens", keys: bson.D{{Key: "token_hash", Value: 1}}, unique: true},
+		{collection: "uploads", keys: bson.D{{Key: "user_id", Value: 1}, {Key: "status", Value: 1}}},
 	}
 
 	if !reflect.DeepEqual(mongoIndexes, want) {

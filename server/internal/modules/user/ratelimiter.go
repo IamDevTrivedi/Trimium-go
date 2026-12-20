@@ -11,8 +11,10 @@ import (
 
 const meRateLimitPerMinute = 60
 const updateMeRateLimitPerMinute = 10
+const createProfilePhotoUploadURLRateLimitPerMinute = 10
+const confirmProfilePhotoRateLimitPerMinute = 10
 
-func NewRateLimiters(store *database.Redis) (meRL, updateMeRL gin.HandlerFunc) {
+func NewRateLimiters(store *database.Redis) (meRL, updateMeRL, createProfilePhotoUploadURLRL, confirmProfilePhotoRL gin.HandlerFunc) {
 	meRL = middleware.RateLimiter(middleware.RateLimiterConfig{
 		Client: store.Client(),
 		Limit:  meRateLimitPerMinute,
@@ -31,5 +33,23 @@ func NewRateLimiters(store *database.Redis) (meRL, updateMeRL gin.HandlerFunc) {
 		},
 	})
 
-	return meRL, updateMeRL
+	createProfilePhotoUploadURLRL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  createProfilePhotoUploadURLRateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "user:profile-photo:upload-url:" + middleware.GetRequestIP(c)
+		},
+	})
+
+	confirmProfilePhotoRL = middleware.RateLimiter(middleware.RateLimiterConfig{
+		Client: store.Client(),
+		Limit:  confirmProfilePhotoRateLimitPerMinute,
+		Window: 1 * time.Minute,
+		KeyGen: func(c *gin.Context) string {
+			return "user:profile-photo:confirm:" + middleware.GetRequestIP(c)
+		},
+	})
+
+	return meRL, updateMeRL, createProfilePhotoUploadURLRL, confirmProfilePhotoRL
 }

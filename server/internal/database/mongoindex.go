@@ -9,14 +9,6 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-// Collection names shared by index initialization and module repositories.
-const (
-	UsersCollection         = "users"
-	MFACollection           = "mfa"
-	SessionsCollection      = "sessions"
-	RefreshTokensCollection = "refresh_tokens"
-)
-
 type mongoIndex struct {
 	collection string
 	keys       bson.D
@@ -30,6 +22,7 @@ var mongoIndexes = []mongoIndex{
 	{collection: MFACollection, keys: bson.D{{Key: "user_id", Value: 1}}, unique: true},
 	{collection: SessionsCollection, keys: bson.D{{Key: "user_id", Value: 1}, {Key: "revoked_at", Value: 1}}},
 	{collection: RefreshTokensCollection, keys: bson.D{{Key: "token_hash", Value: 1}}, unique: true},
+	{collection: UploadsCollection, keys: bson.D{{Key: "user_id", Value: 1}, {Key: "status", Value: 1}}},
 }
 
 func ensureIndexes(ctx context.Context, db *mongo.Database) error {

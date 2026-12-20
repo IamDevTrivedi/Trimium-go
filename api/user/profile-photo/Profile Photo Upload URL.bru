@@ -1,0 +1,97 @@
+meta {
+  name: Profile Photo Upload URL
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{appURL}}/api/v1/user/profile-photo/upload-url
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "content_type": "image/png"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response returns the upload URL and id", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("Profile photo upload URL created successfully");
+    expect(body.metadata.url).to.be.a("string").and.not.empty;
+    expect(body.metadata.upload_id).to.be.a("string").and.match(/^[0-9a-f]{24}$/);
+  });
+}
+
+docs {
+  # Profile Photo Upload URL
+  
+  Creates a pending upload of a profile photo for the signed-in user and returns a presigned URL. The client uploads the file to that URL.
+  
+  ## Request
+  - **Method:** `POST`
+  - **Endpoint:** `/api/v1/user/profile-photo/upload-url`
+  - **Authentication:** `Authorization: Bearer <access token>` from `Signin` or `Refresh`
+  - **Rate Limit:** 10 requests/minute per IP (Key: `user:profile-photo:upload-url:<ip>`)
+  
+  ## Request Body
+  
+  | Field | Type | Required | Rule |
+  |---|---|---|---|
+  | `content_type` | `string` | Yes | One of `image/webp`, `image/jpeg`, `image/png`. |
+  
+  ```json
+  {
+    "content_type": "image/webp"
+  }
+  ```
+  
+  ## Behaviour
+  1. `AuthGuard` verifies the access token and checks that its session is not revoked.
+  2. The content type is checked against its rule.
+  3. The account is loaded by the `sub` of the token.
+  4. A new document is inserted into the `uploads` collection with the content type, `status` `pending`, and `created_at` and `updated_at` set to now.
+  5. A presigned `PUT` URL is created for the object `upload/profile_photo/<upload_id>`. It is valid for `S3_PRESIGN_EXPIRES_SECONDS`.
+  6. The URL and the upload id are returned.
+  
+  The server writes nothing to S3. The file reaches S3 when the client sends `PUT <url>` with the `Content-Type` header it declared. A `PUT` with another `Content-Type` is rejected, because the content type is part of the signature. The object is outside the public prefix, so it is not publicly readable.
+  
+  ## Responses
+  - **200 OK:** The upload URL and the id of the pending upload.
+    ```json
+    {
+      "success": true,
+      "msg": "Profile photo upload URL created successfully",
+      "metadata": {
+        "url": "http://<s3-endpoint>/<bucket>/upload/profile_photo/000000000000000000000000?X-Amz-Algorithm=...",
+        "upload_id": "000000000000000000000000"
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), or the content type breaks its rule (`Content type must be one of image/webp, image/jpeg, image/png`).
+  - **401 Unauthorized:** No or bad access token, or the session is revoked (from `AuthGuard`), or the account behind the token no longer exists (`User not found`).
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** A dependency failed (`Failed to create profile photo upload URL`).
+  
+  ## Notes
+  - Every call creates a new pending upload. Call it again to get a fresh URL after one expires.
+  - A pending upload does not change the profile photo of the account.
+  - After the `PUT` has finished, send `Confirm Profile Photo` with the `upload_id`. It checks the file against the profile photo rules and makes it the profile photo of the account.
+  - The URL points at `S3_ENDPOINT`, so the client must be able to reach that address. `S3_PUBLIC_BASE_URL` is not used for it.
+  - The bucket CORS rule allows `PUT` from the allowed origins, so a browser can upload straight to the URL.
+  - The object is removed by the bucket's lifecycle rule once it is a day old. Confirm within a day; after that `Confirm Profile Photo` answers `Upload not found`.
+}

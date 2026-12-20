@@ -27,9 +27,11 @@ func TestMain(m *testing.M) {
 }
 
 type mockService struct {
-	t             *testing.T
-	getProfile    func(context.Context, GetProfileInput) (*ProfileResponse, error)
-	updateProfile func(context.Context, UpdateProfileInput) (*ProfileResponse, error)
+	t                           *testing.T
+	getProfile                  func(context.Context, GetProfileInput) (*ProfileResponse, error)
+	updateProfile               func(context.Context, UpdateProfileInput) (*ProfileResponse, error)
+	createProfilePhotoUploadURL func(context.Context, CreateProfilePhotoUploadURLInput) (*ProfilePhotoUploadURLResponse, error)
+	confirmProfilePhoto         func(context.Context, ConfirmProfilePhotoInput) (*ProfileResponse, error)
 }
 
 func (m *mockService) GetProfile(ctx context.Context, input GetProfileInput) (*ProfileResponse, error) {
@@ -46,25 +48,43 @@ func (m *mockService) UpdateProfile(ctx context.Context, input UpdateProfileInpu
 	return m.updateProfile(ctx, input)
 }
 
+func (m *mockService) CreateProfilePhotoUploadURL(ctx context.Context, input CreateProfilePhotoUploadURLInput) (*ProfilePhotoUploadURLResponse, error) {
+	if m.createProfilePhotoUploadURL == nil {
+		m.t.Fatalf("unexpected call to CreateProfilePhotoUploadURL")
+	}
+	return m.createProfilePhotoUploadURL(ctx, input)
+}
+
+func (m *mockService) ConfirmProfilePhoto(ctx context.Context, input ConfirmProfilePhotoInput) (*ProfileResponse, error) {
+	if m.confirmProfilePhoto == nil {
+		m.t.Fatalf("unexpected call to ConfirmProfilePhoto")
+	}
+	return m.confirmProfilePhoto(ctx, input)
+}
+
 func sampleProfile() (*ProfileResponse, map[string]any) {
 	profile := &ProfileResponse{
-		ID:        "65f1c2a3b4d5e6f7a8b9c0d1",
-		FirstName: "John",
-		LastName:  "Doe",
-		Email:     "john.doe@example.com",
-		Username:  "john_doe",
-		CreatedAt: 1732550400000,
-		UpdatedAt: 1732550500000,
+		ID:              "65f1c2a3b4d5e6f7a8b9c0d1",
+		FirstName:       "John",
+		LastName:        "Doe",
+		Email:           "john.doe@example.com",
+		Username:        "john_doe",
+		ProfilePhotoID:  "fallback-profile-photo",
+		ProfilePhotoURL: "http://localhost:5008/local-app-bucket/public/profile_photo/fallback-profile-photo",
+		CreatedAt:       1732550400000,
+		UpdatedAt:       1732550500000,
 	}
 
 	metadata := map[string]any{
-		"id":         profile.ID,
-		"first_name": profile.FirstName,
-		"last_name":  profile.LastName,
-		"email":      profile.Email,
-		"username":   profile.Username,
-		"created_at": float64(profile.CreatedAt),
-		"updated_at": float64(profile.UpdatedAt),
+		"id":                profile.ID,
+		"first_name":        profile.FirstName,
+		"last_name":         profile.LastName,
+		"email":             profile.Email,
+		"username":          profile.Username,
+		"profile_photo_id":  profile.ProfilePhotoID,
+		"profile_photo_url": profile.ProfilePhotoURL,
+		"created_at":        float64(profile.CreatedAt),
+		"updated_at":        float64(profile.UpdatedAt),
 	}
 
 	return profile, metadata
