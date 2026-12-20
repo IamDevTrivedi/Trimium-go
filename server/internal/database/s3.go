@@ -20,7 +20,6 @@ type S3Options struct {
 	AccessKeyID              string
 	SecretAccessKey          string
 	ForcePathStyle           bool
-	PublicPrefix             string
 	PublicBaseURL            string
 	PresignExpires           time.Duration
 	CORSAllowedOrigins       []string
@@ -33,7 +32,6 @@ type S3 struct {
 	presignClient  *s3.PresignClient
 	bucket         string
 	region         string
-	publicPrefix   string
 	publicBaseURL  string
 	presignExpires time.Duration
 }
@@ -54,11 +52,6 @@ func NewS3(ctx context.Context, opts S3Options) (*S3, error) {
 	}
 	if strings.TrimSpace(opts.SecretAccessKey) == "" {
 		return nil, errors.New("s3: secret access key is required")
-	}
-
-	publicPrefix, err := normalizeS3Prefix(opts.PublicPrefix)
-	if err != nil {
-		return nil, err
 	}
 
 	publicBaseURL, err := validateRequiredHTTPURL(opts.PublicBaseURL, "public base url")
@@ -99,7 +92,6 @@ func NewS3(ctx context.Context, opts S3Options) (*S3, error) {
 		presignClient:  s3.NewPresignClient(client),
 		bucket:         opts.Bucket,
 		region:         opts.Region,
-		publicPrefix:   publicPrefix,
 		publicBaseURL:  publicBaseURL,
 		presignExpires: opts.PresignExpires,
 	}
@@ -145,10 +137,6 @@ func (s *S3) Region() string {
 	return s.region
 }
 
-func (s *S3) PublicPrefix() string {
-	return s.publicPrefix
-}
-
 func (s *S3) PublicBaseURL() string {
 	return s.publicBaseURL
 }
@@ -162,14 +150,6 @@ func (s *S3) Ping(ctx context.Context) error {
 		Bucket: aws.String(s.bucket),
 	})
 	return err
-}
-
-func normalizeS3Prefix(raw string) (string, error) {
-	trimmed := strings.Trim(strings.TrimSpace(raw), "/")
-	if trimmed == "" {
-		return "", errors.New("s3: public prefix is required")
-	}
-	return trimmed + "/", nil
 }
 
 func validateOptionalHTTPURL(raw, label string) (string, error) {

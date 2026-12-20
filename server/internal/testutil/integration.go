@@ -163,7 +163,6 @@ func NewS3(t *testing.T) *database.S3 {
 		AccessKeyID:              accessKey,
 		SecretAccessKey:          secretKey,
 		ForcePathStyle:           true,
-		PublicPrefix:             "public/",
 		PublicBaseURL:            endpoint + "/" + bucket,
 		PresignExpires:           5 * time.Minute,
 		CORSAllowedOrigins:       []string{"http://localhost:3001"},

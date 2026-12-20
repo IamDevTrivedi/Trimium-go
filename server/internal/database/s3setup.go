@@ -18,12 +18,6 @@ import (
 	"github.com/aws/smithy-go"
 )
 
-const (
-	fallbackProfilePhotoObjectName  = "fallback-profile-photo"
-	fallbackProfilePhotoContentType = "image/webp"
-	corsMaxAgeSeconds               = int32(3000)
-)
-
 //go:embed s3policy.json
 var s3PolicyTemplate string
 
@@ -78,7 +72,7 @@ func renderPublicBucketPolicy(bucket, publicPrefix string) (string, error) {
 }
 
 func applyPublicBucketPolicy(ctx context.Context, store *S3) error {
-	policy, err := renderPublicBucketPolicy(store.bucket, store.publicPrefix)
+	policy, err := renderPublicBucketPolicy(store.bucket, S3PublicPrefix)
 	if err != nil {
 		return err
 	}
@@ -109,7 +103,7 @@ func applyBucketCORS(ctx context.Context, store *S3, allowedOrigins []string) er
 }
 
 func ensureFallbackProfilePhoto(ctx context.Context, store *S3, assetPath string) error {
-	key := store.publicPrefix + fallbackProfilePhotoObjectName
+	key := S3PublicPrefix + fallbackProfilePhotoObjectName
 
 	_, err := store.client.HeadObject(ctx, &s3.HeadObjectInput{
 		Bucket: aws.String(store.bucket),

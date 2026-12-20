@@ -281,7 +281,6 @@ func TestNewS3_Integration(t *testing.T) {
 		AccessKeyID:              accessKey,
 		SecretAccessKey:          secretKey,
 		ForcePathStyle:           true,
-		PublicPrefix:             "public/",
 		PublicBaseURL:            endpoint + "/" + bucket,
 		PresignExpires:           5 * time.Minute,
 		CORSAllowedOrigins:       []string{origin},
@@ -353,7 +352,7 @@ func TestNewS3_Integration(t *testing.T) {
 		t.Errorf("expected CORS MaxAgeSeconds=%d, got %d", corsMaxAgeSeconds, aws.ToInt32(rule.MaxAgeSeconds))
 	}
 
-	key := store.PublicPrefix() + fallbackProfilePhotoObjectName
+	key := S3PublicPrefix + fallbackProfilePhotoObjectName
 	headOut, err := store.Client().HeadObject(t.Context(), &s3.HeadObjectInput{
 		Bucket: aws.String(bucket),
 		Key:    aws.String(key),

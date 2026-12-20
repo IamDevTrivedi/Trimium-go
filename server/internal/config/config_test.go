@@ -16,7 +16,15 @@ func resetConfigState() {
 	once = sync.Once{}
 }
 
-func validEnvValues() map[string]string {
+func validEnvValues(t *testing.T) map[string]string {
+	t.Helper()
+
+	filesDir := t.TempDir()
+	fallbackPhotoPath := filepath.Join(filesDir, "fallback-profile-photo.webp")
+	geoDBPath := filepath.Join(filesDir, "GeoLite2-City.mmdb")
+	writeFile(t, fallbackPhotoPath, "fake-webp")
+	writeFile(t, geoDBPath, "fake-mmdb")
+
 	return map[string]string{
 		// Application
 		"APP_ENV":              "development",
@@ -67,18 +75,21 @@ func validEnvValues() map[string]string {
 		"AWS_ACCESS_KEY_ID":          "seaweedfs-local-access-key",
 		"AWS_SECRET_ACCESS_KEY":      "seaweedfs-local-secret-key",
 		"S3_FORCE_PATH_STYLE":        "true",
-		"S3_PUBLIC_PREFIX":           "public/",
 		"S3_PUBLIC_BASE_URL":         "http://localhost:5008/local-app-bucket",
 		"S3_PRESIGN_EXPIRES_SECONDS": "300",
 		"S3_CORS_ALLOWED_ORIGINS":    "http://localhost:3001,http://localhost:3000",
 		"S3_PING_TIMEOUT":            "5s",
+
+		// Files
+		"FALLBACK_PROFILE_PHOTO_PATH": fallbackPhotoPath,
+		"GEOIP_DB_PATH":               geoDBPath,
 	}
 }
 
 func setValidEnv(t *testing.T) {
 	t.Helper()
 
-	for key, value := range validEnvValues() {
+	for key, value := range validEnvValues(t) {
 		t.Setenv(key, value)
 	}
 }
@@ -172,9 +183,6 @@ func TestLoad_DevelopmentSuccess(t *testing.T) {
 	if !cfg.S3ForcePathStyle {
 		t.Error("S3ForcePathStyle = false, want true")
 	}
-	if cfg.S3PublicPrefix != "public/" {
-		t.Errorf("S3PublicPrefix = %q, want %q", cfg.S3PublicPrefix, "public/")
-	}
 	if cfg.S3PublicBaseURL != "http://localhost:5008/local-app-bucket" {
 		t.Errorf("S3PublicBaseURL = %q, want %q", cfg.S3PublicBaseURL, "http://localhost:5008/local-app-bucket")
 	}
@@ -187,6 +195,12 @@ func TestLoad_DevelopmentSuccess(t *testing.T) {
 	if cfg.S3PingTimeout != 5*time.Second {
 		t.Errorf("S3PingTimeout = %v, want %v", cfg.S3PingTimeout, 5*time.Second)
 	}
+	if cfg.FallbackProfilePhotoPath == "" {
+		t.Error("FallbackProfilePhotoPath = empty, want file path")
+	}
+	if cfg.GeoIPDBPath == "" {
+		t.Error("GeoIPDBPath = empty, want file path")
+	}
 }
 
 func TestLoad_S3EmptyEndpointAndFalsePathStyleAllowed(t *testing.T) {
@@ -195,7 +209,6 @@ func TestLoad_S3EmptyEndpointAndFalsePathStyleAllowed(t *testing.T) {
 	t.Setenv("APP_ENV", "production")
 	t.Setenv("S3_ENDPOINT", "")
 	t.Setenv("S3_FORCE_PATH_STYLE", "false")
-	unsetEnv(t, "GEOIP_DB_PATH")
 	chdirToTemp(t)
 
 	cfg, err := load()
@@ -208,24 +221,74 @@ func TestLoad_S3EmptyEndpointAndFalsePathStyleAllowed(t *testing.T) {
 	if cfg.S3ForcePathStyle {
 		t.Error("S3ForcePathStyle = true, want false")
 	}
-	if cfg.GeoIPDBPath != "" {
-		t.Errorf("GeoIPDBPath = %q, want empty", cfg.GeoIPDBPath)
+}
+
+func TestLoad_RequiredFilePaths(t *testing.T) {
+	tests := []struct {
+		name string
+		key  string
+	}{
+		{name: "missing fallback profile photo path", key: "FALLBACK_PROFILE_PHOTO_PATH"},
+		{name: "missing geoip db path", key: "GEOIP_DB_PATH"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resetConfigState()
+			setValidEnv(t)
+			t.Setenv("APP_ENV", "production")
+			unsetEnv(t, tt.key)
+			chdirToTemp(t)
+
+			cfg, err := load()
+			if cfg != nil {
+				t.Fatalf("load() cfg = %#v, want nil", cfg)
+			}
+			if err == nil {
+				t.Fatal("load() error = nil, want error")
+			}
+			if !strings.Contains(err.Error(), "config parse") || !strings.Contains(err.Error(), tt.key) {
+				t.Errorf("load() error = %q, want config parse error mentioning %q", err, tt.key)
+			}
+		})
 	}
 }
 
-func TestLoad_OptionalGeoIPDBPath(t *testing.T) {
-	resetConfigState()
-	setValidEnv(t)
-	t.Setenv("APP_ENV", "production")
-	t.Setenv("GEOIP_DB_PATH", "/tmp/custom.mmdb")
-	chdirToTemp(t)
+func TestLoad_FilePathValidationRejectsMissingAndDirectory(t *testing.T) {
+	missingFile := filepath.Join(t.TempDir(), "does-not-exist")
+	dirPath := t.TempDir()
 
-	cfg, err := load()
-	if err != nil {
-		t.Fatalf("load() error = %v", err)
+	tests := []struct {
+		name      string
+		key       string
+		value     string
+		wantField string
+	}{
+		{name: "fallback photo missing file", key: "FALLBACK_PROFILE_PHOTO_PATH", value: missingFile, wantField: "FallbackProfilePhotoPath"},
+		{name: "fallback photo is directory", key: "FALLBACK_PROFILE_PHOTO_PATH", value: dirPath, wantField: "FallbackProfilePhotoPath"},
+		{name: "geoip db missing file", key: "GEOIP_DB_PATH", value: missingFile, wantField: "GeoIPDBPath"},
+		{name: "geoip db is directory", key: "GEOIP_DB_PATH", value: dirPath, wantField: "GeoIPDBPath"},
 	}
-	if cfg.GeoIPDBPath != "/tmp/custom.mmdb" {
-		t.Errorf("GeoIPDBPath = %q, want %q", cfg.GeoIPDBPath, "/tmp/custom.mmdb")
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resetConfigState()
+			setValidEnv(t)
+			t.Setenv("APP_ENV", "production")
+			t.Setenv(tt.key, tt.value)
+			chdirToTemp(t)
+
+			cfg, err := load()
+			if cfg != nil {
+				t.Fatalf("load() cfg = %#v, want nil", cfg)
+			}
+			if err == nil {
+				t.Fatal("load() error = nil, want error")
+			}
+			if !strings.Contains(err.Error(), tt.wantField) || !strings.Contains(err.Error(), "file") {
+				t.Errorf("load() error = %q, want error mentioning %q and %q", err, tt.wantField, "file")
+			}
+		})
 	}
 }
 
@@ -269,7 +332,7 @@ func TestLoad_ProductionWithoutEnvFile(t *testing.T) {
 func TestLoad_ReadsValuesFromDevelopmentEnvFile(t *testing.T) {
 	resetConfigState()
 
-	values := validEnvValues()
+	values := validEnvValues(t)
 	values["APP_ENV"] = "development"
 
 	dir := chdirToTemp(t)
@@ -388,6 +451,8 @@ func TestLoad_ParseErrors(t *testing.T) {
 		{name: "invalid s3 presign int", key: "S3_PRESIGN_EXPIRES_SECONDS", value: "abc"},
 		{name: "empty s3 bucket", key: "S3_BUCKET", value: ""},
 		{name: "invalid s3 ping timeout", key: "S3_PING_TIMEOUT", value: "soon"},
+		{name: "empty fallback profile photo path", key: "FALLBACK_PROFILE_PHOTO_PATH", value: ""},
+		{name: "empty geoip db path", key: "GEOIP_DB_PATH", value: ""},
 	}
 
 	for _, tt := range tests {

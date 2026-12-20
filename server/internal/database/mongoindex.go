@@ -9,14 +9,6 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-// Collection names shared by index initialization and module repositories.
-const (
-	UsersCollection         = "users"
-	MFACollection           = "mfa"
-	SessionsCollection      = "sessions"
-	RefreshTokensCollection = "refresh_tokens"
-)
-
 type mongoIndex struct {
 	collection string
 	keys       bson.D

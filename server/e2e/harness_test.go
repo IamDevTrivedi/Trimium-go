@@ -236,7 +236,7 @@ func mmdbUTF8(buf *bytes.Buffer, s string) {
 	buf.WriteString(s)
 }
 
-func copyFallbackProfilePhoto(t *testing.T, workDir string) {
+func copyFallbackProfilePhoto(t *testing.T, workDir string) string {
 	t.Helper()
 	src := filepath.Join(serverRootDir(), "data", "assets", "fallback-profile-photo.webp")
 	data, err := os.ReadFile(src) // #nosec G304 -- fixed asset path under server/data/assets
@@ -251,6 +251,7 @@ func copyFallbackProfilePhoto(t *testing.T, workDir string) {
 	if err := os.WriteFile(dst, data, 0o600); err != nil { // #nosec G703 -- dst is inside t.TempDir()
 		t.Fatalf("e2e: write fallback profile photo: %v", err)
 	}
+	return dst
 }
 
 type syncBuffer struct {
@@ -363,7 +364,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	if err := os.WriteFile(filepath.Join(workDir, ".env.development"), nil, 0o600); err != nil {
 		t.Fatalf("e2e: create dummy .env.development: %v", err)
 	}
-	copyFallbackProfilePhoto(t, workDir)
+	fallbackPhotoPath := copyFallbackProfilePhoto(t, workDir)
 	geoDBPath := writeEmptyMMDB(t, workDir)
 
 	rdb := redis.NewClient(&redis.Options{
@@ -424,11 +425,11 @@ func newTestEnv(t *testing.T) *testEnv {
 		"AWS_ACCESS_KEY_ID=" + s3AccessKey,
 		"AWS_SECRET_ACCESS_KEY=" + s3SecretKey,
 		"S3_FORCE_PATH_STYLE=true",
-		"S3_PUBLIC_PREFIX=public/",
 		"S3_PUBLIC_BASE_URL=" + s3Endpoint + "/" + s3Bucket,
 		"S3_PRESIGN_EXPIRES_SECONDS=300",
 		"S3_CORS_ALLOWED_ORIGINS=" + defaultFrontendAppURL,
 		"S3_PING_TIMEOUT=5s",
+		"FALLBACK_PROFILE_PHOTO_PATH=" + fallbackPhotoPath,
 		"GEOIP_DB_PATH=" + geoDBPath,
 	}
 
