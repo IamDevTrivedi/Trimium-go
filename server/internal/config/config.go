@@ -58,6 +58,7 @@ type Config struct {
 	S3PresignExpiresSeconds int           `env:"S3_PRESIGN_EXPIRES_SECONDS,required,notEmpty"   validate:"min=1"`
 	S3CORSAllowedOrigins    []string      `env:"S3_CORS_ALLOWED_ORIGINS,required,notEmpty"      validate:"min=1,dive,http_url"`
 	S3PingTimeout           time.Duration `env:"S3_PING_TIMEOUT,required,notEmpty"              validate:"gt=0"`
+	GeoIPDBPath             string        `env:"GEOIP_DB_PATH"`
 }
 
 var (
