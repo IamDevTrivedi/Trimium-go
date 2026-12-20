@@ -28,6 +28,9 @@ func ensureBucketSetup(ctx context.Context, store *S3, opts S3Options) error {
 	if err := applyBucketCORS(ctx, store, opts.CORSAllowedOrigins); err != nil {
 		return fmt.Errorf("apply cors: %w", err)
 	}
+	if err := applyUploadLifecycleRule(ctx, store); err != nil {
+		return fmt.Errorf("apply upload lifecycle: %w", err)
+	}
 	if err := ensureFallbackProfilePhoto(ctx, store, opts.FallbackProfilePhotoPath); err != nil {
 		return fmt.Errorf("ensure fallback profile photo: %w", err)
 	}
@@ -92,6 +95,22 @@ func applyBucketCORS(ctx context.Context, store *S3, allowedOrigins []string) er
 					AllowedHeaders: []string{"*"},
 					ExposeHeaders:  []string{"ETag"},
 					MaxAgeSeconds:  aws.Int32(corsMaxAgeSeconds),
+				},
+			},
+		},
+	})
+	return err
+}
+
+func applyUploadLifecycleRule(ctx context.Context, store *S3) error {
+	_, err := store.client.PutBucketLifecycleConfiguration(ctx, &s3.PutBucketLifecycleConfigurationInput{
+		Bucket: aws.String(store.bucket),
+		LifecycleConfiguration: &types.BucketLifecycleConfiguration{
+			Rules: []types.LifecycleRule{
+				{
+					Status:     types.ExpirationStatusEnabled,
+					Filter:     &types.LifecycleRuleFilter{Prefix: aws.String(uploadKeyPrefix)},
+					Expiration: &types.LifecycleExpiration{Days: aws.Int32(uploadLifecycleExpirationDays)},
 				},
 			},
 		},

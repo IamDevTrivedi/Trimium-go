@@ -24,3 +24,8 @@ const (
 	fallbackProfilePhotoContentType = "image/webp"
 	corsMaxAgeSeconds               = int32(3000)
 )
+
+// Upload lifecycle
+const (
+	uploadLifecycleExpirationDays = int32(1)
+)

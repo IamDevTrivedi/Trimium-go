@@ -152,7 +152,7 @@ func TestEnsureBucketSetup(t *testing.T) {
 	}{
 		{
 			name:         "runs every step",
-			wantRequests: []fakeS3Request{head, write, write, headPhoto},
+			wantRequests: []fakeS3Request{head, write, write, write, headPhoto},
 		},
 		{
 			name: "stops when the bucket cannot be ensured",
@@ -184,7 +184,7 @@ func TestEnsureBucketSetup(t *testing.T) {
 				return req.path == headPhoto.path
 			},
 			wantErr:      "ensure fallback profile photo: ",
-			wantRequests: []fakeS3Request{head, write, write, headPhoto},
+			wantRequests: []fakeS3Request{head, write, write, write, headPhoto},
 		},
 	}
 
