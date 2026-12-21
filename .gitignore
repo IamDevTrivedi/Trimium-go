@@ -14,3 +14,11 @@ server/tmp/
 
 # tmp files 
 **/*.tmp
+
+# Terraform working and state files
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/crash.log
+terraform/crash.*.log
+terraform/*.tfvars

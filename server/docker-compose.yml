@@ -1,0 +1,69 @@
+name: trimium-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    logging: *logging
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    image: trimium-api
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    ports:
+      - "5004:5000"
+    stop_grace_period: 20s
+    volumes:
+      - geoip_data:/app/data/geoip
+    depends_on:
+      geoipupdate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    logging: *logging
+
+  emailworker:
+    build:
+      context: .
+      dockerfile: Dockerfile.emailworker
+    image: trimium-emailworker
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    depends_on:
+      redis:
+        condition: service_healthy
+    logging: *logging
+
+  geoipupdate:
+    build:
+      context: .
+      dockerfile: Dockerfile.geoipupdate
+    image: trimium-geoipupdate
+    env_file:
+      - .env.production
+    volumes:
+      - geoip_data:/app/data/geoip
+
+volumes:
+  redis_data:
+  geoip_data:

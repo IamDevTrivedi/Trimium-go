@@ -1,0 +1,18 @@
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS build
+ARG TARGETARCH
+ENV GOTOOLCHAIN=local
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN mkdir -p /out/data/geoip && touch /out/data/geoip/.gitkeep
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api
+
+FROM gcr.io/distroless/static-debian13:nonroot
+WORKDIR /app
+COPY --from=build /out/api /app/api
+COPY --from=build --chown=nonroot:nonroot /out/data /app/data
+COPY data/assets/fallback-profile-photo.webp /app/data/assets/fallback-profile-photo.webp
+USER nonroot
+ENV APP_ENV=production
+ENTRYPOINT ["/app/api"]
