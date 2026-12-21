@@ -47,6 +47,7 @@
 │   │   ├── App Health.bru
 │   │   ├── Mongo Health.bru
 │   │   ├── Redis Health.bru
+│   │   ├── S3 Health.bru
 │   │   └── folder.bru
 │   ├── infra
 │   │   ├── Mailpit Web.bru
@@ -59,19 +60,23 @@
 │   └── user
 │       ├── Me.bru
 │       ├── Update Me.bru
-│       └── folder.bru
+│       ├── folder.bru
+│       └── profile-photo
+│           ├── Confirm Profile Photo.bru
+│           ├── Profile Photo Upload URL.bru
+│           └── folder.bru
 ├── client_app
 │   └── .gitkeep
 ├── client_lander
 │   └── .gitkeep
 ├── docs
-│   ├── .gitkeep
 │   ├── DIRECTORY_STRUCTURE.txt
 │   ├── schema_brainstrom.txt
 │   └── server-ci-architecture.html
+├── scripts
+│   └── upload_random_profile_photo.py
 ├── server
 │   ├── .air.toml
-│   ├── .gitkeep
 │   ├── .golangci.yml
 │   ├── Makefile
 │   ├── cmd
@@ -88,6 +93,10 @@
 │   │   └── geoip
 │   │       └── .gitkeep
 │   ├── docker-compose.dev.yml
+│   ├── docker-compose.test.yml
+│   ├── e2e
+│   │   ├── harness_test.go
+│   │   └── journeys_test.go
 │   ├── go.mod
 │   ├── go.sum
 │   └── internal
@@ -96,10 +105,15 @@
 │       │   └── config_test.go
 │       ├── crypto
 │       │   ├── aes.go
+│       │   ├── aes_fuzz_test.go
 │       │   ├── aes_test.go
 │       │   ├── argon2.go
+│       │   ├── argon2_bench_test.go
+│       │   ├── argon2_fuzz_test.go
 │       │   ├── argon2_test.go
+│       │   ├── crypto_bench_test.go
 │       │   ├── jwt.go
+│       │   ├── jwt_fuzz_test.go
 │       │   ├── jwt_test.go
 │       │   ├── recoverycode.go
 │       │   ├── recoverycode_test.go
@@ -108,14 +122,18 @@
 │       │   ├── token.go
 │       │   ├── token_test.go
 │       │   ├── totp.go
+│       │   ├── totp_fuzz_test.go
 │       │   ├── totp_test.go
 │       │   ├── uuid.go
 │       │   └── uuid_test.go
 │       ├── database
+│       │   ├── constant.go
+│       │   ├── integration_test.go
 │       │   ├── mongo.go
 │       │   ├── mongo_test.go
 │       │   ├── mongoindex.go
 │       │   ├── mongoindex_test.go
+│       │   ├── mongoseed.go
 │       │   ├── redis.go
 │       │   ├── redis_test.go
 │       │   ├── s3.go
@@ -124,7 +142,9 @@
 │       │   ├── s3setup.go
 │       │   └── s3setup_test.go
 │       ├── emailtemplates
+│       │   ├── emailtemplates_bench_test.go
 │       │   ├── emailtemplates_test.go
+│       │   ├── fuzz_test.go
 │       │   ├── mfa-disabled-acknowledgement.go
 │       │   ├── mfa-enabled-acknowledgement.go
 │       │   ├── password-changed-acknowledgement.go
@@ -137,6 +157,7 @@
 │       │   ├── logger.go
 │       │   └── logger_test.go
 │       ├── mailer
+│       │   ├── integration_test.go
 │       │   ├── mailer.go
 │       │   └── mailer_test.go
 │       ├── middleware
@@ -144,12 +165,15 @@
 │       │   ├── authguard_test.go
 │       │   ├── cors.go
 │       │   ├── cors_test.go
+│       │   ├── fuzz_test.go
 │       │   ├── httplogger.go
 │       │   ├── httplogger_test.go
+│       │   ├── integration_test.go
 │       │   ├── ip.go
 │       │   ├── ip_test.go
 │       │   ├── location.go
 │       │   ├── location_test.go
+│       │   ├── middleware_bench_test.go
 │       │   ├── ratelimiter.go
 │       │   ├── ratelimiter_test.go
 │       │   ├── requestid.go
@@ -161,6 +185,7 @@
 │       │   │   ├── constant.go
 │       │   │   ├── handler.go
 │       │   │   ├── handler_test.go
+│       │   │   ├── integration_test.go
 │       │   │   ├── module.go
 │       │   │   ├── ratelimiter.go
 │       │   │   ├── ratelimiter_test.go
@@ -173,6 +198,7 @@
 │       │   ├── health
 │       │   │   ├── handler.go
 │       │   │   ├── handler_test.go
+│       │   │   ├── integration_test.go
 │       │   │   ├── module.go
 │       │   │   ├── ratelimiter.go
 │       │   │   ├── repository.go
@@ -184,6 +210,7 @@
 │       │   ├── root
 │       │   │   ├── handler.go
 │       │   │   ├── handler_test.go
+│       │   │   ├── integration_test.go
 │       │   │   ├── module.go
 │       │   │   ├── ratelimiter.go
 │       │   │   ├── ratelimiter_test.go
@@ -195,6 +222,7 @@
 │       │   │   └── service_test.go
 │       │   ├── template
 │       │   │   ├── handler.go
+│       │   │   ├── integration_test.go
 │       │   │   ├── module.go
 │       │   │   ├── ratelimiter.go
 │       │   │   ├── repository.go
@@ -205,6 +233,7 @@
 │       │       ├── constant.go
 │       │       ├── handler.go
 │       │       ├── handler_test.go
+│       │       ├── integration_test.go
 │       │       ├── module.go
 │       │       ├── ratelimiter.go
 │       │       ├── ratelimiter_test.go
@@ -216,41 +245,54 @@
 │       │       └── service_test.go
 │       ├── pagination
 │       │   ├── pagination.go
+│       │   ├── pagination_fuzz_test.go
 │       │   └── pagination_test.go
 │       ├── queue
+│       │   ├── integration_test.go
 │       │   ├── queue.go
 │       │   └── queue_test.go
 │       ├── request
 │       │   ├── json.go
+│       │   ├── json_bench_test.go
+│       │   ├── json_fuzz_test.go
 │       │   └── json_test.go
 │       ├── response
 │       │   ├── response.go
 │       │   └── response_test.go
 │       ├── tasks
 │       │   ├── email.go
+│       │   ├── email_fuzz_test.go
 │       │   └── email_test.go
+│       ├── testutil
+│       │   └── integration.go
 │       ├── validation
 │       │   ├── email.go
 │       │   ├── email_test.go
+│       │   ├── fuzz_test.go
 │       │   ├── limit.go
 │       │   ├── limit_test.go
 │       │   ├── mfa.go
 │       │   ├── mfa_test.go
 │       │   ├── name.go
 │       │   ├── name_test.go
+│       │   ├── objectid.go
 │       │   ├── page.go
 │       │   ├── page_test.go
 │       │   ├── password.go
 │       │   ├── password_test.go
+│       │   ├── profilephoto.go
 │       │   ├── session.go
 │       │   ├── session_test.go
+│       │   ├── uploadid.go
 │       │   ├── username.go
 │       │   ├── username_test.go
+│       │   ├── validation_bench_test.go
 │       │   ├── wholenumber.go
 │       │   └── wholenumber_test.go
 │       └── workers
 │           ├── email.go
-│           └── email_test.go
+│           ├── email_test.go
+│           └── integration_test.go
 └── skills-lock.json
 
-47 directories, 207 files
+51 directories, 245 files
