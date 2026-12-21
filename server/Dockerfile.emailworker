@@ -1,0 +1,19 @@
+# Go cross-compiles, so the stage runs on the build machine's CPU and only the binary takes the image platform
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS build
+ARG TARGETARCH
+ENV GOTOOLCHAIN=local
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+# The worker checks that these two files exist and never reads them
+RUN mkdir -p /out/data/assets /out/data/geoip && touch /out/data/assets/fallback-profile-photo.webp /out/data/geoip/GeoLite2-City.mmdb
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/emailworker ./cmd/emailworker
+
+FROM gcr.io/distroless/static-debian13:nonroot
+WORKDIR /app
+COPY --from=build /out/emailworker /app/emailworker
+COPY --from=build --chown=nonroot:nonroot /out/data /app/data
+USER nonroot
+ENV APP_ENV=production
+ENTRYPOINT ["/app/emailworker"]

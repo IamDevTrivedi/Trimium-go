@@ -1,0 +1,11 @@
+# Everything is left out unless a line below lets it back in, so no secret file can reach an image
+*
+!go.mod
+!go.sum
+!cmd/
+!internal/
+!data/assets/
+
+# Not needed to build
+**/*_test.go
+**/testdata/

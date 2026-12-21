@@ -1,0 +1,19 @@
+# Go cross-compiles, so the stage runs on the build machine's CPU and only the binary takes the image platform
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS build
+ARG TARGETARCH
+ENV GOTOOLCHAIN=local
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+# Docker gives a new named volume the owner of this folder only when the folder is not empty
+RUN mkdir -p /out/data/geoip && touch /out/data/geoip/.gitkeep
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/geoipupdate ./cmd/geoipupdate
+
+FROM gcr.io/distroless/static-debian13:nonroot
+WORKDIR /app
+COPY --from=build /out/geoipupdate /app/geoipupdate
+COPY --from=build --chown=nonroot:nonroot /out/data /app/data
+USER nonroot
+ENV APP_ENV=production
+ENTRYPOINT ["/app/geoipupdate"]
