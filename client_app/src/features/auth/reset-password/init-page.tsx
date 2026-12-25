@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircleIcon } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { AuthCard } from "@/components/auth-card";
@@ -156,7 +157,17 @@ export function ResetPasswordInitPage() {
     <AuthCard
       title="Reset your password"
       description="Enter your email address and we'll send you a link to choose a new one."
-      footer="The reset link stays valid for 5 minutes."
+      footer={
+        <span>
+          Remember your password?{" "}
+          <Link
+            href="/signin/common"
+            className="font-medium text-foreground underline underline-offset-4 transition-colors hover:text-foreground/80"
+          >
+            Sign in
+          </Link>
+        </span>
+      }
     >
       <form
         noValidate
@@ -187,7 +198,15 @@ export function ResetPasswordInitPage() {
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid || undefined}>
                 <FieldLabel htmlFor="reset-password-init-email">
-                  Email
+                  <span>
+                    Email
+                    <span
+                      aria-hidden="true"
+                      className="ml-0.5 text-xs font-normal text-destructive"
+                    >
+                      *
+                    </span>
+                  </span>
                 </FieldLabel>
                 <Input
                   {...field}
@@ -197,6 +216,7 @@ export function ResetPasswordInitPage() {
                   autoComplete="email"
                   autoCapitalize="none"
                   spellCheck={false}
+                  aria-required="true"
                   aria-invalid={fieldState.invalid}
                 />
                 <FieldDescription>

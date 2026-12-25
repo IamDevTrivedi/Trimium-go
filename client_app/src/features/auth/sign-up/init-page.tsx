@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircleIcon } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { AuthCard } from "@/components/auth-card";
@@ -134,7 +135,17 @@ export function SignUpInitPage() {
     <AuthCard
       title="Create your account"
       description="Enter your email address and we'll send you a link to verify it."
-      footer="The verification link stays valid for 5 minutes."
+      footer={
+        <span>
+          Already have an account?{" "}
+          <Link
+            href="/signin/common"
+            className="font-medium text-foreground underline underline-offset-4 transition-colors hover:text-foreground/80"
+          >
+            Sign in to your account
+          </Link>
+        </span>
+      }
     >
       <form
         noValidate
@@ -164,7 +175,17 @@ export function SignUpInitPage() {
             }}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid || undefined}>
-                <FieldLabel htmlFor="sign-up-init-email">Email</FieldLabel>
+                <FieldLabel htmlFor="sign-up-init-email">
+                  <span>
+                    Email
+                    <span
+                      aria-hidden="true"
+                      className="ml-0.5 text-xs font-normal text-destructive"
+                    >
+                      *
+                    </span>
+                  </span>
+                </FieldLabel>
                 <Input
                   {...field}
                   id="sign-up-init-email"
@@ -173,6 +194,7 @@ export function SignUpInitPage() {
                   autoComplete="email"
                   autoCapitalize="none"
                   spellCheck={false}
+                  aria-required="true"
                   aria-invalid={fieldState.invalid}
                 />
                 <FieldDescription>

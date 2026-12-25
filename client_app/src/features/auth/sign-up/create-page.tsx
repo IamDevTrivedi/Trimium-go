@@ -123,7 +123,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
       toast.success({
         title: "Account created. Sign in with your new account.",
       });
-      router.replace("/signin");
+      router.replace("/signin/common");
     } catch (error) {
       const apiError = toApiError(error);
       if (
@@ -284,7 +284,15 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid || undefined}>
                 <FieldLabel htmlFor="sign-up-create-first-name">
-                  First name
+                  <span>
+                    First name
+                    <span
+                      aria-hidden="true"
+                      className="ml-0.5 text-xs font-normal text-destructive"
+                    >
+                      *
+                    </span>
+                  </span>
                 </FieldLabel>
                 <Input
                   {...field}
@@ -292,6 +300,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
                   type="text"
                   placeholder="Enter your first name"
                   autoComplete="given-name"
+                  aria-required="true"
                   aria-invalid={fieldState.invalid}
                 />
                 <FieldDescription>
@@ -318,7 +327,15 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid || undefined}>
                 <FieldLabel htmlFor="sign-up-create-last-name">
-                  Last name
+                  <span>
+                    Last name
+                    <span
+                      aria-hidden="true"
+                      className="ml-0.5 text-xs font-normal text-destructive"
+                    >
+                      *
+                    </span>
+                  </span>
                 </FieldLabel>
                 <Input
                   {...field}
@@ -326,6 +343,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
                   type="text"
                   placeholder="Enter your last name"
                   autoComplete="family-name"
+                  aria-required="true"
                   aria-invalid={fieldState.invalid}
                 />
                 <FieldDescription>
@@ -356,7 +374,15 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
                 }
               >
                 <FieldLabel htmlFor="sign-up-create-username">
-                  Username
+                  <span>
+                    Username
+                    <span
+                      aria-hidden="true"
+                      className="ml-0.5 text-xs font-normal text-destructive"
+                    >
+                      *
+                    </span>
+                  </span>
                 </FieldLabel>
                 <Input
                   {...field}
@@ -367,6 +393,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
                   autoCapitalize="none"
                   spellCheck={false}
                   maxLength={MAX_USERNAME_LENGTH}
+                  aria-required="true"
                   aria-invalid={fieldState.invalid || isUsernameTaken}
                   onChange={(event) => {
                     field.onChange(event);
@@ -424,13 +451,22 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid || undefined}>
                 <FieldLabel htmlFor="sign-up-create-password">
-                  Password
+                  <span>
+                    Password
+                    <span
+                      aria-hidden="true"
+                      className="ml-0.5 text-xs font-normal text-destructive"
+                    >
+                      *
+                    </span>
+                  </span>
                 </FieldLabel>
                 <PasswordInput
                   {...field}
                   id="sign-up-create-password"
                   placeholder="Create a password"
                   autoComplete="new-password"
+                  aria-required="true"
                   aria-invalid={fieldState.invalid}
                   onChange={(event) => {
                     field.onChange(event);
