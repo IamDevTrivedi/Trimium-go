@@ -30,7 +30,7 @@ export const config = Object.freeze({
     process.env.NEXT_PUBLIC_FRONTEND_LANDER_URL,
   ),
   backendUrl: requireHttpUrl(
-    "NEXT_PUBLIC_BACKEND_URL",
+    "NEXT_PUBLIC_BACKEND_API_URL",
     process.env.NEXT_PUBLIC_BACKEND_API_URL,
   ),
 });

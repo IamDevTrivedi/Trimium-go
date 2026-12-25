@@ -1,0 +1,46 @@
+"use client";
+
+import { type ReactNode, useEffect, useState } from "react";
+import { Provider } from "react-redux";
+import { Toaster } from "sileo";
+import "sileo/styles.css";
+import { restoreSession } from "@/features/auth/restore-session";
+import { sessionExpired, tokenIssued } from "@/features/auth/session-slice";
+import { setAuthBridge } from "@/lib/api/auth-bridge";
+import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
+import { makeStore } from "@/lib/store/store";
+
+export function AppProviders({ children }: { children: ReactNode }) {
+  const [store] = useState(makeStore);
+
+  useEffect(() => {
+    setAuthBridge({
+      getAccessToken: () => store.getState().session.accessToken,
+      tokenIssued: (accessToken) => store.dispatch(tokenIssued(accessToken)),
+      sessionExpired: () => {
+        if (store.getState().session.status === "authenticated") {
+          store.dispatch(sessionExpired());
+        }
+      },
+    });
+  }, [store]);
+
+  return (
+    <Provider store={store}>
+      <SessionRestorer />
+      <Toaster />
+      {children}
+    </Provider>
+  );
+}
+
+function SessionRestorer() {
+  const dispatch = useAppDispatch();
+  const sessionStatus = useAppSelector((state) => state.session.status);
+
+  useEffect(() => {
+    if (sessionStatus === "unknown") void dispatch(restoreSession());
+  }, [dispatch, sessionStatus]);
+
+  return null;
+}
