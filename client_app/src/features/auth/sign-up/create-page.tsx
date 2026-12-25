@@ -154,37 +154,39 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
         );
         return;
       }
-      if (apiError.message === firstNameValidationMessage()) {
-        setError(
-          "first_name",
-          { message: apiError.message },
-          { shouldFocus: true },
-        );
-        return;
-      }
-      if (apiError.message === lastNameValidationMessage()) {
-        setError(
-          "last_name",
-          { message: apiError.message },
-          { shouldFocus: true },
-        );
-        return;
-      }
-      if (apiError.message === usernameValidationMessage()) {
-        setError(
-          "username",
-          { message: apiError.message },
-          { shouldFocus: true },
-        );
-        return;
-      }
-      if (apiError.message === passwordValidationMessage()) {
-        setError(
-          "password",
-          { message: apiError.message },
-          { shouldFocus: true },
-        );
-        return;
+      if (apiError.status === 400) {
+        if (apiError.message === firstNameValidationMessage()) {
+          setError(
+            "first_name",
+            { message: apiError.message },
+            { shouldFocus: true },
+          );
+          return;
+        }
+        if (apiError.message === lastNameValidationMessage()) {
+          setError(
+            "last_name",
+            { message: apiError.message },
+            { shouldFocus: true },
+          );
+          return;
+        }
+        if (apiError.message === usernameValidationMessage()) {
+          setError(
+            "username",
+            { message: apiError.message },
+            { shouldFocus: true },
+          );
+          return;
+        }
+        if (apiError.message === passwordValidationMessage()) {
+          setError(
+            "password",
+            { message: apiError.message },
+            { shouldFocus: true },
+          );
+          return;
+        }
       }
       setFormError({
         message:
@@ -374,7 +376,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
                     className="flex items-center gap-1.5 text-xs text-muted-foreground"
                     aria-live="polite"
                   >
-                    <Spinner className="size-3.5" />
+                    <Spinner className="size-3.5" aria-hidden="true" />
                     Checking availability…
                   </p>
                 ) : checked?.isError ? (
