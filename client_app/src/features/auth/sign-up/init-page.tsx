@@ -1,0 +1,190 @@
+"use client";
+
+import { AlertCircleIcon } from "lucide-react";
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { AuthCard } from "@/components/auth-card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { useSignUpInitMutation } from "@/features/auth/api";
+import { type ApiError, toApiError } from "@/lib/api/response";
+import {
+  emailRequiredMessage,
+  emailValidationMessage,
+  isValidEmail,
+} from "@/lib/validation/email";
+
+type SignUpInitFormValues = {
+  email: string;
+};
+
+const SERVER_ERROR_MESSAGE =
+  "Something went wrong on our side. Try again in a moment.";
+
+const EMAIL_FIELD_ERRORS = new Set([
+  "Email aliases are not allowed",
+  "Email must be lowercase",
+  "Invalid email address",
+]);
+
+function formatErrorMessage(error: ApiError): string {
+  if (error.status !== null && error.status >= 500) {
+    return SERVER_ERROR_MESSAGE;
+  }
+  return error.message;
+}
+
+export function SignUpInitPage() {
+  "use no memo";
+
+  const [sentEmail, setSentEmail] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [signUpInit, { isLoading }] = useSignUpInitMutation();
+
+  const { control, handleSubmit, setError } = useForm<SignUpInitFormValues>({
+    mode: "onTouched",
+    defaultValues: { email: "" },
+  });
+
+  const onSubmit = async (values: SignUpInitFormValues) => {
+    setFormError(null);
+    const email = values.email.trim();
+
+    try {
+      await signUpInit({ email }).unwrap();
+      setSentEmail(email);
+    } catch (error) {
+      const apiError = toApiError(error);
+      if (apiError.status === 400 && EMAIL_FIELD_ERRORS.has(apiError.message)) {
+        setError("email", { message: apiError.message }, { shouldFocus: true });
+        return;
+      }
+      setFormError(formatErrorMessage(apiError));
+    }
+  };
+
+  const handleResend = async () => {
+    if (!sentEmail) {
+      return;
+    }
+    setFormError(null);
+
+    try {
+      await signUpInit({ email: sentEmail }).unwrap();
+    } catch (error) {
+      setFormError(formatErrorMessage(toApiError(error)));
+    }
+  };
+
+  if (sentEmail !== null) {
+    return (
+      <AuthCard title="Check your inbox">
+        <p className="text-sm/relaxed text-muted-foreground">
+          We sent a verification link to{" "}
+          <strong className="font-medium text-foreground">{sentEmail}</strong>.
+          Open it in this browser on the same network. The link expires in 5
+          minutes.
+        </p>
+        {formError ? (
+          <Alert variant="destructive">
+            <AlertCircleIcon aria-hidden="true" />
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
+        ) : null}
+        <div className="flex flex-col gap-3">
+          <Button
+            type="button"
+            size="lg"
+            className="w-full"
+            disabled={isLoading}
+            onClick={() => void handleResend()}
+          >
+            {isLoading ? <Spinner data-icon="inline-start" /> : null}
+            Resend email
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="w-full"
+            disabled={isLoading}
+            onClick={() => {
+              setSentEmail(null);
+              setFormError(null);
+            }}
+          >
+            Use a different email
+          </Button>
+        </div>
+      </AuthCard>
+    );
+  }
+
+  return (
+    <AuthCard
+      title="Create your account"
+      description="Enter your email address and we'll send you a link to verify it."
+    >
+      <form
+        noValidate
+        onSubmit={handleSubmit(onSubmit)}
+        className="flex flex-col gap-5"
+      >
+        {formError ? (
+          <Alert variant="destructive">
+            <AlertCircleIcon aria-hidden="true" />
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
+        ) : null}
+        <FieldGroup>
+          <Controller
+            name="email"
+            control={control}
+            rules={{
+              validate: (value) => {
+                const trimmed = value.trim();
+                if (!trimmed) {
+                  return emailRequiredMessage();
+                }
+                return isValidEmail(trimmed)
+                  ? true
+                  : emailValidationMessage(trimmed);
+              },
+            }}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid || undefined}>
+                <FieldLabel htmlFor="sign-up-init-email">Email</FieldLabel>
+                <Input
+                  {...field}
+                  id="sign-up-init-email"
+                  type="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  aria-invalid={fieldState.invalid}
+                />
+                <FieldDescription>
+                  Use a lowercase address without a “+” alias.
+                </FieldDescription>
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+        </FieldGroup>
+        <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+          {isLoading ? <Spinner data-icon="inline-start" /> : null}
+          Send verification email
+        </Button>
+      </form>
+    </AuthCard>
+  );
+}

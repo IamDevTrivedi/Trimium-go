@@ -1,0 +1,452 @@
+"use client";
+
+import { AlertCircleIcon, CheckIcon } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { AuthCard } from "@/components/auth-card";
+import { PasswordChecklist } from "@/components/password-checklist";
+import { PasswordInput } from "@/components/password-input";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import {
+  useCheckUsernameAvailabilityQuery,
+  useCreateUserMutation,
+} from "@/features/auth/api";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { toApiError } from "@/lib/api/response";
+import { toast } from "@/lib/toast";
+import {
+  firstNameRequiredMessage,
+  firstNameValidationMessage,
+  isValidName,
+  lastNameRequiredMessage,
+  lastNameValidationMessage,
+} from "@/lib/validation/name";
+import {
+  isValidPassword,
+  passwordRequiredMessage,
+  passwordValidationMessage,
+} from "@/lib/validation/password";
+import {
+  isValidUsername,
+  MAX_USERNAME_LENGTH,
+  usernameRequiredMessage,
+  usernameValidationMessage,
+} from "@/lib/validation/username";
+
+type SignUpCreateFormValues = {
+  first_name: string;
+  last_name: string;
+  username: string;
+  password: string;
+};
+
+type FormErrorState = {
+  message: string;
+  showDifferentEmailLink: boolean;
+};
+
+const SERVER_ERROR_MESSAGE =
+  "Something went wrong on our side. Try again in a moment.";
+const USERNAME_TAKEN_MESSAGE = "Username is already taken";
+
+export function SignUpCreatePage({ cid }: { cid: string }) {
+  "use no memo";
+
+  const router = useRouter();
+  const [expired, setExpired] = useState(false);
+  const [formError, setFormError] = useState<FormErrorState | null>(null);
+  const [typedUsername, setTypedUsername] = useState("");
+  const [passwordValue, setPasswordValue] = useState("");
+  const [createUser, { isLoading }] = useCreateUserMutation();
+
+  const debouncedUsername = useDebouncedValue(typedUsername, 500);
+  const isDebouncedValid = isValidUsername(debouncedUsername);
+  const availability = useCheckUsernameAvailabilityQuery(
+    { username: debouncedUsername },
+    { skip: cid === "" || expired || !isDebouncedValid },
+  );
+
+  const checked =
+    debouncedUsername === typedUsername && isDebouncedValid
+      ? availability
+      : undefined;
+  const isUsernameChecking =
+    checked !== undefined && (checked.isLoading || checked.isFetching);
+  const isUsernameTaken =
+    checked !== undefined &&
+    !isUsernameChecking &&
+    !checked.isError &&
+    checked.currentData?.available === false;
+
+  const { control, handleSubmit, setError } = useForm<SignUpCreateFormValues>({
+    mode: "onTouched",
+    defaultValues: {
+      first_name: "",
+      last_name: "",
+      username: "",
+      password: "",
+    },
+  });
+
+  const onSubmit = async (values: SignUpCreateFormValues) => {
+    setFormError(null);
+
+    if (isUsernameTaken) {
+      setError(
+        "username",
+        { message: USERNAME_TAKEN_MESSAGE },
+        { shouldFocus: true },
+      );
+      return;
+    }
+
+    try {
+      await createUser({
+        cid,
+        first_name: values.first_name.trim(),
+        last_name: values.last_name.trim(),
+        username: values.username.trim(),
+        password: values.password,
+      }).unwrap();
+      toast.success({
+        title: "Account created. Sign in with your new account.",
+      });
+      router.replace("/signin");
+    } catch (error) {
+      const apiError = toApiError(error);
+      if (
+        apiError.status === 400 &&
+        apiError.message === "Verification is invalid or expired"
+      ) {
+        setExpired(true);
+        return;
+      }
+      if (
+        apiError.status === 409 &&
+        apiError.message === "Email is already registered"
+      ) {
+        setFormError({
+          message: apiError.message,
+          showDifferentEmailLink: true,
+        });
+        return;
+      }
+      if (
+        apiError.status === 409 &&
+        apiError.message === USERNAME_TAKEN_MESSAGE
+      ) {
+        setError(
+          "username",
+          { message: apiError.message },
+          { shouldFocus: true },
+        );
+        return;
+      }
+      if (apiError.message === firstNameValidationMessage()) {
+        setError(
+          "first_name",
+          { message: apiError.message },
+          { shouldFocus: true },
+        );
+        return;
+      }
+      if (apiError.message === lastNameValidationMessage()) {
+        setError(
+          "last_name",
+          { message: apiError.message },
+          { shouldFocus: true },
+        );
+        return;
+      }
+      if (apiError.message === usernameValidationMessage()) {
+        setError(
+          "username",
+          { message: apiError.message },
+          { shouldFocus: true },
+        );
+        return;
+      }
+      if (apiError.message === passwordValidationMessage()) {
+        setError(
+          "password",
+          { message: apiError.message },
+          { shouldFocus: true },
+        );
+        return;
+      }
+      setFormError({
+        message:
+          apiError.status !== null && apiError.status >= 500
+            ? SERVER_ERROR_MESSAGE
+            : apiError.message,
+        showDifferentEmailLink: false,
+      });
+    }
+  };
+
+  if (cid === "") {
+    return (
+      <AuthCard
+        title="Verification required"
+        description="This page needs a verified email. Request a new verification email to create your account."
+      >
+        <Button
+          size="lg"
+          className="w-full"
+          nativeButton={false}
+          render={<Link href="/signup/init" />}
+        >
+          Request a new email
+        </Button>
+      </AuthCard>
+    );
+  }
+
+  if (expired) {
+    return (
+      <AuthCard
+        title="Link expired"
+        description="This link has expired or was already used. Request a new one to continue."
+      >
+        <Button
+          size="lg"
+          className="w-full"
+          nativeButton={false}
+          render={<Link href="/signup/init" />}
+        >
+          Request a new email
+        </Button>
+      </AuthCard>
+    );
+  }
+
+  return (
+    <AuthCard
+      title="Create your account"
+      description="Add your details to finish setting up your account."
+    >
+      <form
+        noValidate
+        onSubmit={handleSubmit(onSubmit)}
+        className="flex flex-col gap-5"
+      >
+        {formError ? (
+          <Alert variant="destructive">
+            <AlertCircleIcon aria-hidden="true" />
+            <AlertDescription>
+              {formError.message}
+              {formError.showDifferentEmailLink ? (
+                <>
+                  {" "}
+                  <Link
+                    href="/signup/init"
+                    className="underline underline-offset-4"
+                  >
+                    Use a different email
+                  </Link>
+                </>
+              ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <FieldGroup>
+          <Controller
+            name="first_name"
+            control={control}
+            rules={{
+              validate: (value) => {
+                const trimmed = value.trim();
+                if (!trimmed) {
+                  return firstNameRequiredMessage();
+                }
+                return isValidName(trimmed)
+                  ? true
+                  : firstNameValidationMessage();
+              },
+            }}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid || undefined}>
+                <FieldLabel htmlFor="sign-up-create-first-name">
+                  First name
+                </FieldLabel>
+                <Input
+                  {...field}
+                  id="sign-up-create-first-name"
+                  type="text"
+                  autoComplete="given-name"
+                  aria-invalid={fieldState.invalid}
+                />
+                <FieldDescription>
+                  Letters, spaces, hyphens and apostrophes, up to 50 characters.
+                </FieldDescription>
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+          <Controller
+            name="last_name"
+            control={control}
+            rules={{
+              validate: (value) => {
+                const trimmed = value.trim();
+                if (!trimmed) {
+                  return lastNameRequiredMessage();
+                }
+                return isValidName(trimmed)
+                  ? true
+                  : lastNameValidationMessage();
+              },
+            }}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid || undefined}>
+                <FieldLabel htmlFor="sign-up-create-last-name">
+                  Last name
+                </FieldLabel>
+                <Input
+                  {...field}
+                  id="sign-up-create-last-name"
+                  type="text"
+                  autoComplete="family-name"
+                  aria-invalid={fieldState.invalid}
+                />
+                <FieldDescription>
+                  Letters, spaces, hyphens and apostrophes, up to 50 characters.
+                </FieldDescription>
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+          <Controller
+            name="username"
+            control={control}
+            rules={{
+              validate: (value) => {
+                const trimmed = value.trim();
+                if (!trimmed) {
+                  return usernameRequiredMessage();
+                }
+                return isValidUsername(trimmed)
+                  ? true
+                  : usernameValidationMessage();
+              },
+            }}
+            render={({ field, fieldState }) => (
+              <Field
+                data-invalid={
+                  fieldState.invalid || isUsernameTaken || undefined
+                }
+              >
+                <FieldLabel htmlFor="sign-up-create-username">
+                  Username
+                </FieldLabel>
+                <Input
+                  {...field}
+                  id="sign-up-create-username"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={MAX_USERNAME_LENGTH}
+                  aria-invalid={fieldState.invalid || isUsernameTaken}
+                  onChange={(event) => {
+                    field.onChange(event);
+                    setTypedUsername(event.target.value.trim());
+                  }}
+                />
+                <FieldDescription>
+                  3-30 characters: letters, numbers and underscores.
+                </FieldDescription>
+                <FieldError errors={[fieldState.error]} />
+                {isUsernameChecking ? (
+                  <p
+                    className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                    aria-live="polite"
+                  >
+                    <Spinner className="size-3.5" />
+                    Checking availability…
+                  </p>
+                ) : checked?.isError ? (
+                  <output className="text-xs text-destructive">
+                    {toApiError(checked.error).message}
+                  </output>
+                ) : checked?.currentData?.available === true &&
+                  !fieldState.invalid ? (
+                  <span
+                    className="flex items-center gap-1.5 text-xs text-foreground"
+                    aria-live="polite"
+                  >
+                    <CheckIcon
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    Username is available
+                  </span>
+                ) : isUsernameTaken &&
+                  fieldState.error?.message !== USERNAME_TAKEN_MESSAGE ? (
+                  <FieldError errors={[{ message: USERNAME_TAKEN_MESSAGE }]} />
+                ) : null}
+              </Field>
+            )}
+          />
+          <Controller
+            name="password"
+            control={control}
+            rules={{
+              validate: (value) => {
+                if (!value) {
+                  return passwordRequiredMessage();
+                }
+                return isValidPassword(value)
+                  ? true
+                  : passwordValidationMessage();
+              },
+            }}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid || undefined}>
+                <FieldLabel htmlFor="sign-up-create-password">
+                  Password
+                </FieldLabel>
+                <PasswordInput
+                  {...field}
+                  id="sign-up-create-password"
+                  autoComplete="new-password"
+                  aria-invalid={fieldState.invalid}
+                  onChange={(event) => {
+                    field.onChange(event);
+                    setPasswordValue(event.target.value);
+                  }}
+                />
+                <PasswordChecklist password={passwordValue} />
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+        </FieldGroup>
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={isLoading || isUsernameTaken}
+        >
+          {isLoading ? <Spinner data-icon="inline-start" /> : null}
+          Create account
+        </Button>
+        <p className="text-center text-xs text-muted-foreground">
+          This page stays valid for 10 minutes after you open the email link.
+        </p>
+      </form>
+    </AuthCard>
+  );
+}
