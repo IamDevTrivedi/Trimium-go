@@ -1,0 +1,84 @@
+import axios, { isAxiosError } from "axios";
+import { config } from "@/config/env";
+import { authBridge } from "./auth-bridge";
+import { type Envelope, toApiError, unwrapEnvelope } from "./response";
+import { singleFlight } from "./single-flight";
+
+declare module "axios" {
+  export interface AxiosRequestConfig {
+    skipAuth?: boolean;
+    renewed?: boolean;
+  }
+}
+
+const API_PREFIX = "/api/v1";
+const REFRESH_LOCK = "auth-refresh";
+const REFRESH_URL = "/auth/refresh";
+const REQUEST_TIMEOUT_MS = 15_000;
+
+export const http = axios.create({
+  baseURL: `${config.backendUrl.replace(/\/+$/, "")}${API_PREFIX}`,
+  timeout: REQUEST_TIMEOUT_MS,
+  withCredentials: true,
+});
+
+export type RefreshOutcome =
+  | { outcome: "renewed"; accessToken: string }
+  | { outcome: "ended" }
+  | { outcome: "unavailable" };
+
+export function refreshAccessToken(): Promise<RefreshOutcome> {
+  return singleFlight(REFRESH_LOCK, async (): Promise<RefreshOutcome> => {
+    try {
+      const { data } = await http.post<Envelope<{ access_token: string }>>(
+        REFRESH_URL,
+        undefined,
+        {
+          skipAuth: true,
+        },
+      );
+      const accessToken = unwrapEnvelope<{ access_token: string } | null>(
+        data,
+      )?.access_token;
+      return typeof accessToken === "string" && accessToken.length > 0
+        ? { outcome: "renewed", accessToken }
+        : { outcome: "unavailable" };
+    } catch (error) {
+      return toApiError(error).status === 401
+        ? { outcome: "ended" }
+        : { outcome: "unavailable" };
+    }
+  });
+}
+
+http.interceptors.request.use((requestConfig) => {
+  const accessToken = authBridge.getAccessToken();
+  if (!requestConfig.skipAuth && accessToken) {
+    requestConfig.headers.Authorization = `Bearer ${accessToken}`;
+  }
+  return requestConfig;
+});
+
+http.interceptors.response.use(undefined, async (error: unknown) => {
+  if (!isAxiosError(error) || !error.config || error.config.skipAuth) {
+    return Promise.reject(toApiError(error));
+  }
+
+  const requestConfig = error.config;
+  const carriedAccessToken = requestConfig.headers.has("Authorization");
+  const isExpired =
+    error.response?.status === 401 &&
+    carriedAccessToken &&
+    !requestConfig.renewed;
+
+  if (isExpired) {
+    const outcome = await refreshAccessToken();
+    if (outcome.outcome === "renewed") {
+      authBridge.tokenIssued(outcome.accessToken);
+      return http.request({ ...requestConfig, renewed: true });
+    }
+    if (outcome.outcome === "ended") authBridge.sessionExpired();
+  }
+
+  return Promise.reject(toApiError(error));
+});
