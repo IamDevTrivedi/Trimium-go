@@ -62,7 +62,7 @@ export function ResetPasswordCompletePage({ rid }: { rid: string }) {
       toast.success({
         title: "Password updated. Sign in with your new password.",
       });
-      router.replace("/signin");
+      router.replace("/signin/common");
     } catch (error) {
       const apiError = toApiError(error);
       if (
@@ -164,13 +164,22 @@ export function ResetPasswordCompletePage({ rid }: { rid: string }) {
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid || undefined}>
                 <FieldLabel htmlFor="reset-password-complete-password">
-                  New password
+                  <span>
+                    New password
+                    <span
+                      aria-hidden="true"
+                      className="ml-0.5 text-xs font-normal text-destructive"
+                    >
+                      *
+                    </span>
+                  </span>
                 </FieldLabel>
                 <PasswordInput
                   {...field}
                   id="reset-password-complete-password"
                   placeholder="Enter a new password"
                   autoComplete="new-password"
+                  aria-required="true"
                   aria-invalid={fieldState.invalid}
                   onChange={(event) => {
                     field.onChange(event);
