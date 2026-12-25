@@ -1,0 +1,192 @@
+"use client";
+
+import { AlertCircleIcon } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { AuthCard } from "@/components/auth-card";
+import { PasswordChecklist } from "@/components/password-checklist";
+import { PasswordInput } from "@/components/password-input";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
+import { useResetPasswordCompleteMutation } from "@/features/auth/api";
+import { toApiError } from "@/lib/api/response";
+import { toast } from "@/lib/toast";
+import {
+  isValidPassword,
+  passwordValidationMessage,
+} from "@/lib/validation/password";
+
+type ResetPasswordCompleteFormValues = {
+  password: string;
+};
+
+const SERVER_ERROR_MESSAGE =
+  "Something went wrong on our side. Try again in a moment.";
+const RESET_LINK_EXPIRED_MESSAGE = "Reset link is invalid or expired";
+const PASSWORD_UNCHANGED_MESSAGE =
+  "New password must be different from the current password";
+
+export function ResetPasswordCompletePage({ rid }: { rid: string }) {
+  "use no memo";
+
+  const router = useRouter();
+  const [expired, setExpired] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [passwordValue, setPasswordValue] = useState("");
+  const [resetPasswordComplete, { isLoading }] =
+    useResetPasswordCompleteMutation();
+
+  const { control, handleSubmit, setError } =
+    useForm<ResetPasswordCompleteFormValues>({
+      mode: "onTouched",
+      defaultValues: { password: "" },
+    });
+
+  const onSubmit = async (values: ResetPasswordCompleteFormValues) => {
+    setFormError(null);
+
+    try {
+      await resetPasswordComplete({
+        rid,
+        password: values.password,
+      }).unwrap();
+      toast.success({
+        title: "Password updated. Sign in with your new password.",
+      });
+      router.replace("/signin");
+    } catch (error) {
+      const apiError = toApiError(error);
+      if (
+        apiError.status === 400 &&
+        apiError.message === RESET_LINK_EXPIRED_MESSAGE
+      ) {
+        setExpired(true);
+        return;
+      }
+      if (
+        apiError.status === 400 &&
+        (apiError.message === PASSWORD_UNCHANGED_MESSAGE ||
+          apiError.message === passwordValidationMessage())
+      ) {
+        setError(
+          "password",
+          { message: apiError.message },
+          { shouldFocus: true },
+        );
+        return;
+      }
+      setFormError(
+        apiError.status !== null && apiError.status >= 500
+          ? SERVER_ERROR_MESSAGE
+          : apiError.message,
+      );
+    }
+  };
+
+  if (rid === "") {
+    return (
+      <AuthCard
+        title="Reset link required"
+        description="This page needs a verified reset link. Request a new one to continue."
+      >
+        <Button
+          size="lg"
+          className="w-full"
+          nativeButton={false}
+          render={<Link href="/reset-password/init" />}
+        >
+          Request a new reset link
+        </Button>
+      </AuthCard>
+    );
+  }
+
+  if (expired) {
+    return (
+      <AuthCard
+        title="Link expired"
+        description="This link has expired or was already used. Request a new one to continue."
+      >
+        <Button
+          size="lg"
+          className="w-full"
+          nativeButton={false}
+          render={<Link href="/reset-password/init" />}
+        >
+          Request a new reset link
+        </Button>
+      </AuthCard>
+    );
+  }
+
+  return (
+    <AuthCard
+      title="Choose a new password"
+      description="Enter a new password for your account."
+    >
+      <form
+        noValidate
+        onSubmit={handleSubmit(onSubmit)}
+        className="flex flex-col gap-5"
+      >
+        {formError ? (
+          <Alert variant="destructive">
+            <AlertCircleIcon aria-hidden="true" />
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
+        ) : null}
+        <FieldGroup>
+          <Controller
+            name="password"
+            control={control}
+            rules={{
+              validate: (value) => {
+                if (!value) {
+                  return "Enter a new password.";
+                }
+                return isValidPassword(value)
+                  ? true
+                  : passwordValidationMessage();
+              },
+            }}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid || undefined}>
+                <FieldLabel htmlFor="reset-password-complete-password">
+                  New password
+                </FieldLabel>
+                <PasswordInput
+                  {...field}
+                  id="reset-password-complete-password"
+                  autoComplete="new-password"
+                  aria-invalid={fieldState.invalid}
+                  onChange={(event) => {
+                    field.onChange(event);
+                    setPasswordValue(event.target.value);
+                  }}
+                />
+                <PasswordChecklist password={passwordValue} />
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+        </FieldGroup>
+        <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+          {isLoading ? <Spinner data-icon="inline-start" /> : null}
+          Set new password
+        </Button>
+        <p className="text-center text-xs text-muted-foreground">
+          This page stays valid for 10 minutes after you open the email link.
+        </p>
+      </form>
+    </AuthCard>
+  );
+}

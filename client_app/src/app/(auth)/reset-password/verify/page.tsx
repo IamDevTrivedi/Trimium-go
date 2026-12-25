@@ -1,0 +1,15 @@
+import type { Metadata } from "next";
+import { ResetPasswordVerifyPage } from "@/features/auth/reset-password/verify-page";
+
+export const metadata: Metadata = {
+  title: "Verify reset link — Trimium",
+  description: "Verify the password reset link for your Trimium account.",
+};
+
+export default async function Page({
+  searchParams,
+}: PageProps<"/reset-password/verify">) {
+  const { rid: raw } = await searchParams;
+  const rid = typeof raw === "string" ? raw : (raw?.[0] ?? "");
+  return <ResetPasswordVerifyPage rid={rid} />;
+}
