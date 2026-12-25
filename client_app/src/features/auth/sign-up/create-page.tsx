@@ -3,9 +3,9 @@
 import { AlertCircleIcon, CheckIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { AuthCard } from "@/components/auth-card";
+import { AuthCard, AuthCardSkeleton } from "@/components/auth-card";
 import { PasswordChecklist } from "@/components/password-checklist";
 import { PasswordInput } from "@/components/password-input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -23,9 +23,14 @@ import {
   useCheckUsernameAvailabilityQuery,
   useCreateUserMutation,
 } from "@/features/auth/api";
+import {
+  forgetVerifiedId,
+  useVerifiedId,
+  VERIFIED_ID_KEYS,
+} from "@/features/auth/verified-id";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { toApiError } from "@/lib/api/response";
-import { toast } from "@/lib/toast";
+import { toast, toastInvalidForm } from "@/lib/toast";
 import {
   firstNameRequiredMessage,
   firstNameValidationMessage,
@@ -60,11 +65,25 @@ type FormErrorState = {
 const SERVER_ERROR_MESSAGE =
   "Something went wrong on our side. Try again in a moment.";
 const USERNAME_TAKEN_MESSAGE = "Username is already taken";
+const COULD_NOT_CREATE_TITLE = "Couldn't create your account";
 
 export function SignUpCreatePage({ cid }: { cid: string }) {
   "use no memo";
 
   const router = useRouter();
+  const isVerified = useVerifiedId(VERIFIED_ID_KEYS.signUpCreate, cid);
+
+  useEffect(() => {
+    if (isVerified === false) {
+      toast.warning({
+        title: "Verify your email first",
+        description:
+          "Request a verification email, then open its link to create your account.",
+      });
+      router.replace("/signup/init");
+    }
+  }, [isVerified, router]);
+
   const [expired, setExpired] = useState(false);
   const [formError, setFormError] = useState<FormErrorState | null>(null);
   const [typedUsername, setTypedUsername] = useState("");
@@ -109,6 +128,10 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
         { message: USERNAME_TAKEN_MESSAGE },
         { shouldFocus: true },
       );
+      toast.error({
+        title: COULD_NOT_CREATE_TITLE,
+        description: USERNAME_TAKEN_MESSAGE,
+      });
       return;
     }
 
@@ -123,9 +146,15 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
       toast.success({
         title: "Account created. Sign in with your new account.",
       });
+      forgetVerifiedId(VERIFIED_ID_KEYS.signUpCreate);
       router.replace("/signin/common");
     } catch (error) {
       const apiError = toApiError(error);
+      const message =
+        apiError.status !== null && apiError.status >= 500
+          ? SERVER_ERROR_MESSAGE
+          : apiError.message;
+      toast.error({ title: COULD_NOT_CREATE_TITLE, description: message });
       if (
         apiError.status === 400 &&
         apiError.message === "Verification is invalid or expired"
@@ -188,33 +217,12 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
           return;
         }
       }
-      setFormError({
-        message:
-          apiError.status !== null && apiError.status >= 500
-            ? SERVER_ERROR_MESSAGE
-            : apiError.message,
-        showDifferentEmailLink: false,
-      });
+      setFormError({ message, showDifferentEmailLink: false });
     }
   };
 
-  if (cid === "") {
-    return (
-      <AuthCard
-        title="Verification required"
-        description="This page needs a verified email. Request a new verification email to create your account."
-        footer="Start from sign-up to verify your email."
-      >
-        <Button
-          size="lg"
-          className="w-full"
-          nativeButton={false}
-          render={<Link href="/signup/init" />}
-        >
-          Request a new email
-        </Button>
-      </AuthCard>
-    );
+  if (isVerified !== true) {
+    return <AuthCardSkeleton />;
   }
 
   if (expired) {
@@ -244,7 +252,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
     >
       <form
         noValidate
-        onSubmit={handleSubmit(onSubmit)}
+        onSubmit={handleSubmit(onSubmit, toastInvalidForm)}
         className="flex flex-col gap-5"
       >
         {formError ? (
