@@ -61,7 +61,7 @@ docs {
     - Key: `signup:cid:NON_VERIFIED:<cid>`
     - Value: `{"email": "...", "IP": "...", "UA": "..."}`
   
-    A verification email is queued with a magic link: `{FRONTEND_APP_URL}/auth/signup/verify?cid=<cid>`. The link must be opened on the same internet connection and in the same browser used to request it. In development the email lands in Mailpit (`{{mailpitURL}}`).
+    A verification email is queued with a magic link: `{FRONTEND_APP_URL}/signup/verify?cid=<cid>`. The link must be opened on the same internet connection and in the same browser used to request it. In development the email lands in Mailpit (`{{mailpitURL}}`).
   - **Email is already registered:** nothing is stored. An email is queued to the account owner naming the person, the email address, the request IP, location and device, telling them about the attempt and to ignore it if not relevant.
   
   ## Responses

@@ -63,7 +63,7 @@ docs {
     - Removed: `signup:cid:NON_VERIFIED:<cid>`
     - Added: `signup:cid:VERIFIED:<cid>` with a 10-minute TTL
   
-  The magic link opens `{FRONTEND_APP_URL}/auth/signup/verify?cid=<cid>`. The frontend reads `cid` from the URL and calls this endpoint from the same browser before showing the account form.
+  The magic link opens `{FRONTEND_APP_URL}/signup/verify?cid=<cid>`. The frontend reads `cid` from the URL and calls this endpoint from the same browser before showing the account form.
   
   ## Responses
   - **200 OK:** The `cid` is verified. No data is returned; the email address stays on the server.

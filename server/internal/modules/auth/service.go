@@ -325,7 +325,7 @@ func (s *service) SignUpInit(ctx context.Context, input SignUpInitInput) error {
 		IP:        input.IP,
 		Location:  input.Location,
 		UserAgent: input.UserAgent,
-		VerifyURL: strings.TrimSuffix(s.frontendAppURL, "/") + "/auth/signup/verify?cid=" + cid,
+		VerifyURL: strings.TrimSuffix(s.frontendAppURL, "/") + "/signup/verify?cid=" + cid,
 	})
 	if err != nil {
 		return fmt.Errorf("auth: render signup verify email: %w", err)
@@ -1135,7 +1135,7 @@ func (s *service) ResetPasswordInit(ctx context.Context, input ResetPasswordInit
 		IP:        input.IP,
 		Location:  input.Location,
 		UserAgent: input.UserAgent,
-		VerifyURL: strings.TrimSuffix(s.frontendAppURL, "/") + "/auth/reset-password/verify?rid=" + rid,
+		VerifyURL: strings.TrimSuffix(s.frontendAppURL, "/") + "/reset-password/verify?rid=" + rid,
 	})
 	if err != nil {
 		return fmt.Errorf("auth: render password reset email: %w", err)

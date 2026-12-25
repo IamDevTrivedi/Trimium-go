@@ -496,7 +496,7 @@ func TestService_SignUpInit(t *testing.T) {
 		if len(q.emails) != 1 {
 			t.Fatalf("expected 1 email, got %d", len(q.emails))
 		}
-		wantURL := "https://app.example.com/auth/signup/verify?cid=" + storedCID
+		wantURL := "https://app.example.com/signup/verify?cid=" + storedCID
 		requireEmailContains(t, q.emails[0],
 			"Verify your email to finish signing up for Trimium",
 			testEmail, testIP, testLocation, testUA, wantURL)
@@ -1749,7 +1749,7 @@ func TestService_ResetPasswordInit(t *testing.T) {
 		if len(q.emails) != 1 {
 			t.Fatalf("expected 1 email, got %d", len(q.emails))
 		}
-		wantURL := "https://app.example.com/auth/reset-password/verify?rid=" + storedRID
+		wantURL := "https://app.example.com/reset-password/verify?rid=" + storedRID
 		requireEmailContains(t, q.emails[0],
 			"Reset your Trimium password",
 			account.FirstName, account.LastName, testEmail, testIP, testLocation, testUA, wantURL)
