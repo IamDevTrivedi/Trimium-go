@@ -87,12 +87,13 @@ export function SignUpInitPage() {
 
   if (sentEmail !== null) {
     return (
-      <AuthCard title="Check your inbox">
-        <p className="text-sm/relaxed text-muted-foreground">
+      <AuthCard
+        title="Check your inbox"
+        footer="Open the link in this browser on the same network. Expires in 5 minutes."
+      >
+        <p className="text-center text-sm/relaxed text-muted-foreground">
           We sent a verification link to{" "}
           <strong className="font-medium text-foreground">{sentEmail}</strong>.
-          Open it in this browser on the same network. The link expires in 5
-          minutes.
         </p>
         {formError ? (
           <Alert variant="destructive">
@@ -133,6 +134,7 @@ export function SignUpInitPage() {
     <AuthCard
       title="Create your account"
       description="Enter your email address and we'll send you a link to verify it."
+      footer="The verification link stays valid for 5 minutes."
     >
       <form
         noValidate
@@ -167,6 +169,7 @@ export function SignUpInitPage() {
                   {...field}
                   id="sign-up-init-email"
                   type="email"
+                  placeholder="you@example.com"
                   autoComplete="email"
                   autoCapitalize="none"
                   spellCheck={false}

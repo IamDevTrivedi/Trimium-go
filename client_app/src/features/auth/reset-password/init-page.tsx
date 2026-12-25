@@ -105,12 +105,14 @@ export function ResetPasswordInitPage() {
 
   if (sentEmail !== null) {
     return (
-      <AuthCard title="Check your inbox">
-        <p className="text-sm/relaxed text-muted-foreground">
+      <AuthCard
+        title="Check your inbox"
+        footer="Open the link in this browser on the same network. Expires in 5 minutes."
+      >
+        <p className="text-center text-sm/relaxed text-muted-foreground">
           If an account exists for{" "}
           <strong className="font-medium text-foreground">{sentEmail}</strong>,
-          a password reset link is on its way. Open it in this browser on the
-          same network. The link expires in 5 minutes.
+          a password reset link is on its way.
         </p>
         {formError ? (
           <Alert variant="destructive">
@@ -154,6 +156,7 @@ export function ResetPasswordInitPage() {
     <AuthCard
       title="Reset your password"
       description="Enter your email address and we'll send you a link to choose a new one."
+      footer="The reset link stays valid for 5 minutes."
     >
       <form
         noValidate
@@ -190,6 +193,7 @@ export function ResetPasswordInitPage() {
                   {...field}
                   id="reset-password-init-email"
                   type="email"
+                  placeholder="you@example.com"
                   autoComplete="email"
                   autoCapitalize="none"
                   spellCheck={false}
