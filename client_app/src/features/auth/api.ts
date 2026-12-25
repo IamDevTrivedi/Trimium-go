@@ -3,6 +3,7 @@ import type {
   CheckUsernameAvailabilityRequest,
   CheckUsernameAvailabilityResponse,
   CreateUserRequest,
+  MfaForgotRequest,
   ResetPasswordCompleteRequest,
   ResetPasswordInitRequest,
   ResetPasswordVerifyRequest,
@@ -64,6 +65,9 @@ export const authApi = api.injectEndpoints({
         data,
       }),
     }),
+    mfaForgot: build.mutation<null, MfaForgotRequest>({
+      query: (data) => ({ url: "/auth/mfa/forgot", method: "POST", data }),
+    }),
   }),
 });
 
@@ -78,4 +82,5 @@ export const {
   useResetPasswordInitMutation,
   useResetPasswordVerifyQuery,
   useResetPasswordCompleteMutation,
+  useMfaForgotMutation,
 } = authApi;

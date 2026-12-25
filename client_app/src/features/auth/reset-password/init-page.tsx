@@ -163,7 +163,7 @@ export function ResetPasswordInitPage() {
             href="/signin/common"
             className="font-medium text-foreground underline underline-offset-4 transition-colors hover:text-foreground/80"
           >
-            Sign in
+            Sign in to your account
           </Link>
         </span>
       }

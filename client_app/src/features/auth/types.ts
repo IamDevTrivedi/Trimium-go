@@ -34,3 +34,9 @@ export type ResetPasswordInitRequest = { email: string };
 export type ResetPasswordVerifyRequest = { rid: string };
 
 export type ResetPasswordCompleteRequest = { rid: string; password: string };
+
+export type MfaForgotRequest = {
+  email: string;
+  password: string;
+  recovery_code: string;
+};
