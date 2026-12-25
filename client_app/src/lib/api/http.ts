@@ -1,4 +1,4 @@
-import axios, { isAxiosError } from "axios";
+import axios, { AxiosHeaders, isAxiosError } from "axios";
 import { config } from "@/config/env";
 import { authBridge } from "./auth-bridge";
 import { type Envelope, toApiError, unwrapEnvelope } from "./response";
@@ -72,10 +72,29 @@ http.interceptors.response.use(undefined, async (error: unknown) => {
     !requestConfig.renewed;
 
   if (isExpired) {
+    const currentToken = authBridge.getAccessToken();
+    if (!currentToken) {
+      return Promise.reject(toApiError(error));
+    }
+
+    if (
+      requestConfig.headers.get("Authorization") !== `Bearer ${currentToken}`
+    ) {
+      return http.request({
+        ...requestConfig,
+        headers: new AxiosHeaders(requestConfig.headers),
+        renewed: true,
+      });
+    }
+
     const outcome = await refreshAccessToken();
     if (outcome.outcome === "renewed") {
       authBridge.tokenIssued(outcome.accessToken);
-      return http.request({ ...requestConfig, renewed: true });
+      return http.request({
+        ...requestConfig,
+        headers: new AxiosHeaders(requestConfig.headers),
+        renewed: true,
+      });
     }
     if (outcome.outcome === "ended") authBridge.sessionExpired();
   }
