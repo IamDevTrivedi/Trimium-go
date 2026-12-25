@@ -30,6 +30,7 @@ export function ResetPasswordVerifyPage({ rid }: { rid: string }) {
       <AuthCard
         title="Reset link incomplete"
         description="The link you opened is missing its verification code. Request a new reset link and open the fresh link."
+        footer="Request a fresh link to continue."
       >
         <Button
           size="lg"
@@ -45,7 +46,10 @@ export function ResetPasswordVerifyPage({ rid }: { rid: string }) {
 
   if (isLoading || isFetching || isSuccess || !isError) {
     return (
-      <AuthCard title="Verifying your reset link">
+      <AuthCard
+        title="Verifying your reset link"
+        footer="Keep this tab open while we verify your reset link."
+      >
         <div className="flex flex-col items-center gap-3 py-4 text-center">
           <Spinner className="size-6" />
           <p className="text-sm text-muted-foreground">Give us a moment</p>
@@ -61,7 +65,10 @@ export function ResetPasswordVerifyPage({ rid }: { rid: string }) {
       : apiError.message;
 
   return (
-    <AuthCard title="Couldn't verify your reset link">
+    <AuthCard
+      title="Couldn't verify your reset link"
+      footer="Open the link in the same browser and network you used to request it."
+    >
       <Alert variant="destructive">
         <AlertCircleIcon aria-hidden="true" />
         <AlertDescription>{errorMessage}</AlertDescription>

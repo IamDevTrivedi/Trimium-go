@@ -203,6 +203,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
       <AuthCard
         title="Verification required"
         description="This page needs a verified email. Request a new verification email to create your account."
+        footer="Start from sign-up to verify your email."
       >
         <Button
           size="lg"
@@ -221,6 +222,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
       <AuthCard
         title="Link expired"
         description="This link has expired or was already used. Request a new one to continue."
+        footer="Verification links expire 10 minutes after opening the email."
       >
         <Button
           size="lg"
@@ -238,6 +240,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
     <AuthCard
       title="Create your account"
       description="Add your details to finish setting up your account."
+      footer="This page stays valid for 10 minutes after you open the email link."
     >
       <form
         noValidate
@@ -287,6 +290,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
                   {...field}
                   id="sign-up-create-first-name"
                   type="text"
+                  placeholder="Enter your first name"
                   autoComplete="given-name"
                   aria-invalid={fieldState.invalid}
                 />
@@ -320,6 +324,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
                   {...field}
                   id="sign-up-create-last-name"
                   type="text"
+                  placeholder="Enter your last name"
                   autoComplete="family-name"
                   aria-invalid={fieldState.invalid}
                 />
@@ -357,6 +362,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
                   {...field}
                   id="sign-up-create-username"
                   type="text"
+                  placeholder="Choose a username"
                   autoComplete="username"
                   autoCapitalize="none"
                   spellCheck={false}
@@ -423,6 +429,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
                 <PasswordInput
                   {...field}
                   id="sign-up-create-password"
+                  placeholder="Create a password"
                   autoComplete="new-password"
                   aria-invalid={fieldState.invalid}
                   onChange={(event) => {
@@ -445,9 +452,6 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
           {isLoading ? <Spinner data-icon="inline-start" /> : null}
           Create account
         </Button>
-        <p className="text-center text-xs text-muted-foreground">
-          This page stays valid for 10 minutes after you open the email link.
-        </p>
       </form>
     </AuthCard>
   );

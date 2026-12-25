@@ -97,6 +97,7 @@ export function ResetPasswordCompletePage({ rid }: { rid: string }) {
       <AuthCard
         title="Reset link required"
         description="This page needs a verified reset link. Request a new one to continue."
+        footer="Start from password reset to get a verified link."
       >
         <Button
           size="lg"
@@ -115,6 +116,7 @@ export function ResetPasswordCompletePage({ rid }: { rid: string }) {
       <AuthCard
         title="Link expired"
         description="This link has expired or was already used. Request a new one to continue."
+        footer="Reset links expire 10 minutes after opening the email."
       >
         <Button
           size="lg"
@@ -132,6 +134,7 @@ export function ResetPasswordCompletePage({ rid }: { rid: string }) {
     <AuthCard
       title="Choose a new password"
       description="Enter a new password for your account."
+      footer="This page stays valid for 10 minutes after you open the email link."
     >
       <form
         noValidate
@@ -166,6 +169,7 @@ export function ResetPasswordCompletePage({ rid }: { rid: string }) {
                 <PasswordInput
                   {...field}
                   id="reset-password-complete-password"
+                  placeholder="Enter a new password"
                   autoComplete="new-password"
                   aria-invalid={fieldState.invalid}
                   onChange={(event) => {
@@ -183,9 +187,6 @@ export function ResetPasswordCompletePage({ rid }: { rid: string }) {
           {isLoading ? <Spinner data-icon="inline-start" /> : null}
           Set new password
         </Button>
-        <p className="text-center text-xs text-muted-foreground">
-          This page stays valid for 10 minutes after you open the email link.
-        </p>
       </form>
     </AuthCard>
   );
