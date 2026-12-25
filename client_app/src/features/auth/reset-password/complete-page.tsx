@@ -3,9 +3,9 @@
 import { AlertCircleIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { AuthCard } from "@/components/auth-card";
+import { AuthCard, AuthCardSkeleton } from "@/components/auth-card";
 import { PasswordChecklist } from "@/components/password-checklist";
 import { PasswordInput } from "@/components/password-input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,8 +18,13 @@ import {
 } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { useResetPasswordCompleteMutation } from "@/features/auth/api";
+import {
+  forgetVerifiedId,
+  useVerifiedId,
+  VERIFIED_ID_KEYS,
+} from "@/features/auth/verified-id";
 import { toApiError } from "@/lib/api/response";
-import { toast } from "@/lib/toast";
+import { toast, toastInvalidForm } from "@/lib/toast";
 import {
   isValidPassword,
   passwordValidationMessage,
@@ -34,11 +39,24 @@ const SERVER_ERROR_MESSAGE =
 const RESET_LINK_EXPIRED_MESSAGE = "Reset link is invalid or expired";
 const PASSWORD_UNCHANGED_MESSAGE =
   "New password must be different from the current password";
+const COULD_NOT_COMPLETE_TITLE = "Couldn't set your new password";
 
 export function ResetPasswordCompletePage({ rid }: { rid: string }) {
   "use no memo";
 
   const router = useRouter();
+  const isVerified = useVerifiedId(VERIFIED_ID_KEYS.resetPasswordComplete, rid);
+
+  useEffect(() => {
+    if (isVerified === false) {
+      toast.warning({
+        title: "Verify your reset link first",
+        description:
+          "Request a reset link, then open it to choose a new password.",
+      });
+      router.replace("/reset-password/init");
+    }
+  }, [isVerified, router]);
   const [expired, setExpired] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [passwordValue, setPasswordValue] = useState("");
@@ -62,9 +80,15 @@ export function ResetPasswordCompletePage({ rid }: { rid: string }) {
       toast.success({
         title: "Password updated. Sign in with your new password.",
       });
+      forgetVerifiedId(VERIFIED_ID_KEYS.resetPasswordComplete);
       router.replace("/signin/common");
     } catch (error) {
       const apiError = toApiError(error);
+      const message =
+        apiError.status !== null && apiError.status >= 500
+          ? SERVER_ERROR_MESSAGE
+          : apiError.message;
+      toast.error({ title: COULD_NOT_COMPLETE_TITLE, description: message });
       if (
         apiError.status === 400 &&
         apiError.message === RESET_LINK_EXPIRED_MESSAGE
@@ -84,31 +108,12 @@ export function ResetPasswordCompletePage({ rid }: { rid: string }) {
         );
         return;
       }
-      setFormError(
-        apiError.status !== null && apiError.status >= 500
-          ? SERVER_ERROR_MESSAGE
-          : apiError.message,
-      );
+      setFormError(message);
     }
   };
 
-  if (rid === "") {
-    return (
-      <AuthCard
-        title="Reset link required"
-        description="This page needs a verified reset link. Request a new one to continue."
-        footer="Start from password reset to get a verified link."
-      >
-        <Button
-          size="lg"
-          className="w-full"
-          nativeButton={false}
-          render={<Link href="/reset-password/init" />}
-        >
-          Request a new reset link
-        </Button>
-      </AuthCard>
-    );
+  if (isVerified !== true) {
+    return <AuthCardSkeleton />;
   }
 
   if (expired) {
@@ -138,7 +143,7 @@ export function ResetPasswordCompletePage({ rid }: { rid: string }) {
     >
       <form
         noValidate
-        onSubmit={handleSubmit(onSubmit)}
+        onSubmit={handleSubmit(onSubmit, toastInvalidForm)}
         className="flex flex-col gap-5"
       >
         {formError ? (

@@ -2,7 +2,7 @@
 
 import { AlertCircleIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { AuthCard } from "@/components/auth-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useResetPasswordInitMutation } from "@/features/auth/api";
 import { type ApiError, toApiError } from "@/lib/api/response";
+import { toast, toastInvalidForm } from "@/lib/toast";
 import {
   emailRequiredMessage,
   emailValidationMessage,
@@ -27,8 +28,6 @@ import {
 type ResetPasswordInitFormValues = {
   email: string;
 };
-
-const RESEND_COOLDOWN_SECONDS = 60;
 
 const SERVER_ERROR_MESSAGE =
   "Something went wrong on our side. Try again in a moment.";
@@ -46,25 +45,19 @@ function formatErrorMessage(error: ApiError): string {
   return error.message;
 }
 
+function notifyResetLinkRequested(email: string): void {
+  toast.success({
+    title: "Check your inbox",
+    description: `If an account exists for ${email}, a password reset link is on its way.`,
+  });
+}
+
 export function ResetPasswordInitPage() {
   "use no memo";
 
   const [sentEmail, setSentEmail] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-  const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [resetPasswordInit, { isLoading }] = useResetPasswordInitMutation();
-
-  const isCoolingDown = cooldownSeconds > 0;
-
-  useEffect(() => {
-    if (!isCoolingDown) {
-      return;
-    }
-    const timer = window.setInterval(() => {
-      setCooldownSeconds((seconds) => (seconds <= 1 ? 0 : seconds - 1));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [isCoolingDown]);
 
   const { control, handleSubmit, setError } =
     useForm<ResetPasswordInitFormValues>({
@@ -79,9 +72,13 @@ export function ResetPasswordInitPage() {
     try {
       await resetPasswordInit({ email }).unwrap();
       setSentEmail(email);
-      setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
+      notifyResetLinkRequested(email);
     } catch (error) {
       const apiError = toApiError(error);
+      toast.error({
+        title: "Couldn't send the reset link",
+        description: formatErrorMessage(apiError),
+      });
       if (apiError.status === 400 && EMAIL_FIELD_ERRORS.has(apiError.message)) {
         setError("email", { message: apiError.message }, { shouldFocus: true });
         return;
@@ -91,16 +88,21 @@ export function ResetPasswordInitPage() {
   };
 
   const handleResend = async () => {
-    if (!sentEmail || cooldownSeconds > 0) {
+    if (!sentEmail) {
       return;
     }
     setFormError(null);
 
     try {
       await resetPasswordInit({ email: sentEmail }).unwrap();
-      setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
+      notifyResetLinkRequested(sentEmail);
     } catch (error) {
-      setFormError(formatErrorMessage(toApiError(error)));
+      const apiError = toApiError(error);
+      setFormError(formatErrorMessage(apiError));
+      toast.error({
+        title: "Couldn't resend the reset link",
+        description: formatErrorMessage(apiError),
+      });
     }
   };
 
@@ -126,13 +128,11 @@ export function ResetPasswordInitPage() {
             type="button"
             size="lg"
             className="w-full"
-            disabled={cooldownSeconds > 0 || isLoading}
+            disabled={isLoading}
             onClick={() => void handleResend()}
           >
             {isLoading ? <Spinner data-icon="inline-start" /> : null}
-            {cooldownSeconds > 0
-              ? `Resend email (${cooldownSeconds}s)`
-              : "Resend email"}
+            Resend email
           </Button>
           <Button
             type="button"
@@ -143,7 +143,6 @@ export function ResetPasswordInitPage() {
             onClick={() => {
               setSentEmail(null);
               setFormError(null);
-              setCooldownSeconds(0);
             }}
           >
             Use a different email
@@ -171,7 +170,7 @@ export function ResetPasswordInitPage() {
     >
       <form
         noValidate
-        onSubmit={handleSubmit(onSubmit)}
+        onSubmit={handleSubmit(onSubmit, toastInvalidForm)}
         className="flex flex-col gap-5"
       >
         {formError ? (

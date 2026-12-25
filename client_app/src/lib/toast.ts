@@ -20,6 +20,13 @@ export const toast = {
   close: baseToast.close,
 };
 
+export function toastInvalidForm(): void {
+  toast.error({
+    title: "Check the highlighted fields",
+    description: "Some details are missing or invalid.",
+  });
+}
+
 export function toastApiError(
   error: unknown,
   title = "Something went wrong",

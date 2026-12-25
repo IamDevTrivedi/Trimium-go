@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useSignUpInitMutation } from "@/features/auth/api";
 import { type ApiError, toApiError } from "@/lib/api/response";
+import { toast, toastInvalidForm } from "@/lib/toast";
 import {
   emailRequiredMessage,
   emailValidationMessage,
@@ -44,6 +45,13 @@ function formatErrorMessage(error: ApiError): string {
   return error.message;
 }
 
+function notifyVerificationEmailSent(email: string): void {
+  toast.success({
+    title: "Check your inbox",
+    description: `We sent a verification link to ${email}.`,
+  });
+}
+
 export function SignUpInitPage() {
   "use no memo";
 
@@ -63,8 +71,13 @@ export function SignUpInitPage() {
     try {
       await signUpInit({ email }).unwrap();
       setSentEmail(email);
+      notifyVerificationEmailSent(email);
     } catch (error) {
       const apiError = toApiError(error);
+      toast.error({
+        title: "Couldn't send the verification email",
+        description: formatErrorMessage(apiError),
+      });
       if (apiError.status === 400 && EMAIL_FIELD_ERRORS.has(apiError.message)) {
         setError("email", { message: apiError.message }, { shouldFocus: true });
         return;
@@ -81,8 +94,14 @@ export function SignUpInitPage() {
 
     try {
       await signUpInit({ email: sentEmail }).unwrap();
+      notifyVerificationEmailSent(sentEmail);
     } catch (error) {
-      setFormError(formatErrorMessage(toApiError(error)));
+      const apiError = toApiError(error);
+      setFormError(formatErrorMessage(apiError));
+      toast.error({
+        title: "Couldn't resend the verification email",
+        description: formatErrorMessage(apiError),
+      });
     }
   };
 
@@ -149,7 +168,7 @@ export function SignUpInitPage() {
     >
       <form
         noValidate
-        onSubmit={handleSubmit(onSubmit)}
+        onSubmit={handleSubmit(onSubmit, toastInvalidForm)}
         className="flex flex-col gap-5"
       >
         {formError ? (
