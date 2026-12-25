@@ -1,4 +1,5 @@
 import {
+  combineReducers,
   configureStore,
   createListenerMiddleware,
   isAnyOf,
@@ -15,9 +16,14 @@ import { toast } from "@/lib/toast";
 
 const listenerMiddleware = createListenerMiddleware();
 
+const rootReducer = combineReducers({
+  session: sessionSlice.reducer,
+  [api.reducerPath]: api.reducer,
+});
+
 export const makeStore = () =>
   configureStore({
-    reducer: { session: sessionSlice.reducer, [api.reducerPath]: api.reducer },
+    reducer: rootReducer,
     middleware: (getDefaultMiddleware) =>
       getDefaultMiddleware()
         .prepend(listenerMiddleware.middleware)
