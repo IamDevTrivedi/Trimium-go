@@ -1,14 +1,15 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import { type RefreshOutcome, refreshAccessToken } from "@/lib/api/http";
-import { sessionEnded, tokenIssued } from "./session-slice";
+import { type SessionState, sessionEnded, tokenIssued } from "./session-slice";
 
-export const restoreSession = createAsyncThunk(
-  "session/restore",
-  async (_, { dispatch }): Promise<RefreshOutcome> => {
-    const outcome = await refreshAccessToken();
-    if (outcome.outcome === "renewed")
-      dispatch(tokenIssued(outcome.accessToken));
-    else if (outcome.outcome === "ended") dispatch(sessionEnded());
-    return outcome;
-  },
-);
+export const restoreSession = createAsyncThunk<
+  RefreshOutcome,
+  void,
+  { state: { session: SessionState } }
+>("session/restore", async (_, { dispatch, getState }) => {
+  const outcome = await refreshAccessToken();
+  if (getState().session.status !== "unknown") return outcome;
+  if (outcome.outcome === "renewed") dispatch(tokenIssued(outcome.accessToken));
+  else if (outcome.outcome === "ended") dispatch(sessionEnded());
+  return outcome;
+});
