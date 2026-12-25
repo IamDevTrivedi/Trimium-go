@@ -3,8 +3,7 @@
 import { ThemeProvider } from "next-themes";
 import { type ReactNode, useEffect, useState } from "react";
 import { Provider } from "react-redux";
-import { Toaster } from "sileo";
-import "sileo/styles.css";
+import { Toaster } from "@/components/ui/toast";
 import { restoreSession } from "@/features/auth/restore-session";
 import { sessionExpired, tokenIssued } from "@/features/auth/session-slice";
 import { setAuthBridge } from "@/lib/api/auth-bridge";
@@ -34,9 +33,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
       disableTransitionOnChange
     >
       <Provider store={store}>
-        <SessionRestorer />
-        <Toaster theme="system" />
-        {children}
+        <Toaster>
+          <SessionRestorer />
+          {children}
+        </Toaster>
       </Provider>
     </ThemeProvider>
   );
