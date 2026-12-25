@@ -55,3 +55,12 @@ export function passwordValidationMessage(): string {
 export function passwordRequiredMessage(): string {
   return "Enter a password.";
 }
+
+export function isValidPasswordInput(password: string): boolean {
+  const length = Array.from(password).length;
+  return length >= 1 && length <= MAX_PASSWORD_LENGTH;
+}
+
+export function passwordInputRequiredMessage(): string {
+  return "Enter your password.";
+}
