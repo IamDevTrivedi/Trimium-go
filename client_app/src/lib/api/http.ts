@@ -1,4 +1,8 @@
-import axios, { AxiosHeaders, isAxiosError } from "axios";
+import axios, {
+  AxiosHeaders,
+  type InternalAxiosRequestConfig,
+  isAxiosError,
+} from "axios";
 import { config } from "@/config/env";
 import { authBridge } from "./auth-bridge";
 import { type Envelope, toApiError, unwrapEnvelope } from "./response";
@@ -21,6 +25,19 @@ export const http = axios.create({
   timeout: REQUEST_TIMEOUT_MS,
   withCredentials: true,
 });
+
+function replayWithToken(
+  requestConfig: InternalAxiosRequestConfig,
+  accessToken: string,
+) {
+  const headers = new AxiosHeaders(requestConfig.headers);
+  headers.set("Authorization", `Bearer ${accessToken}`);
+  return http.request({
+    ...requestConfig,
+    headers,
+    renewed: true,
+  });
+}
 
 export type RefreshOutcome =
   | { outcome: "renewed"; accessToken: string }
@@ -80,23 +97,26 @@ http.interceptors.response.use(undefined, async (error: unknown) => {
     if (
       requestConfig.headers.get("Authorization") !== `Bearer ${currentToken}`
     ) {
-      return http.request({
-        ...requestConfig,
-        headers: new AxiosHeaders(requestConfig.headers),
-        renewed: true,
-      });
+      return replayWithToken(requestConfig, currentToken);
     }
 
     const outcome = await refreshAccessToken();
-    if (outcome.outcome === "renewed") {
-      authBridge.tokenIssued(outcome.accessToken);
-      return http.request({
-        ...requestConfig,
-        headers: new AxiosHeaders(requestConfig.headers),
-        renewed: true,
-      });
+    const latestToken = authBridge.getAccessToken();
+
+    if (latestToken === currentToken) {
+      if (outcome.outcome === "renewed") {
+        authBridge.tokenIssued(outcome.accessToken);
+        return replayWithToken(requestConfig, outcome.accessToken);
+      }
+      if (outcome.outcome === "ended") {
+        authBridge.sessionExpired();
+      }
+      return Promise.reject(toApiError(error));
     }
-    if (outcome.outcome === "ended") authBridge.sessionExpired();
+
+    if (outcome.outcome === "renewed" && latestToken === outcome.accessToken) {
+      return replayWithToken(requestConfig, outcome.accessToken);
+    }
   }
 
   return Promise.reject(toApiError(error));
