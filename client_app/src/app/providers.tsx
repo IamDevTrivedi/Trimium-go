@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeProvider } from "next-themes";
 import { type ReactNode, useEffect, useState } from "react";
 import { Provider } from "react-redux";
 import { Toaster } from "sileo";
@@ -26,11 +27,18 @@ export function AppProviders({ children }: { children: ReactNode }) {
   }, [store]);
 
   return (
-    <Provider store={store}>
-      <SessionRestorer />
-      <Toaster />
-      {children}
-    </Provider>
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="system"
+      enableSystem
+      disableTransitionOnChange
+    >
+      <Provider store={store}>
+        <SessionRestorer />
+        <Toaster theme="system" />
+        {children}
+      </Provider>
+    </ThemeProvider>
   );
 }
 
