@@ -841,7 +841,7 @@ func (s *service) emailSignOutURL(userID, sessionID string) (string, error) {
 		return "", fmt.Errorf("auth: create email sign-out token: %w", err)
 	}
 
-	return strings.TrimSuffix(s.frontendAppURL, "/") + "/auth/email-signout?signature=" + token, nil
+	return strings.TrimSuffix(s.frontendAppURL, "/") + "/signout/email?signature=" + token, nil
 }
 
 func (s *service) MFAInit(ctx context.Context, input MFAInitInput) (*MFAInitResponse, error) {

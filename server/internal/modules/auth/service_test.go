@@ -444,7 +444,7 @@ func requireWrapped(t *testing.T, err, wantErr error, wantSub string) {
 	}
 }
 
-var signOutSignatureRE = regexp.MustCompile(`https://app\.example\.com/auth/email-signout\?signature=([^"&]+)`)
+var signOutSignatureRE = regexp.MustCompile(`https://app\.example\.com/signout/email\?signature=([^"&]+)`)
 
 func TestNewService(t *testing.T) {
 	if svc := NewService(&mockRepository{}, &mockQueue{}, testFrontendURL, testAccessSecret, testMFAEncKey, testSignOutSecret); svc == nil {
@@ -923,7 +923,7 @@ func TestService_EmailSignOutURL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse url: %v", err)
 	}
-	if parsed.Scheme != "https" || parsed.Host != "app.example.com" || parsed.Path != "/auth/email-signout" {
+	if parsed.Scheme != "https" || parsed.Host != "app.example.com" || parsed.Path != "/signout/email" {
 		t.Fatalf("unexpected url: %s", rawURL)
 	}
 	claims, err := crypto.VerifyAccessToken(parsed.Query().Get("signature"), testSignOutSecret)
