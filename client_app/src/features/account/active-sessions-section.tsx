@@ -1,0 +1,163 @@
+"use client";
+
+import { AlertCircleIcon, MonitorSmartphoneIcon } from "lucide-react";
+import { useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from "@/components/ui/item";
+import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
+import { useSignOutSessionMutation } from "@/features/auth/api";
+import type { Session, SessionsPagination } from "@/features/auth/types";
+import { type ApiError, toApiError } from "@/lib/api/response";
+import { toast } from "@/lib/toast";
+import { ActiveSessionsPagination } from "./active-sessions-pagination";
+import type { SessionPageSize } from "./manage-sessions-query";
+import {
+  formatSessionDate,
+  formatSessionLastActive,
+  formatSessionLocation,
+} from "./session-display";
+
+type ActiveSessionsSectionProps = {
+  sessions: Session[];
+  pagination: SessionsPagination;
+  page: number;
+  limit: SessionPageSize;
+  isFetching: boolean;
+};
+
+const SERVER_ERROR_MESSAGE =
+  "Something went wrong on our side. Try again in a moment.";
+const COULD_NOT_SIGN_OUT_TITLE = "Couldn't sign out";
+
+function formatErrorMessage(error: ApiError): string {
+  return error.status !== null && error.status >= 500
+    ? SERVER_ERROR_MESSAGE
+    : error.message;
+}
+
+export function ActiveSessionsSection({
+  sessions,
+  pagination,
+  page,
+  limit,
+  isFetching,
+}: ActiveSessionsSectionProps) {
+  const [formError, setFormError] = useState<string | null>(null);
+  const [signingOutSessionId, setSigningOutSessionId] = useState<string | null>(
+    null,
+  );
+  const [signOutSession] = useSignOutSessionMutation();
+
+  const isActionLocked = signingOutSessionId !== null || isFetching;
+
+  async function handleSignOut(session: Session) {
+    setFormError(null);
+    setSigningOutSessionId(session.id);
+    try {
+      await signOutSession({ session_id: session.id }).unwrap();
+      toast.success({
+        title: "Signed out",
+        description: `${session.useragent} was signed out.`,
+      });
+    } catch (error) {
+      const message = formatErrorMessage(toApiError(error));
+      setFormError(message);
+      toast.error({
+        title: COULD_NOT_SIGN_OUT_TITLE,
+        description: message,
+      });
+    } finally {
+      setSigningOutSessionId(null);
+    }
+  }
+
+  return (
+    <Card className="w-full">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          Active sessions
+          <Badge variant="secondary">{pagination.total_items} active</Badge>
+        </CardTitle>
+        <CardDescription>
+          Signed in right now, most recently used first.
+        </CardDescription>
+      </CardHeader>
+      <Separator />
+      <CardContent className="flex flex-col gap-5">
+        <ItemGroup>
+          {sessions.map((session) => (
+            <Item key={session.id} role="listitem">
+              <ItemMedia variant="icon">
+                <MonitorSmartphoneIcon aria-hidden="true" />
+              </ItemMedia>
+              <ItemContent>
+                <ItemTitle>
+                  {session.useragent}
+                  {session.current ? (
+                    <Badge variant="secondary">This device</Badge>
+                  ) : null}
+                </ItemTitle>
+                <ItemDescription className="line-clamp-none">
+                  {formatSessionLocation(session)}
+                </ItemDescription>
+                <ItemDescription className="line-clamp-none">
+                  {`Signed in ${formatSessionDate(session.created_at)} · ${formatSessionLastActive(session.last_active_at)} · Ends ${formatSessionDate(session.abs_expiry)}`}
+                </ItemDescription>
+              </ItemContent>
+              {!session.current ? (
+                <ItemActions>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isActionLocked}
+                    onClick={() => void handleSignOut(session)}
+                  >
+                    {signingOutSessionId === session.id ? (
+                      <Spinner data-icon="inline-start" aria-hidden="true" />
+                    ) : null}
+                    Sign out
+                  </Button>
+                </ItemActions>
+              ) : null}
+            </Item>
+          ))}
+        </ItemGroup>
+        {formError ? (
+          <Alert variant="destructive">
+            <AlertCircleIcon aria-hidden="true" />
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
+        ) : null}
+        {pagination.total_pages > 1 ? (
+          <>
+            <Separator />
+            <ActiveSessionsPagination
+              pagination={pagination}
+              page={page}
+              limit={limit}
+            />
+          </>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
