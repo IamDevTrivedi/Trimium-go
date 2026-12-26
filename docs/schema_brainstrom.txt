@@ -36,7 +36,7 @@ abs_expiry       int64         (hard cap, epoch ms = created_at + 30d; refresh f
 created_at       int64         (login time, epoch ms)
 last_active_at   int64         (epoch ms; initialized at login, updated on each successful refresh)
 revoked_at       int64|null    (epoch ms; null while alive)
-revoked_reason   string|null   (logout | user_revoked | reuse_detected | password_change; null while alive)
+revoked_reason   string|null   (logout | user_revoked | reuse_detected | password_change | evicted; null while alive; at most maxConcurrentSessions = 5 live sessions per account, the least recently used one beyond the cap is evicted at sign-in)
 
 
 ---

@@ -556,6 +556,14 @@ func (s *service) createSession(ctx context.Context, account *user, ip, location
 		return nil, err
 	}
 
+	evicted, err := s.repo.RevokeExcessUserSessions(ctx, account.ID, maxConcurrentSessions-1, now, sessionRevokedReasonEvicted)
+	if err != nil {
+		logger.Get().Error("auth: evict excess sessions", "user_id", account.ID, "error", err)
+	}
+	if evicted > 0 {
+		logger.Get().Warn("auth: excess sessions evicted", "user_id", account.ID, "count", evicted)
+	}
+
 	return &SignInResponse{
 		Flow:         signInFlowAccessGranted,
 		AccessToken:  accessToken,
