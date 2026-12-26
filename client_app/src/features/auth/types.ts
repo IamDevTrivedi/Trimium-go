@@ -42,3 +42,41 @@ export type MfaForgotRequest = {
   password: string;
   recovery_code: string;
 };
+
+export type ChangePasswordRequest = {
+  current_password: string;
+  new_password: string;
+};
+
+export type SignOutOthersResponse = { signed_out: number };
+
+export type GetSessionsRequest = { page: number; limit: number };
+
+export type Session = {
+  id: string;
+  useragent: string;
+  ip: string;
+  geolocation: string;
+  created_at: number;
+  last_active_at: number;
+  abs_expiry: number;
+  revoked_at: number | null;
+  revoked_reason: string | null;
+};
+
+export type SessionsPagination = {
+  page: number;
+  limit: number;
+  total_items: number;
+  total_pages: number;
+  has_next_page: boolean;
+  has_prev_page: boolean;
+};
+
+export type SessionsResponse = {
+  active_sessions: Session[];
+  previous_sessions: Session[];
+  pagination: SessionsPagination;
+};
+
+export type MfaStateResponse = { mfa_enabled: boolean };

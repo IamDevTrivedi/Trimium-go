@@ -1,79 +1,110 @@
 import { api } from "@/lib/api/rtk-query";
 import type {
+  ChangePasswordRequest,
   CheckUsernameAvailabilityRequest,
   CheckUsernameAvailabilityResponse,
   CreateUserRequest,
+  GetSessionsRequest,
   MfaForgotRequest,
+  MfaStateResponse,
   ResetPasswordCompleteRequest,
   ResetPasswordInitRequest,
   ResetPasswordVerifyRequest,
+  SessionsResponse,
   SignInRequest,
   SignInResponse,
   SignInWithMfaRequest,
   SignOutEmailRequest,
+  SignOutOthersResponse,
   SignUpInitRequest,
   SignUpVerifyRequest,
 } from "./types";
 
-export const authApi = api.injectEndpoints({
-  endpoints: (build) => ({
-    signIn: build.mutation<SignInResponse, SignInRequest>({
-      query: (data) => ({ url: "/auth/signin/common", method: "POST", data }),
-    }),
-    signInWithMfa: build.mutation<SignInResponse, SignInWithMfaRequest>({
-      query: (data) => ({ url: "/auth/signin/with-mfa", method: "POST", data }),
-    }),
-    signOut: build.mutation<null, void>({
-      query: () => ({ url: "/auth/signout/me", method: "POST" }),
-    }),
-    signOutEmail: build.mutation<null, SignOutEmailRequest>({
-      query: (data) => ({ url: "/auth/signout/email", method: "POST", data }),
-    }),
-    signUpInit: build.mutation<null, SignUpInitRequest>({
-      query: (data) => ({ url: "/auth/signup/init", method: "POST", data }),
-    }),
-    signUpVerify: build.query<null, SignUpVerifyRequest>({
-      query: (data) => ({ url: "/auth/signup/verify", method: "POST", data }),
-    }),
-    createUser: build.mutation<null, CreateUserRequest>({
-      query: (data) => ({ url: "/auth/signup/create", method: "POST", data }),
-    }),
-    checkUsernameAvailability: build.query<
-      CheckUsernameAvailabilityResponse,
-      CheckUsernameAvailabilityRequest
-    >({
-      query: (params) => ({
-        url: "/auth/signup/username-availability",
-        method: "GET",
-        params,
+export const authApi = api
+  .enhanceEndpoints({ addTagTypes: ["Sessions"] })
+  .injectEndpoints({
+    endpoints: (build) => ({
+      signIn: build.mutation<SignInResponse, SignInRequest>({
+        query: (data) => ({ url: "/auth/signin/common", method: "POST", data }),
+      }),
+      signInWithMfa: build.mutation<SignInResponse, SignInWithMfaRequest>({
+        query: (data) => ({
+          url: "/auth/signin/with-mfa",
+          method: "POST",
+          data,
+        }),
+      }),
+      signOut: build.mutation<null, void>({
+        query: () => ({ url: "/auth/signout/me", method: "POST" }),
+      }),
+      signOutEmail: build.mutation<null, SignOutEmailRequest>({
+        query: (data) => ({ url: "/auth/signout/email", method: "POST", data }),
+      }),
+      signUpInit: build.mutation<null, SignUpInitRequest>({
+        query: (data) => ({ url: "/auth/signup/init", method: "POST", data }),
+      }),
+      signUpVerify: build.query<null, SignUpVerifyRequest>({
+        query: (data) => ({ url: "/auth/signup/verify", method: "POST", data }),
+      }),
+      createUser: build.mutation<null, CreateUserRequest>({
+        query: (data) => ({ url: "/auth/signup/create", method: "POST", data }),
+      }),
+      checkUsernameAvailability: build.query<
+        CheckUsernameAvailabilityResponse,
+        CheckUsernameAvailabilityRequest
+      >({
+        query: (params) => ({
+          url: "/auth/signup/username-availability",
+          method: "GET",
+          params,
+        }),
+      }),
+      resetPasswordInit: build.mutation<null, ResetPasswordInitRequest>({
+        query: (data) => ({
+          url: "/auth/reset-password/init",
+          method: "POST",
+          data,
+        }),
+      }),
+      resetPasswordVerify: build.query<null, ResetPasswordVerifyRequest>({
+        query: (data) => ({
+          url: "/auth/reset-password/verify",
+          method: "POST",
+          data,
+        }),
+      }),
+      resetPasswordComplete: build.mutation<null, ResetPasswordCompleteRequest>(
+        {
+          query: (data) => ({
+            url: "/auth/reset-password/complete",
+            method: "POST",
+            data,
+          }),
+        },
+      ),
+      mfaForgot: build.mutation<null, MfaForgotRequest>({
+        query: (data) => ({ url: "/auth/mfa/forgot", method: "POST", data }),
+      }),
+      changePassword: build.mutation<null, ChangePasswordRequest>({
+        query: (data) => ({
+          url: "/auth/change-password",
+          method: "POST",
+          data,
+        }),
+      }),
+      signOutOthers: build.mutation<SignOutOthersResponse, void>({
+        query: () => ({ url: "/auth/signout/others", method: "POST" }),
+        invalidatesTags: ["Sessions"],
+      }),
+      getSessions: build.query<SessionsResponse, GetSessionsRequest>({
+        query: (params) => ({ url: "/auth/sessions", method: "GET", params }),
+        providesTags: ["Sessions"],
+      }),
+      getMfaState: build.query<MfaStateResponse, void>({
+        query: () => ({ url: "/auth/mfa/state" }),
       }),
     }),
-    resetPasswordInit: build.mutation<null, ResetPasswordInitRequest>({
-      query: (data) => ({
-        url: "/auth/reset-password/init",
-        method: "POST",
-        data,
-      }),
-    }),
-    resetPasswordVerify: build.query<null, ResetPasswordVerifyRequest>({
-      query: (data) => ({
-        url: "/auth/reset-password/verify",
-        method: "POST",
-        data,
-      }),
-    }),
-    resetPasswordComplete: build.mutation<null, ResetPasswordCompleteRequest>({
-      query: (data) => ({
-        url: "/auth/reset-password/complete",
-        method: "POST",
-        data,
-      }),
-    }),
-    mfaForgot: build.mutation<null, MfaForgotRequest>({
-      query: (data) => ({ url: "/auth/mfa/forgot", method: "POST", data }),
-    }),
-  }),
-});
+  });
 
 export const {
   useSignInMutation,
@@ -88,4 +119,8 @@ export const {
   useResetPasswordVerifyQuery,
   useResetPasswordCompleteMutation,
   useMfaForgotMutation,
+  useChangePasswordMutation,
+  useSignOutOthersMutation,
+  useGetSessionsQuery,
+  useGetMfaStateQuery,
 } = authApi;

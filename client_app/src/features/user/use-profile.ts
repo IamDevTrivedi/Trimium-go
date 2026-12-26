@@ -6,5 +6,8 @@ export function useProfile() {
   const isAuthenticated = useAppSelector(
     sessionSlice.selectors.selectIsAuthenticated,
   );
-  return useGetProfileQuery(undefined, { skip: !isAuthenticated });
+  return useGetProfileQuery(undefined, {
+    skip: !isAuthenticated,
+    refetchOnMountOrArgChange: true,
+  });
 }
