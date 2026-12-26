@@ -107,9 +107,7 @@ export function ManageSessionsSection() {
       <CardHeader>
         <CardTitle>Manage sessions</CardTitle>
         <CardDescription>
-          Every device where you&apos;re signed in. You can have up to 5 at
-          once; a 6th sign-in signs out the one that&apos;s been idle the
-          longest.
+          Every device where you&apos;re signed in.
         </CardDescription>
       </CardHeader>
       <Separator />
