@@ -10,6 +10,7 @@ import type {
   SignInRequest,
   SignInResponse,
   SignInWithMfaRequest,
+  SignOutEmailRequest,
   SignUpInitRequest,
   SignUpVerifyRequest,
 } from "./types";
@@ -24,6 +25,9 @@ export const authApi = api.injectEndpoints({
     }),
     signOut: build.mutation<null, void>({
       query: () => ({ url: "/auth/signout/me", method: "POST" }),
+    }),
+    signOutEmail: build.mutation<null, SignOutEmailRequest>({
+      query: (data) => ({ url: "/auth/signout/email", method: "POST", data }),
     }),
     signUpInit: build.mutation<null, SignUpInitRequest>({
       query: (data) => ({ url: "/auth/signup/init", method: "POST", data }),
@@ -74,6 +78,7 @@ export const authApi = api.injectEndpoints({
 export const {
   useSignInMutation,
   useSignInWithMfaMutation,
+  useSignOutEmailMutation,
   useSignOutMutation,
   useSignUpInitMutation,
   useSignUpVerifyQuery,
