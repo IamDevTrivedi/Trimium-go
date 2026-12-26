@@ -172,6 +172,14 @@ type MFAForgotInput struct {
 	UserAgent    string
 }
 
+type MFAStateInput struct {
+	UserID string
+}
+
+type MFAStateResponse struct {
+	MFAEnabled bool `json:"mfa_enabled"`
+}
+
 type ChangePasswordInput struct {
 	UserID          string
 	SessionID       string
@@ -250,6 +258,7 @@ type Service interface {
 	MFAVerify(ctx context.Context, input MFAVerifyInput) (*MFAVerifyResponse, error)
 	MFAOff(ctx context.Context, input MFAOffInput) (*MFAOffResponse, error)
 	MFAForgot(ctx context.Context, input MFAForgotInput) error
+	MFAState(ctx context.Context, input MFAStateInput) (*MFAStateResponse, error)
 	ResetPasswordInit(ctx context.Context, input ResetPasswordInitInput) error
 	ResetPasswordVerify(ctx context.Context, input ResetPasswordVerifyInput) error
 	ResetPasswordComplete(ctx context.Context, input ResetPasswordCompleteInput) error
@@ -1101,6 +1110,16 @@ func (s *service) MFAForgot(ctx context.Context, input MFAForgotInput) error {
 	}
 
 	return nil
+}
+
+// MFAState reports whether MFA is on for the account.
+func (s *service) MFAState(ctx context.Context, input MFAStateInput) (*MFAStateResponse, error) {
+	existing, err := s.repo.GetMFAByUserID(ctx, input.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("auth: get mfa by user id: %w", err)
+	}
+
+	return &MFAStateResponse{MFAEnabled: existing != nil && existing.VerifiedAt > 0}, nil
 }
 
 func (s *service) ResetPasswordInit(ctx context.Context, input ResetPasswordInitInput) error {

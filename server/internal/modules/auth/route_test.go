@@ -47,6 +47,7 @@ func (r *callRecorder) HandleMFAInit(c *gin.Context)        { r.record("mfa init
 func (r *callRecorder) HandleMFAVerify(c *gin.Context)      { r.record("mfa verify")(c) }
 func (r *callRecorder) HandleMFAOff(c *gin.Context)         { r.record("mfa off")(c) }
 func (r *callRecorder) HandleMFAForgot(c *gin.Context)      { r.record("mfa forgot")(c) }
+func (r *callRecorder) HandleMFAState(c *gin.Context)       { r.record("mfa state")(c) }
 func (r *callRecorder) HandleResetPasswordInit(c *gin.Context) {
 	r.record("reset password init")(c)
 }
@@ -80,6 +81,7 @@ func registerTestRoutes(router gin.IRouter, rec *callRecorder) {
 		rec.step("mfa verify limiter"),
 		rec.step("mfa off limiter"),
 		rec.step("mfa forgot limiter"),
+		rec.step("mfa state limiter"),
 		rec.step("reset password init limiter"),
 		rec.step("reset password verify limiter"),
 		rec.step("reset password complete limiter"),
@@ -208,6 +210,13 @@ func authRouteCases() []struct {
 			wantKey:   "rl:auth:mfa:forgot:203.0.113.7",
 		},
 		{
+			method:    http.MethodGet,
+			path:      "/api/v1/auth/mfa/state",
+			wantCalls: []string{"mfa state limiter", "auth guard", "mfa state"},
+			wantKey:   "rl:auth:mfa:state:203.0.113.7",
+			protected: true,
+		},
+		{
 			method:    http.MethodPost,
 			path:      "/api/v1/auth/reset-password/init",
 			wantCalls: []string{"reset password init limiter", "reset password init"},
@@ -265,7 +274,7 @@ func TestRegisterRoutes_RegistersExpectedRoutes(t *testing.T) {
 		noopMiddleware, noopMiddleware,
 		noopMiddleware, noopMiddleware, noopMiddleware, noopMiddleware,
 		noopMiddleware, noopMiddleware, noopMiddleware,
-		noopMiddleware,
+		noopMiddleware, noopMiddleware,
 		&callRecorder{},
 	)
 

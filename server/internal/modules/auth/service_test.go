@@ -1727,6 +1727,47 @@ func TestService_MFAForgot(t *testing.T) {
 	})
 }
 
+func TestService_MFAState(t *testing.T) {
+	account := sampleAccount(t)
+	verifiedMFA, _ := sampleVerifiedMFA(t)
+	sentinel := errors.New("boom")
+
+	tests := []struct {
+		name        string
+		device      *mfa
+		repoErr     error
+		wantEnabled bool
+	}{
+		{name: "enabled", device: verifiedMFA, wantEnabled: true},
+		{name: "pending setup reports off", device: &mfa{DeviceName: testDeviceName}},
+		{name: "no device reports off"},
+		{name: "repo error", repoErr: sentinel},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &mockRepository{t: t, getMFAByUserID: func(_ context.Context, userID string) (*mfa, error) {
+				if userID != account.ID {
+					t.Errorf("expected user id %s, got %s", account.ID, userID)
+				}
+				return tt.device, tt.repoErr
+			}}
+
+			got, err := newTestService(repo, &mockQueue{}).MFAState(t.Context(), MFAStateInput{UserID: account.ID})
+			if tt.repoErr != nil {
+				requireWrapped(t, err, tt.repoErr, "auth: get mfa by user id:")
+				return
+			}
+			if err != nil {
+				t.Fatalf("MFAState: %v", err)
+			}
+			if got == nil || got.MFAEnabled != tt.wantEnabled {
+				t.Errorf("expected mfa_enabled %v, got %+v", tt.wantEnabled, got)
+			}
+		})
+	}
+}
+
 func TestService_ResetPasswordInit(t *testing.T) {
 	account := sampleAccount(t)
 	input := ResetPasswordInitInput{Email: testEmail, IP: testIP, Location: testLocation, UserAgent: testUA}
