@@ -211,6 +211,7 @@ export function SignInWithMfaPage() {
                 <InputOTP
                   {...field}
                   id="sign-in-with-mfa-code"
+                  containerClassName="justify-center"
                   maxLength={MFA_CODE_LENGTH}
                   pattern={REGEXP_ONLY_DIGITS}
                   inputMode="numeric"
