@@ -28,8 +28,8 @@ import { Separator } from "@/components/ui/separator";
 import type { Session } from "@/features/auth/types";
 import {
   formatSessionDate,
-  formatSessionLastActive,
   formatSessionLocation,
+  formatSessionRelativeTime,
 } from "./session-display";
 
 const REVOKED_REASON_LABELS: Record<string, string> = {
@@ -71,13 +71,13 @@ export function PreviousSessionsSection({ sessions }: { sessions: Session[] }) {
             </EmptyHeader>
           </Empty>
         ) : (
-          <ItemGroup>
+          <ItemGroup className="gap-6">
             {sessions.map((session) => (
               <Item key={session.id} role="listitem">
                 <ItemMedia variant="icon">
                   <HistoryIcon aria-hidden="true" />
                 </ItemMedia>
-                <ItemContent className="min-w-0">
+                <ItemContent className="min-w-0 gap-2">
                   <ItemTitle className="flex-wrap">
                     {session.useragent}
                     <Badge variant="outline">
@@ -87,9 +87,32 @@ export function PreviousSessionsSection({ sessions }: { sessions: Session[] }) {
                   <ItemDescription className="line-clamp-none">
                     {formatSessionLocation(session)}
                   </ItemDescription>
-                  <ItemDescription className="line-clamp-none">
-                    {`Signed in ${formatSessionDate(session.created_at)} · ${formatSessionLastActive(session.last_active_at)} · Ended ${formatSessionDate(session.revoked_at ?? session.abs_expiry)}`}
-                  </ItemDescription>
+                  <dl className="grid grid-cols-2 gap-x-6 gap-y-2.5 pt-1 sm:flex sm:flex-wrap sm:gap-x-8">
+                    <div className="flex flex-col gap-0.5">
+                      <dt className="text-xs text-muted-foreground">
+                        Signed in
+                      </dt>
+                      <dd className="text-sm text-foreground">
+                        {formatSessionDate(session.created_at)}
+                      </dd>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <dt className="text-xs text-muted-foreground">
+                        Last active
+                      </dt>
+                      <dd className="text-sm text-foreground">
+                        {formatSessionRelativeTime(session.last_active_at)}
+                      </dd>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <dt className="text-xs text-muted-foreground">Ended</dt>
+                      <dd className="text-sm text-foreground">
+                        {formatSessionDate(
+                          session.revoked_at ?? session.abs_expiry,
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
                 </ItemContent>
               </Item>
             ))}

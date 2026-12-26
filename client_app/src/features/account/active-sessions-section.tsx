@@ -31,8 +31,8 @@ import { ActiveSessionsPagination } from "./active-sessions-pagination";
 import type { SessionPageSize } from "./manage-sessions-query";
 import {
   formatSessionDate,
-  formatSessionLastActive,
   formatSessionLocation,
+  formatSessionRelativeTime,
 } from "./session-display";
 
 type ActiveSessionsSectionProps = {
@@ -110,13 +110,13 @@ export function ActiveSessionsSection({
       </CardHeader>
       <Separator />
       <CardContent className="flex flex-col gap-5">
-        <ItemGroup>
+        <ItemGroup className="gap-6">
           {sessions.map((session) => (
             <Item key={session.id} role="listitem">
               <ItemMedia variant="icon">
                 <MonitorSmartphoneIcon aria-hidden="true" />
               </ItemMedia>
-              <ItemContent className="min-w-0">
+              <ItemContent className="min-w-0 gap-2">
                 <ItemTitle className="flex-wrap">
                   {session.useragent}
                   {session.current ? (
@@ -126,9 +126,28 @@ export function ActiveSessionsSection({
                 <ItemDescription className="line-clamp-none">
                   {formatSessionLocation(session)}
                 </ItemDescription>
-                <ItemDescription className="line-clamp-none">
-                  {`Signed in ${formatSessionDate(session.created_at)} · ${formatSessionLastActive(session.last_active_at)} · Ends ${formatSessionDate(session.abs_expiry)}`}
-                </ItemDescription>
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-2.5 pt-1 sm:flex sm:flex-wrap sm:gap-x-8">
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="text-xs text-muted-foreground">Signed in</dt>
+                    <dd className="text-sm text-foreground">
+                      {formatSessionDate(session.created_at)}
+                    </dd>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="text-xs text-muted-foreground">
+                      Last active
+                    </dt>
+                    <dd className="text-sm text-foreground">
+                      {formatSessionRelativeTime(session.last_active_at)}
+                    </dd>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="text-xs text-muted-foreground">Ends</dt>
+                    <dd className="text-sm text-foreground">
+                      {formatSessionDate(session.abs_expiry)}
+                    </dd>
+                  </div>
+                </dl>
               </ItemContent>
               {!session.current ? (
                 <ItemActions className="basis-full justify-end sm:basis-auto sm:justify-start">
