@@ -2,9 +2,10 @@
 
 import { AlertCircleIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { AuthCard } from "@/components/auth-card";
+import { AuthCard, AuthCardSkeleton } from "@/components/auth-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +18,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useSignUpInitMutation } from "@/features/auth/api";
+import { sessionSlice } from "@/features/auth/session-slice";
+import { WORKSPACES_ROUTE } from "@/features/auth/sign-in/routes";
 import { type ApiError, toApiError } from "@/lib/api/response";
+import { useAppSelector } from "@/lib/store/hooks";
 import { toast, toastInvalidForm } from "@/lib/toast";
 import {
   emailRequiredMessage,
@@ -55,6 +59,13 @@ function notifyVerificationEmailSent(email: string): void {
 export function SignUpInitPage() {
   "use no memo";
 
+  const router = useRouter();
+  const isAuthenticated = useAppSelector(
+    sessionSlice.selectors.selectIsAuthenticated,
+  );
+  const isSessionUnknown = useAppSelector(
+    sessionSlice.selectors.selectIsSessionUnknown,
+  );
   const [sentEmail, setSentEmail] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [signUpInit, { isLoading }] = useSignUpInitMutation();
@@ -63,6 +74,12 @@ export function SignUpInitPage() {
     mode: "onTouched",
     defaultValues: { email: "" },
   });
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.replace(WORKSPACES_ROUTE);
+    }
+  }, [isAuthenticated, router]);
 
   const onSubmit = async (values: SignUpInitFormValues) => {
     setFormError(null);
@@ -104,6 +121,10 @@ export function SignUpInitPage() {
       });
     }
   };
+
+  if (isAuthenticated || isSessionUnknown) {
+    return <AuthCardSkeleton />;
+  }
 
   if (sentEmail !== null) {
     return (

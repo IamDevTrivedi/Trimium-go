@@ -34,7 +34,7 @@ import {
   passwordInputRequiredMessage,
 } from "@/lib/validation/password";
 import { rememberPendingSignIn } from "./pending-sign-in";
-import { AFTER_SIGN_IN_ROUTE, SIGN_IN_WITH_MFA_ROUTE } from "./routes";
+import { SIGN_IN_WITH_MFA_ROUTE, WORKSPACES_ROUTE } from "./routes";
 
 type SignInCommonFormValues = {
   email: string;
@@ -66,6 +66,9 @@ export function SignInCommonPage() {
   const isAuthenticated = useAppSelector(
     sessionSlice.selectors.selectIsAuthenticated,
   );
+  const isSessionUnknown = useAppSelector(
+    sessionSlice.selectors.selectIsSessionUnknown,
+  );
   const [formError, setFormError] = useState<string | null>(null);
   const [signIn, { isLoading }] = useSignInMutation();
 
@@ -77,7 +80,7 @@ export function SignInCommonPage() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      router.replace(AFTER_SIGN_IN_ROUTE);
+      router.replace(WORKSPACES_ROUTE);
     }
   }, [isAuthenticated, router]);
 
@@ -116,7 +119,7 @@ export function SignInCommonPage() {
     }
   };
 
-  if (isAuthenticated) {
+  if (isAuthenticated || isSessionUnknown) {
     return <AuthCardSkeleton />;
   }
 

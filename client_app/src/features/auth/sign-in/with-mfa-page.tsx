@@ -26,8 +26,8 @@ import { useSignInWithMfaMutation } from "@/features/auth/api";
 import { sessionSlice } from "@/features/auth/session-slice";
 import { usePendingSignIn } from "@/features/auth/sign-in/pending-sign-in";
 import {
-  AFTER_SIGN_IN_ROUTE,
   SIGN_IN_COMMON_ROUTE,
+  WORKSPACES_ROUTE,
 } from "@/features/auth/sign-in/routes";
 import type { SignInWithMfaRequest } from "@/features/auth/types";
 import { type ApiError, toApiError } from "@/lib/api/response";
@@ -69,6 +69,9 @@ export function SignInWithMfaPage() {
   const isAuthenticated = useAppSelector(
     sessionSlice.selectors.selectIsAuthenticated,
   );
+  const isSessionUnknown = useAppSelector(
+    sessionSlice.selectors.selectIsSessionUnknown,
+  );
   const pendingSignIn = usePendingSignIn();
   const bounceNotified = useRef(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -81,7 +84,7 @@ export function SignInWithMfaPage() {
     });
 
   useEffect(() => {
-    if (isAuthenticated) router.replace(AFTER_SIGN_IN_ROUTE);
+    if (isAuthenticated) router.replace(WORKSPACES_ROUTE);
   }, [isAuthenticated, router]);
 
   useEffect(() => {
@@ -94,7 +97,12 @@ export function SignInWithMfaPage() {
   }, [pendingSignIn, reset]);
 
   useEffect(() => {
-    if (pendingSignIn !== null || isAuthenticated || bounceNotified.current) {
+    if (
+      pendingSignIn !== null ||
+      isAuthenticated ||
+      isSessionUnknown ||
+      bounceNotified.current
+    ) {
       return;
     }
     bounceNotified.current = true;
@@ -103,7 +111,7 @@ export function SignInWithMfaPage() {
       description: "Enter your email and password first.",
     });
     router.replace(SIGN_IN_COMMON_ROUTE);
-  }, [pendingSignIn, isAuthenticated, router]);
+  }, [pendingSignIn, isAuthenticated, isSessionUnknown, router]);
 
   const onSubmit = async (values: SignInWithMfaFormValues) => {
     if (pendingSignIn === null) {
@@ -145,7 +153,7 @@ export function SignInWithMfaPage() {
     }
   };
 
-  if (isAuthenticated || pendingSignIn === null) {
+  if (isAuthenticated || isSessionUnknown || pendingSignIn === null) {
     return <AuthCardSkeleton />;
   }
 
