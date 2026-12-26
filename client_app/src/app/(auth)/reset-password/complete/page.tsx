@@ -4,8 +4,8 @@ import { AuthCardSkeleton } from "@/components/auth-card";
 import { ResetPasswordCompletePage } from "@/features/auth/reset-password/complete-page";
 
 export const metadata: Metadata = {
-  title: "Choose a new password — Trimium",
-  description: "Set a new password for your Trimium account.",
+  title: "Choose a new password",
+  description: "Enter a new password for your Trimium account.",
 };
 
 export default function Page({

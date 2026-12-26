@@ -174,7 +174,7 @@ export function SignUpInitPage() {
   return (
     <AuthCard
       title="Create your account"
-      description="Enter your email address and we'll send you a link to verify it."
+      description="Enter your email address to get a verification link."
       footer={
         <span>
           Already have an account?{" "}

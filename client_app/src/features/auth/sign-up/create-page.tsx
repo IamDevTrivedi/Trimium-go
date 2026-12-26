@@ -246,8 +246,8 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
 
   return (
     <AuthCard
-      title="Create your account"
-      description="Add your details to finish setting up your account."
+      title="Finish your account"
+      description="Enter your details to finish creating your account."
       footer="This page stays valid for 10 minutes after you open the email link."
     >
       <form

@@ -176,7 +176,7 @@ export function ResetPasswordInitPage() {
   return (
     <AuthCard
       title="Reset your password"
-      description="Enter your email address and we'll send you a link to choose a new one."
+      description="Enter your email address to get a password reset link."
       footer={
         <span>
           Remember your password?{" "}

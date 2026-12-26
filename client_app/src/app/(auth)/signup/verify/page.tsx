@@ -4,7 +4,7 @@ import { AuthCardSkeleton } from "@/components/auth-card";
 import { SignUpVerifyPage } from "@/features/auth/sign-up/verify-page";
 
 export const metadata: Metadata = {
-  title: "Verify your email — Trimium",
+  title: "Verify your email",
   description: "Verify the email address for your new Trimium account.",
 };
 
