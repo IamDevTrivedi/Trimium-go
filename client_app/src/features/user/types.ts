@@ -14,3 +14,10 @@ export type UpdateProfileRequest = Pick<
   Profile,
   "first_name" | "last_name" | "username"
 >;
+
+export type CreateProfilePhotoUploadUrlRequest = { content_type: string };
+
+export type CreateProfilePhotoUploadUrlResponse = {
+  url: string;
+  upload_id: string;
+};
