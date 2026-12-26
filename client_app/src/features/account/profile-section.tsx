@@ -325,18 +325,6 @@ export function ProfileSection({ profile }: { profile: Profile }) {
             accept={ACCEPTED_PROFILE_PHOTO_TYPES.join(",")}
             onChange={(event) => void handleFileChosen(event)}
           />
-          <div className="flex flex-col gap-1">
-            <p
-              id="account-photo-help"
-              className="text-sm text-muted-foreground"
-            >
-              WebP, JPEG or PNG, up to 2 MiB.
-            </p>
-            <p className="text-sm text-muted-foreground">
-              A new photo replaces the current one right away. The old file
-              isn&apos;t deleted, so a saved link to it keeps working.
-            </p>
-          </div>
           {photoError ? (
             <Alert variant="destructive">
               <AlertCircleIcon aria-hidden="true" />
@@ -389,8 +377,7 @@ export function ProfileSection({ profile }: { profile: Profile }) {
                       </span>
                     </FieldLabel>
                     <FieldDescription>
-                      Letters, spaces, hyphens, and apostrophes, up to 50
-                      characters.
+                      Your given name, shown on your profile.
                     </FieldDescription>
                     <FieldError errors={[fieldState.error]} />
                   </FieldContent>
@@ -440,8 +427,7 @@ export function ProfileSection({ profile }: { profile: Profile }) {
                       </span>
                     </FieldLabel>
                     <FieldDescription>
-                      Letters, spaces, hyphens, and apostrophes, up to 50
-                      characters.
+                      Your family name, shown on your profile.
                     </FieldDescription>
                     <FieldError errors={[fieldState.error]} />
                   </FieldContent>
@@ -493,8 +479,8 @@ export function ProfileSection({ profile }: { profile: Profile }) {
                       </span>
                     </FieldLabel>
                     <FieldDescription>
-                      3–30 characters: letters, numbers, and underscores. Your
-                      old username becomes available to anyone.
+                      Your unique handle. Your old one becomes available to
+                      anyone.
                     </FieldDescription>
                     <FieldError errors={[fieldState.error]} />
                   </FieldContent>
