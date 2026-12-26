@@ -21,7 +21,7 @@ import type {
 } from "./types";
 
 export const authApi = api
-  .enhanceEndpoints({ addTagTypes: ["Sessions"] })
+  .enhanceEndpoints({ addTagTypes: ["Sessions", "Profile"] })
   .injectEndpoints({
     endpoints: (build) => ({
       signIn: build.mutation<SignInResponse, SignInRequest>({
@@ -91,6 +91,7 @@ export const authApi = api
           method: "POST",
           data,
         }),
+        invalidatesTags: ["Sessions", "Profile"],
       }),
       signOutOthers: build.mutation<SignOutOthersResponse, void>({
         query: () => ({ url: "/auth/signout/others", method: "POST" }),

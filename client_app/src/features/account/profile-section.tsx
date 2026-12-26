@@ -308,7 +308,7 @@ export function ProfileSection({ profile }: { profile: Profile }) {
                   onClick={() => fileInputRef.current?.click()}
                 >
                   {isPhotoUploading ? (
-                    <Spinner data-icon="inline-start" />
+                    <Spinner data-icon="inline-start" aria-hidden="true" />
                   ) : null}
                   {isPhotoUploading ? "Uploading…" : "Change photo"}
                 </Button>
@@ -320,6 +320,7 @@ export function ProfileSection({ profile }: { profile: Profile }) {
             type="file"
             className="sr-only"
             tabIndex={-1}
+            disabled={isPhotoUploading}
             aria-label="Upload a new profile photo"
             accept={ACCEPTED_PROFILE_PHOTO_TYPES.join(",")}
             onChange={(event) => void handleFileChosen(event)}
@@ -355,7 +356,7 @@ export function ProfileSection({ profile }: { profile: Profile }) {
               <AlertDescription>{formError}</AlertDescription>
             </Alert>
           ) : null}
-          <FieldGroup className="**:data-[slot=field-content]:min-w-48">
+          <FieldGroup className="**:data-[slot=field-content]:@md/field-group:min-w-48">
             <Controller
               name="first_name"
               control={control}
@@ -372,7 +373,7 @@ export function ProfileSection({ profile }: { profile: Profile }) {
               }}
               render={({ field, fieldState }) => (
                 <Field
-                  orientation="horizontal"
+                  orientation="responsive"
                   data-invalid={fieldState.invalid || undefined}
                 >
                   <FieldContent>
@@ -423,7 +424,7 @@ export function ProfileSection({ profile }: { profile: Profile }) {
               }}
               render={({ field, fieldState }) => (
                 <Field
-                  orientation="horizontal"
+                  orientation="responsive"
                   data-invalid={fieldState.invalid || undefined}
                 >
                   <FieldContent>
@@ -474,7 +475,7 @@ export function ProfileSection({ profile }: { profile: Profile }) {
               }}
               render={({ field, fieldState }) => (
                 <Field
-                  orientation="horizontal"
+                  orientation="responsive"
                   data-invalid={
                     fieldState.invalid || isUsernameTaken || undefined
                   }
@@ -524,7 +525,7 @@ export function ProfileSection({ profile }: { profile: Profile }) {
                       </p>
                     ) : checked?.isError ? (
                       <output className="text-xs text-destructive">
-                        {toApiError(checked.error).message}
+                        {formatErrorMessage(toApiError(checked.error))}
                       </output>
                     ) : checked?.currentData?.available === true &&
                       !fieldState.invalid ? (
@@ -573,7 +574,9 @@ export function ProfileSection({ profile }: { profile: Profile }) {
                   Cancel
                 </Button>
                 <Button type="submit" disabled={isSaving || isUsernameTaken}>
-                  {isSaving ? <Spinner data-icon="inline-start" /> : null}
+                  {isSaving ? (
+                    <Spinner data-icon="inline-start" aria-hidden="true" />
+                  ) : null}
                   Update profile
                 </Button>
               </div>
@@ -583,14 +586,18 @@ export function ProfileSection({ profile }: { profile: Profile }) {
         <Separator />
         <div className="flex flex-col gap-1">
           <dl className="flex items-center justify-between gap-4 py-1">
-            <dt className="text-sm text-muted-foreground">Email</dt>
+            <dt className="shrink-0 whitespace-nowrap text-sm text-muted-foreground">
+              Email
+            </dt>
             <dd className="flex min-w-0 items-center gap-1.5 text-sm">
               <span className="truncate">{profile.email}</span>
             </dd>
           </dl>
           <Separator />
           <dl className="flex items-center justify-between gap-4 py-1">
-            <dt className="text-sm text-muted-foreground">Account ID</dt>
+            <dt className="shrink-0 whitespace-nowrap text-sm text-muted-foreground">
+              Account ID
+            </dt>
             <dd className="flex min-w-0 items-center gap-1.5 text-sm">
               <span className="truncate font-mono">{profile.id}</span>
               <Button
@@ -606,7 +613,9 @@ export function ProfileSection({ profile }: { profile: Profile }) {
           </dl>
           <Separator />
           <dl className="flex items-center justify-between gap-4 py-1">
-            <dt className="text-sm text-muted-foreground">Created</dt>
+            <dt className="shrink-0 whitespace-nowrap text-sm text-muted-foreground">
+              Created
+            </dt>
             <dd className="flex min-w-0 items-center gap-1.5 text-sm">
               {format(new Date(profile.created_at), "d MMM yyyy", {
                 locale: enGB,
@@ -615,7 +624,9 @@ export function ProfileSection({ profile }: { profile: Profile }) {
           </dl>
           <Separator />
           <dl className="flex items-center justify-between gap-4 py-1">
-            <dt className="text-sm text-muted-foreground">Last updated</dt>
+            <dt className="shrink-0 whitespace-nowrap text-sm text-muted-foreground">
+              Last updated
+            </dt>
             <dd className="flex min-w-0 items-center gap-1.5 text-sm">
               {format(new Date(profile.updated_at), "d MMM yyyy", {
                 locale: enGB,

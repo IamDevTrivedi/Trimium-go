@@ -45,31 +45,34 @@ export function ManageMfaSection() {
       <Separator />
       <CardContent className="flex flex-col gap-5">
         <ItemGroup>
-          <Item render={<Link href={MANAGE_MFA_ROUTE} />}>
-            <ItemMedia variant="icon">
-              <ShieldCheckIcon aria-hidden="true" />
-            </ItemMedia>
-            <ItemContent>
-              <ItemTitle>
-                Manage MFA
-                {mfaEnabled === true ? (
-                  <Badge variant="default">On</Badge>
-                ) : mfaEnabled === false ? (
-                  <Badge variant="outline">Off</Badge>
-                ) : null}
-              </ItemTitle>
-              <ItemDescription>
-                Turn MFA on or off, or set it up again if you&apos;ve lost your
-                device.
-              </ItemDescription>
-            </ItemContent>
-            <ItemActions>
-              <ChevronRightIcon
-                aria-hidden="true"
-                className="text-muted-foreground"
-              />
-            </ItemActions>
-          </Item>
+          {/* biome-ignore lint/a11y/useSemanticElements: ItemGroup renders a div[role=list], so li would be invalid HTML nesting */}
+          <div role="listitem">
+            <Item render={<Link href={MANAGE_MFA_ROUTE} />}>
+              <ItemMedia variant="icon">
+                <ShieldCheckIcon aria-hidden="true" />
+              </ItemMedia>
+              <ItemContent>
+                <ItemTitle>
+                  Manage MFA
+                  {mfaEnabled === true ? (
+                    <Badge variant="default">On</Badge>
+                  ) : mfaEnabled === false ? (
+                    <Badge variant="outline">Off</Badge>
+                  ) : null}
+                </ItemTitle>
+                <ItemDescription>
+                  Turn MFA on or off, or set it up again if you&apos;ve lost
+                  your device.
+                </ItemDescription>
+              </ItemContent>
+              <ItemActions>
+                <ChevronRightIcon
+                  aria-hidden="true"
+                  className="size-4 text-muted-foreground"
+                />
+              </ItemActions>
+            </Item>
+          </div>
         </ItemGroup>
         <p className="text-sm text-muted-foreground">
           {mfaEnabled === true

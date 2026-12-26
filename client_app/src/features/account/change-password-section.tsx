@@ -74,6 +74,7 @@ export function ChangePasswordSection({ email }: { email: string }) {
     return () => {
       reset();
       setPasswordValue("");
+      setFormError(null);
     };
   }, [reset]);
 
@@ -149,7 +150,7 @@ export function ChangePasswordSection({ email }: { email: string }) {
               <AlertDescription>{formError}</AlertDescription>
             </Alert>
           ) : null}
-          <FieldGroup className="**:data-[slot=field-content]:min-w-48">
+          <FieldGroup className="**:data-[slot=field-content]:@md/field-group:min-w-48">
             <Controller
               name="current_password"
               control={control}
@@ -161,7 +162,7 @@ export function ChangePasswordSection({ email }: { email: string }) {
               }}
               render={({ field, fieldState }) => (
                 <Field
-                  orientation="horizontal"
+                  orientation="responsive"
                   data-invalid={fieldState.invalid || undefined}
                 >
                   <FieldContent>
@@ -204,7 +205,7 @@ export function ChangePasswordSection({ email }: { email: string }) {
               }}
               render={({ field, fieldState }) => (
                 <Field
-                  orientation="horizontal"
+                  orientation="responsive"
                   data-invalid={fieldState.invalid || undefined}
                 >
                   <FieldContent>
@@ -250,7 +251,7 @@ export function ChangePasswordSection({ email }: { email: string }) {
               }}
               render={({ field, fieldState }) => (
                 <Field
-                  orientation="horizontal"
+                  orientation="responsive"
                   data-invalid={fieldState.invalid || undefined}
                 >
                   <FieldContent>
@@ -283,7 +284,9 @@ export function ChangePasswordSection({ email }: { email: string }) {
           </FieldGroup>
           <div className="flex justify-end">
             <Button type="submit" disabled={isLoading}>
-              {isLoading ? <Spinner data-icon="inline-start" /> : null}
+              {isLoading ? (
+                <Spinner data-icon="inline-start" aria-hidden="true" />
+              ) : null}
               Update password
             </Button>
           </div>
