@@ -12,6 +12,7 @@ import { makeStore } from "@/lib/store/store";
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const [store] = useState(makeStore);
+  const [serverState] = useState(() => store.getState());
 
   useEffect(() => {
     setAuthBridge({
@@ -32,7 +33,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       enableSystem
       disableTransitionOnChange
     >
-      <Provider store={store}>
+      <Provider store={store} serverState={serverState}>
         <Toaster>
           <SessionRestorer />
           {children}
