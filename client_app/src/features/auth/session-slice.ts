@@ -1,6 +1,10 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
-export type SessionStatus = "unknown" | "authenticated" | "anonymous";
+export type SessionStatus =
+  | "unknown"
+  | "authenticated"
+  | "anonymous"
+  | "unavailable";
 
 export type SessionState = {
   status: SessionStatus;
@@ -24,12 +28,17 @@ export const sessionSlice = createSlice({
     },
     sessionEnded: endSession,
     sessionExpired: endSession,
+    sessionUnavailable(state) {
+      state.accessToken = null;
+      state.status = "unavailable";
+    },
   },
   selectors: {
     selectSessionStatus: (state) => state.status,
     selectIsAuthenticated: (state) => state.status === "authenticated",
+    selectIsSessionUnknown: (state) => state.status === "unknown",
   },
 });
 
-export const { tokenIssued, sessionEnded, sessionExpired } =
+export const { tokenIssued, sessionEnded, sessionExpired, sessionUnavailable } =
   sessionSlice.actions;
