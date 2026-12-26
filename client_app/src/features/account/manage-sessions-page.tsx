@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/empty";
 import { useGetSessionsQuery } from "@/features/auth/api";
 import { type ApiError, toApiError } from "@/lib/api/response";
+import { cn } from "@/lib/utils";
 import { ActiveSessionsSection } from "./active-sessions-section";
 import { ManageSessionsPageSkeleton } from "./manage-sessions-page-skeleton";
 import {
@@ -39,7 +40,10 @@ function ManageSessionsHeading() {
     <div className="flex flex-col items-start gap-3">
       <Link
         href={ACCOUNT_ROUTE}
-        className={buttonVariants({ variant: "ghost", size: "sm" })}
+        className={cn(
+          buttonVariants({ variant: "ghost", size: "sm" }),
+          "-ml-1.5",
+        )}
       >
         <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
         Back to account
@@ -69,10 +73,16 @@ export function ManageSessionsPage({
   useEffect(() => {
     if (
       currentData &&
+      page > 1 &&
       currentData.active_sessions.length === 0 &&
       currentData.pagination.has_prev_page
     ) {
-      router.replace(buildManageSessionsHref(page - 1, limit));
+      router.replace(
+        buildManageSessionsHref(
+          Math.max(1, Math.min(page - 1, currentData.pagination.total_pages)),
+          limit,
+        ),
+      );
     }
   }, [currentData, limit, page, router]);
 
@@ -118,7 +128,7 @@ export function ManageSessionsPage({
       <ActiveSessionsSection
         sessions={data.active_sessions}
         pagination={data.pagination}
-        page={page}
+        page={data.pagination.page}
         limit={limit}
         isFetching={isFetching}
       />

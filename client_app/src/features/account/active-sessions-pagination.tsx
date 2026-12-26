@@ -80,7 +80,7 @@ export function ActiveSessionsPagination({
           value={String(limit)}
           onValueChange={(value) => {
             const nextSize = toSessionPageSize(value ?? undefined);
-            if (nextSize !== undefined) {
+            if (nextSize !== undefined && nextSize !== limit) {
               router.push(
                 buildManageSessionsHref(DEFAULT_SESSIONS_PAGE, nextSize),
               );

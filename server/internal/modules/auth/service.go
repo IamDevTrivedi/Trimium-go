@@ -795,7 +795,7 @@ func (s *service) SignOutOthers(ctx context.Context, input SignOutOthersInput) (
 	}, nil
 }
 
-// GetSessions lists one page of the user's active sessions and the most recently used sessions that ended.
+// GetSessions lists one page of the user's active sessions and the most recently used sessions that ended, and marks the session of the request.
 func (s *service) GetSessions(ctx context.Context, input GetSessionsInput) (*GetSessionsResponse, error) {
 	now := time.Now().UnixMilli()
 

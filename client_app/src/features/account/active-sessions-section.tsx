@@ -60,13 +60,21 @@ export function ActiveSessionsSection({
   limit,
   isFetching,
 }: ActiveSessionsSectionProps) {
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<{
+    message: string;
+    page: number;
+    limit: SessionPageSize;
+  } | null>(null);
   const [signingOutSessionId, setSigningOutSessionId] = useState<string | null>(
     null,
   );
   const [signOutSession] = useSignOutSessionMutation();
 
   const isActionLocked = signingOutSessionId !== null || isFetching;
+  const visibleFormError =
+    formError !== null && formError.page === page && formError.limit === limit
+      ? formError.message
+      : null;
 
   async function handleSignOut(session: Session) {
     setFormError(null);
@@ -79,7 +87,7 @@ export function ActiveSessionsSection({
       });
     } catch (error) {
       const message = formatErrorMessage(toApiError(error));
-      setFormError(message);
+      setFormError({ message, page, limit });
       toast.error({
         title: COULD_NOT_SIGN_OUT_TITLE,
         description: message,
@@ -108,8 +116,8 @@ export function ActiveSessionsSection({
               <ItemMedia variant="icon">
                 <MonitorSmartphoneIcon aria-hidden="true" />
               </ItemMedia>
-              <ItemContent>
-                <ItemTitle>
+              <ItemContent className="min-w-0">
+                <ItemTitle className="flex-wrap">
                   {session.useragent}
                   {session.current ? (
                     <Badge variant="secondary">This device</Badge>
@@ -123,7 +131,7 @@ export function ActiveSessionsSection({
                 </ItemDescription>
               </ItemContent>
               {!session.current ? (
-                <ItemActions>
+                <ItemActions className="basis-full justify-end sm:basis-auto sm:justify-start">
                   <Button
                     type="button"
                     variant="outline"
@@ -141,10 +149,10 @@ export function ActiveSessionsSection({
             </Item>
           ))}
         </ItemGroup>
-        {formError ? (
+        {visibleFormError ? (
           <Alert variant="destructive">
             <AlertCircleIcon aria-hidden="true" />
-            <AlertDescription>{formError}</AlertDescription>
+            <AlertDescription>{visibleFormError}</AlertDescription>
           </Alert>
         ) : null}
         {pagination.total_pages > 1 ? (
