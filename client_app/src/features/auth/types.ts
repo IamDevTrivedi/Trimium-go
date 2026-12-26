@@ -10,6 +10,8 @@ export type SignInResponse = {
 
 export type SignInWithMfaRequest = SignInRequest & { code: string };
 
+export type SignOutEmailRequest = { signature: string };
+
 export type SignUpInitRequest = { email: string };
 
 export type SignUpVerifyRequest = { cid: string };
