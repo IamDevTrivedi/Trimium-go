@@ -1342,11 +1342,11 @@ func TestService_GetSessions(t *testing.T) {
 			},
 		}
 
-		got, err := newTestService(repo, &mockQueue{}).GetSessions(t.Context(), GetSessionsInput{UserID: testUserID, Page: 3, Limit: 5})
+		got, err := newTestService(repo, &mockQueue{}).GetSessions(t.Context(), GetSessionsInput{UserID: testUserID, SessionID: testSessionID, Page: 3, Limit: 5})
 		if err != nil {
 			t.Fatalf("GetSessions: %v", err)
 		}
-		wantActive := []SessionResponse{{ID: testSessionID, UserAgent: testUA, IP: testIP, Geolocation: testLocation, CreatedAt: 1, LastActiveAt: 2, AbsExpiry: 3}}
+		wantActive := []SessionResponse{{ID: testSessionID, UserAgent: testUA, IP: testIP, Geolocation: testLocation, CreatedAt: 1, LastActiveAt: 2, AbsExpiry: 3, Current: true}}
 		wantPrev := []SessionResponse{{ID: "prev-1", RevokedAt: &revokedAt, RevokedReason: &reason}}
 		if !reflect.DeepEqual(got.ActiveSessions, wantActive) {
 			t.Errorf("expected active %+v, got %+v", wantActive, got.ActiveSessions)

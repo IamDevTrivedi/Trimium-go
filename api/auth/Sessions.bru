@@ -26,6 +26,7 @@ tests {
     expect(body.metadata.active_sessions).to.be.an("array");
     expect(body.metadata.previous_sessions).to.be.an("array");
     expect(body.metadata.previous_sessions.length).to.be.at.most(3);
+    expect(body.metadata.active_sessions.filter(s => s.current === true).length).to.be.at.most(1);
     expect(body.metadata.pagination.page).to.equal(1);
     expect(body.metadata.pagination.limit).to.equal(10);
     expect(body.metadata.pagination.total_items).to.be.at.least(body.metadata.active_sessions.length);
@@ -81,6 +82,7 @@ docs {
   | `abs_expiry` | `number` | When the session ends on its own, in epoch milliseconds. A sign-in lives 30 days at most. |
   | `revoked_at` | `number` or `null` | When the session was signed out. Null when it was not signed out. |
   | `revoked_reason` | `string` or `null` | Why it was signed out: `logout`, `user_revoked`, `reuse_detected`, `password_change` or `evicted`. `evicted` means a newer sign-in pushed the account over its 5 live sessions. Null when it was not signed out. |
+  | `current` | `boolean` | Whether this session is the one making this request. True on at most one item in `active_sessions`, false everywhere else. |
   
   ## Pagination
   | Field | Type | Description |
@@ -109,7 +111,8 @@ docs {
             "last_active_at": 1732549500000,
             "abs_expiry": 1735138800000,
             "revoked_at": null,
-            "revoked_reason": null
+            "revoked_reason": null,
+            "current": true
           },
           {
             "id": "000000000000000000000002",
@@ -120,7 +123,8 @@ docs {
             "last_active_at": 1732549200000,
             "abs_expiry": 1735056000000,
             "revoked_at": null,
-            "revoked_reason": null
+            "revoked_reason": null,
+            "current": false
           }
         ],
         "previous_sessions": [
@@ -133,7 +137,8 @@ docs {
             "last_active_at": 1732122000000,
             "abs_expiry": 1734627600000,
             "revoked_at": 1732122000000,
-            "revoked_reason": "logout"
+            "revoked_reason": "logout",
+            "current": false
           },
           {
             "id": "000000000000000000000004",
@@ -144,7 +149,8 @@ docs {
             "last_active_at": 1729086400000,
             "abs_expiry": 1731592000000,
             "revoked_at": null,
-            "revoked_reason": null
+            "revoked_reason": null,
+            "current": false
           }
         ],
         "pagination": {
@@ -167,7 +173,7 @@ docs {
   ## Notes
   - An empty list is `[]`, never `null`.
   - A page past the last one is `200` with an empty `active_sessions`, `has_next_page` = false and `has_prev_page` = true.
-  - The session of this request is in `active_sessions`. Its `id` is the `sid` claim of the access token.
+  - The session of this request is in `active_sessions` with `current` set to `true`. Its `id` is the `sid` claim of the access token.
   - The order follows `last_active_at`, so a session moves up the list while it is used. Between two requests it can change pages.
   - `total_items` and the page are two reads. A session that starts or ends between them makes `total_items` differ by one.
   - To see a session move from `active_sessions` to `previous_sessions`, send `Signout Session` for its `id` and then this request again.
