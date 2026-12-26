@@ -6,12 +6,12 @@ export function formatSessionDate(timestamp: number): string {
   return format(timestamp, "d MMM yyyy", { locale: enGB });
 }
 
-export function formatSessionLastActive(timestamp: number): string {
+export function formatSessionRelativeTime(timestamp: number): string {
   const clamped = Math.min(timestamp, Date.now());
-  return `Last active ${formatDistanceToNow(clamped, {
+  return formatDistanceToNow(clamped, {
     addSuffix: true,
     locale: enGB,
-  })}`;
+  });
 }
 
 export function formatSessionLocation(session: Session): string {
