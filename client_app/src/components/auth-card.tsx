@@ -17,15 +17,19 @@ export function AuthCard({
   children,
 }: {
   title: string;
-  description?: string;
+  description?: ReactNode;
   footer: ReactNode;
   children: ReactNode;
 }) {
   return (
     <Card className="w-full max-w-md">
       <CardHeader className="justify-items-center text-center">
-        <CardTitle className="text-xl">{title}</CardTitle>
-        {description ? <CardDescription>{description}</CardDescription> : null}
+        <CardTitle className="text-xl text-balance">{title}</CardTitle>
+        {description ? (
+          <CardDescription className="text-balance">
+            {description}
+          </CardDescription>
+        ) : null}
       </CardHeader>
       <Separator />
       <CardContent className="flex flex-col gap-5">{children}</CardContent>

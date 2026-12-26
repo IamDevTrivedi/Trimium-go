@@ -52,7 +52,7 @@ export function ResetPasswordCompletePage({ rid }: { rid: string }) {
       toast.warning({
         title: "Verify your reset link first",
         description:
-          "Request a reset link, then open it to choose a new password.",
+          "Request a reset link, then open it to set your new password.",
       });
       router.replace("/reset-password/init");
     }
@@ -78,7 +78,8 @@ export function ResetPasswordCompletePage({ rid }: { rid: string }) {
         password: values.password,
       }).unwrap();
       toast.success({
-        title: "Password updated. Sign in with your new password.",
+        title: "Password updated",
+        description: "Sign in with your new password.",
       });
       forgetVerifiedId(VERIFIED_ID_KEYS.resetPasswordComplete);
       router.replace("/signin/common");
@@ -119,9 +120,9 @@ export function ResetPasswordCompletePage({ rid }: { rid: string }) {
   if (expired) {
     return (
       <AuthCard
-        title="Link expired"
-        description="This link has expired or was already used. Request a new one to continue."
-        footer="Reset links expire 10 minutes after opening the email."
+        title="This reset link can't be used"
+        description="It may have expired or already been used. Request a new reset link to continue."
+        footer="Reset links expire 10 minutes after you open the link in your email."
       >
         <Button
           size="lg"
@@ -137,9 +138,9 @@ export function ResetPasswordCompletePage({ rid }: { rid: string }) {
 
   return (
     <AuthCard
-      title="Choose a new password"
-      description="Enter a new password for your account."
-      footer="This page stays valid for 10 minutes after you open the email link."
+      title="Set your new password"
+      description="Pick a strong password you aren't currently using."
+      footer="This page stays valid for 10 minutes after you open the link in your email."
     >
       <form
         noValidate

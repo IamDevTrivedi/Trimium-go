@@ -48,7 +48,7 @@ const SERVER_ERROR_MESSAGE =
   "Something went wrong on our side. Try again in a moment.";
 const INVALID_PASSWORD_MESSAGE = "Invalid password";
 const CONFIRMATION_PHRASE = "I understand";
-const COULD_NOT_TURN_OFF_TITLE = "Couldn't turn off MFA";
+const COULD_NOT_TURN_OFF_TITLE = "Couldn't turn off two-factor authentication";
 
 const EMAIL_FIELD_ERRORS = new Set([
   "Email aliases are not allowed",
@@ -98,7 +98,8 @@ export function MfaForgotPage() {
         recovery_code: values.recovery_code.trim(),
       }).unwrap();
       toast.success({
-        title: "MFA turned off. Sign in with your email and password.",
+        title: "Two-factor authentication turned off",
+        description: "Sign in with your email address and password.",
       });
       router.replace("/signin/common");
     } catch (error) {
@@ -129,8 +130,8 @@ export function MfaForgotPage() {
 
   return (
     <AuthCard
-      title="Turn off MFA"
-      description="Enter your email, password, and a recovery code to turn off MFA."
+      title="Turn off two-factor authentication"
+      description="Enter your email address, password, and a recovery code to confirm it's you."
       footer={
         <span>
           Changed your mind?{" "}
@@ -138,18 +139,20 @@ export function MfaForgotPage() {
             href="/signin/common"
             className="font-medium text-foreground underline underline-offset-4 transition-colors hover:text-foreground/80"
           >
-            Sign in to your account
+            Sign in
           </Link>
         </span>
       }
     >
       <Alert variant="destructive">
         <ShieldOffIcon aria-hidden="true" />
-        <AlertTitle>This turns off MFA on your account</AlertTitle>
+        <AlertTitle>
+          This removes two-factor protection from your account
+        </AlertTitle>
         <AlertDescription>
-          After this, your account is accessible with just your email and
-          password. Anyone who gets hold of them can sign in, and no code from
-          your authenticator app will stop them.
+          After this, your account is accessible with just your email address
+          and password. Anyone who gets hold of them can sign in, and no code
+          from your authenticator app will stop them.
         </AlertDescription>
       </Alert>
       <form
@@ -290,8 +293,8 @@ export function MfaForgotPage() {
                   aria-invalid={fieldState.invalid}
                 />
                 <FieldDescription>
-                  A 10-character code from the ones you saved when setting up
-                  MFA.
+                  A 10-character code you saved when setting up two-factor
+                  authentication.
                 </FieldDescription>
                 <FieldError errors={[fieldState.error]} />
               </Field>
@@ -350,7 +353,7 @@ export function MfaForgotPage() {
           disabled={isLoading}
         >
           {isLoading ? <Spinner data-icon="inline-start" /> : null}
-          Turn off MFA
+          Turn off two-factor authentication
         </Button>
       </form>
     </AuthCard>

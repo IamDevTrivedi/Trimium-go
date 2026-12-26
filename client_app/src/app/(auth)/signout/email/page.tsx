@@ -6,7 +6,7 @@ import { SignOutEmailPage } from "@/features/auth/sign-out/email-page";
 export const metadata: Metadata = {
   title: "Sign out this session",
   description:
-    "Sign out a session on your Trimium account using the link from your sign-in email.",
+    "Confirm and end a session on your Trimium account using the link from your sign-in email.",
 };
 
 export default function Page({ searchParams }: PageProps<"/signout/email">) {

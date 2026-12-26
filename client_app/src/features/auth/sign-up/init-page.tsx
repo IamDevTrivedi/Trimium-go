@@ -92,7 +92,7 @@ export function SignUpInitPage() {
     } catch (error) {
       const apiError = toApiError(error);
       toast.error({
-        title: "Couldn't send the verification email",
+        title: "Couldn't send the verification link",
         description: formatErrorMessage(apiError),
       });
       if (apiError.status === 400 && EMAIL_FIELD_ERRORS.has(apiError.message)) {
@@ -116,7 +116,7 @@ export function SignUpInitPage() {
       const apiError = toApiError(error);
       setFormError(formatErrorMessage(apiError));
       toast.error({
-        title: "Couldn't resend the verification email",
+        title: "Couldn't resend the verification link",
         description: formatErrorMessage(apiError),
       });
     }
@@ -130,12 +130,15 @@ export function SignUpInitPage() {
     return (
       <AuthCard
         title="Check your inbox"
-        footer="Open the link in this browser on the same network. Expires in 5 minutes."
+        description={
+          <>
+            We sent a verification link to{" "}
+            <strong className="font-medium text-foreground">{sentEmail}</strong>
+            .
+          </>
+        }
+        footer="Open the link in this browser on the same network. It expires in 5 minutes."
       >
-        <p className="text-center text-sm/relaxed text-muted-foreground">
-          We sent a verification link to{" "}
-          <strong className="font-medium text-foreground">{sentEmail}</strong>.
-        </p>
         {formError ? (
           <Alert variant="destructive">
             <AlertCircleIcon aria-hidden="true" />
@@ -151,7 +154,7 @@ export function SignUpInitPage() {
             onClick={() => void handleResend()}
           >
             {isLoading ? <Spinner data-icon="inline-start" /> : null}
-            Resend email
+            Resend verification link
           </Button>
           <Button
             type="button"
@@ -164,7 +167,7 @@ export function SignUpInitPage() {
               setFormError(null);
             }}
           >
-            Use a different email
+            Use a different email address
           </Button>
         </div>
       </AuthCard>
@@ -182,7 +185,7 @@ export function SignUpInitPage() {
             href="/signin/common"
             className="font-medium text-foreground underline underline-offset-4 transition-colors hover:text-foreground/80"
           >
-            Sign in to your account
+            Sign in
           </Link>
         </span>
       }
@@ -247,7 +250,7 @@ export function SignUpInitPage() {
         </FieldGroup>
         <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
           {isLoading ? <Spinner data-icon="inline-start" /> : null}
-          Send verification email
+          Send verification link
         </Button>
       </form>
     </AuthCard>

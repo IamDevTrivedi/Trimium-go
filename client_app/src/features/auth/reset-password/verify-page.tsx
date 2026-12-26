@@ -18,8 +18,9 @@ import { toast } from "@/lib/toast";
 
 const SERVER_ERROR_MESSAGE =
   "Something went wrong on our side. Try again in a moment.";
+const INCOMPLETE_LINK_TITLE = "This reset link is incomplete";
 const INCOMPLETE_LINK_MESSAGE =
-  "The link you opened is missing its verification code. Request a new reset link and open the fresh link.";
+  "It's missing part of its address. Request a new reset link to continue.";
 const COULD_NOT_VERIFY_TITLE = "Couldn't verify your reset link";
 
 function formatErrorMessage(error: ApiError): string {
@@ -40,7 +41,7 @@ export function ResetPasswordVerifyPage({ rid }: { rid: string }) {
       rememberVerifiedId(VERIFIED_ID_KEYS.resetPasswordComplete, rid);
       toast.success({
         title: "Reset link verified",
-        description: "Choose a new password.",
+        description: "Set your new password.",
       });
       router.replace(`/reset-password/complete?rid=${encodeURIComponent(rid)}`);
     }
@@ -51,7 +52,7 @@ export function ResetPasswordVerifyPage({ rid }: { rid: string }) {
       if (lastNotifiedFailure.current !== INCOMPLETE_LINK_MESSAGE) {
         lastNotifiedFailure.current = INCOMPLETE_LINK_MESSAGE;
         toast.error({
-          title: COULD_NOT_VERIFY_TITLE,
+          title: INCOMPLETE_LINK_TITLE,
           description: INCOMPLETE_LINK_MESSAGE,
         });
       }
@@ -69,9 +70,9 @@ export function ResetPasswordVerifyPage({ rid }: { rid: string }) {
   if (rid === "") {
     return (
       <AuthCard
-        title="Reset link incomplete"
+        title={INCOMPLETE_LINK_TITLE}
         description={INCOMPLETE_LINK_MESSAGE}
-        footer="Request a fresh link to continue."
+        footer="Open the full link in this browser on the same network you used to request it."
       >
         <Button
           size="lg"
@@ -89,11 +90,11 @@ export function ResetPasswordVerifyPage({ rid }: { rid: string }) {
     return (
       <AuthCard
         title="Verifying your reset link"
-        footer="Keep this tab open while we verify your reset link."
+        description="Give us a moment while we confirm your reset link."
+        footer="Keep this tab open until we're done."
       >
         <div className="flex flex-col items-center gap-3 py-4 text-center">
           <Spinner className="size-6" />
-          <p className="text-sm text-muted-foreground">Give us a moment</p>
         </div>
       </AuthCard>
     );
@@ -104,7 +105,8 @@ export function ResetPasswordVerifyPage({ rid }: { rid: string }) {
   return (
     <AuthCard
       title="Couldn't verify your reset link"
-      footer="Open the link in the same browser and network you used to request it."
+      description="Something kept this link from working. Check the details below or request a new reset link."
+      footer="Open the link in this browser on the same network you used to request it."
     >
       <Alert variant="destructive">
         <AlertCircleIcon aria-hidden="true" />

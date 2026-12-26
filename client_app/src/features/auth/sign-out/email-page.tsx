@@ -19,11 +19,12 @@ import { toast } from "@/lib/toast";
 
 const SERVER_ERROR_MESSAGE =
   "Something went wrong on our side. Try again in a moment.";
+const INCOMPLETE_LINK_TITLE = "This sign-out link is incomplete";
 const INCOMPLETE_LINK_MESSAGE =
-  "The link you opened is missing its sign-out token. No session has been signed out.";
+  "It's missing part of its address, so no session has been signed out.";
 const INVALID_LINK_MESSAGE = "Sign-out link is invalid or expired";
 const INVALID_REQUEST_BODY_MESSAGE = "Invalid request body";
-const COULD_NOT_SIGN_OUT_TITLE = "Couldn't sign out the session";
+const COULD_NOT_SIGN_OUT_TITLE = "Couldn't sign out this session";
 const FOOTER_LINK_CLASS =
   "font-medium text-foreground underline underline-offset-4 transition-colors hover:text-foreground/80";
 
@@ -50,7 +51,7 @@ export function SignOutEmailPage({ signature }: { signature: string }) {
     }
     incompleteNotified.current = true;
     toast.error({
-      title: COULD_NOT_SIGN_OUT_TITLE,
+      title: INCOMPLETE_LINK_TITLE,
       description: INCOMPLETE_LINK_MESSAGE,
     });
   }, [signature]);
@@ -73,9 +74,9 @@ export function SignOutEmailPage({ signature }: { signature: string }) {
       await signOutEmail({ signature }).unwrap();
       setStatus("done");
       toast.success({
-        title: "Session signed out",
+        title: "This session is signed out",
         description:
-          "That session can no longer access your account. Other active sessions remain signed in.",
+          "It can no longer access your account. Other active sessions stay signed in.",
       });
     } catch (error) {
       const apiError = toApiError(error);
@@ -108,9 +109,9 @@ export function SignOutEmailPage({ signature }: { signature: string }) {
   if (signature === "") {
     return (
       <AuthCard
-        title="Sign-out link incomplete"
+        title={INCOMPLETE_LINK_TITLE}
         description={INCOMPLETE_LINK_MESSAGE}
-        footer={recoveryFooter("the sign-in")}
+        footer={recoveryFooter("that sign-in")}
       >
         <Button
           size="lg"
@@ -127,9 +128,9 @@ export function SignOutEmailPage({ signature }: { signature: string }) {
   if (linkInvalid) {
     return (
       <AuthCard
-        title="Unable to use this link"
-        description="This sign-out link can't be used. No session has been signed out."
-        footer={recoveryFooter("the sign-in")}
+        title="This sign-out link can't be used"
+        description="It may have expired or already been used. No session has been signed out."
+        footer={recoveryFooter("that sign-in")}
       >
         <Alert variant="destructive">
           <AlertCircleIcon aria-hidden="true" />
@@ -152,10 +153,18 @@ export function SignOutEmailPage({ signature }: { signature: string }) {
   if (status === "done") {
     return (
       <AuthCard
-        title="Session signed out"
-        description="That device loses access right away and must sign in again. If you opened this link in that same browser, your next request will sign you out here too. Other active sessions stay signed in."
-        footer={recoveryFooter("this sign-in")}
+        title="This session is signed out"
+        description="It can no longer access your account. Other active sessions stay signed in."
+        footer={recoveryFooter("that sign-in")}
       >
+        <Alert>
+          <InfoIcon aria-hidden="true" />
+          <AlertTitle>About this browser</AlertTitle>
+          <AlertDescription>
+            If you opened this link in the same browser as that session, your
+            next request will sign you out here too.
+          </AlertDescription>
+        </Alert>
         <Button
           size="lg"
           className="w-full"
@@ -171,17 +180,17 @@ export function SignOutEmailPage({ signature }: { signature: string }) {
   return (
     <AuthCard
       title="Sign out this session"
-      description="Confirm below to immediately end the session linked in your sign-in email."
+      description="Confirm below to end the session linked in your sign-in email."
       footer="This link expires 15 minutes after the sign-in email is sent."
     >
       <Alert>
         <InfoIcon aria-hidden="true" />
         <AlertTitle>What happens next</AlertTitle>
         <AlertDescription>
-          That device loses access to your account right away and must sign in
-          again to continue. If you opened this link in that same browser, your
-          next request will sign you out here too. Other active sessions stay
-          signed in.
+          That session loses access to your account right away, and anyone using
+          it will need to sign in again to continue. If you opened this link in
+          the same browser as that session, your next request will sign you out
+          here too. Other active sessions stay signed in.
         </AlertDescription>
       </Alert>
       {formError ? (

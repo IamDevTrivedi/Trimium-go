@@ -108,7 +108,7 @@ export function SignInWithMfaPage() {
     bounceNotified.current = true;
     toast.warning({
       title: "Sign in to continue",
-      description: "Enter your email and password first.",
+      description: "Enter your email address and password first.",
     });
     router.replace(SIGN_IN_COMMON_ROUTE);
   }, [pendingSignIn, isAuthenticated, isSessionUnknown, router]);
@@ -165,15 +165,15 @@ export function SignInWithMfaPage() {
   return (
     <AuthCard
       title="Verify your sign-in"
-      description={`Enter the 6-digit code from ${deviceLabel} to sign in as ${pendingSignIn.email}.`}
+      description={`Enter the 6-digit code from ${deviceLabel} to finish signing in as ${pendingSignIn.email}.`}
       footer={
         <span>
-          Lost your authenticator?{" "}
+          Lost your authenticator app?{" "}
           <Link
             href="/mfa/forgot"
             className="font-medium text-foreground underline underline-offset-4 transition-colors hover:text-foreground/80"
           >
-            Turn off MFA
+            Turn off two-factor authentication
           </Link>
         </span>
       }
@@ -252,7 +252,7 @@ export function SignInWithMfaPage() {
             disabled={isLoading}
           >
             {isLoading ? <Spinner data-icon="inline-start" /> : null}
-            Sign in
+            Verify and sign in
           </Button>
           <Button
             type="button"
