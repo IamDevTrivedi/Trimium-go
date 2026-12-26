@@ -520,9 +520,10 @@ func (h *handler) HandleGetSessions(c *gin.Context) {
 	}
 
 	data, err := h.service.GetSessions(c.Request.Context(), GetSessionsInput{
-		UserID: middleware.GetRequestUserID(c),
-		Page:   page,
-		Limit:  limit,
+		UserID:    middleware.GetRequestUserID(c),
+		SessionID: middleware.GetRequestSessionID(c),
+		Page:      page,
+		Limit:     limit,
 	})
 	if err != nil {
 		response.Error(c, http.StatusInternalServerError, "Failed to fetch sessions")

@@ -104,9 +104,10 @@ type SignOutOthersResponse struct {
 }
 
 type GetSessionsInput struct {
-	UserID string
-	Page   int
-	Limit  int
+	UserID    string
+	SessionID string
+	Page      int
+	Limit     int
 }
 
 type SessionResponse struct {
@@ -119,6 +120,7 @@ type SessionResponse struct {
 	AbsExpiry     int64   `json:"abs_expiry"`
 	RevokedAt     *int64  `json:"revoked_at"`
 	RevokedReason *string `json:"revoked_reason"`
+	Current       bool    `json:"current"`
 }
 
 type GetSessionsResponse struct {
@@ -808,14 +810,14 @@ func (s *service) GetSessions(ctx context.Context, input GetSessionsInput) (*Get
 	}
 
 	return &GetSessionsResponse{
-		ActiveSessions:   newSessionResponses(active),
-		PreviousSessions: newSessionResponses(previous),
+		ActiveSessions:   newSessionResponses(active, input.SessionID),
+		PreviousSessions: newSessionResponses(previous, input.SessionID),
 		Pagination:       pagination.NewMetadata(input.Page, input.Limit, total),
 	}, nil
 }
 
-// newSessionResponses copies sessions for the response. The list is never nil, so it is written as [] and not as null.
-func newSessionResponses(sessions []session) []SessionResponse {
+// newSessionResponses copies sessions for the response and marks the session of the request. The list is never nil, so it is written as [] and not as null.
+func newSessionResponses(sessions []session, currentSessionID string) []SessionResponse {
 	responses := make([]SessionResponse, 0, len(sessions))
 	for _, sess := range sessions {
 		responses = append(responses, SessionResponse{
@@ -828,6 +830,7 @@ func newSessionResponses(sessions []session) []SessionResponse {
 			AbsExpiry:     sess.AbsExpiry,
 			RevokedAt:     sess.RevokedAt,
 			RevokedReason: sess.RevokedReason,
+			Current:       sess.ID == currentSessionID,
 		})
 	}
 

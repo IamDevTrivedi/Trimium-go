@@ -976,7 +976,7 @@ func TestHandler_HandleSignOutOthers(t *testing.T) {
 
 func TestHandler_HandleGetSessions(t *testing.T) {
 	sampleResp := &GetSessionsResponse{
-		ActiveSessions:   []SessionResponse{{ID: testSessionID, UserAgent: testUA, IP: testIP, Geolocation: testLocation, CreatedAt: 1, LastActiveAt: 2, AbsExpiry: 3}},
+		ActiveSessions:   []SessionResponse{{ID: testSessionID, UserAgent: testUA, IP: testIP, Geolocation: testLocation, CreatedAt: 1, LastActiveAt: 2, AbsExpiry: 3, Current: true}},
 		PreviousSessions: []SessionResponse{},
 		Pagination:       pagination.NewMetadata(2, 5, 6),
 	}
@@ -993,6 +993,7 @@ func TestHandler_HandleGetSessions(t *testing.T) {
 				"abs_expiry":     float64(3),
 				"revoked_at":     nil,
 				"revoked_reason": nil,
+				"current":        true,
 			},
 		},
 		"previous_sessions": []any{},
@@ -1030,7 +1031,7 @@ func TestHandler_HandleGetSessions(t *testing.T) {
 			svc := &mockService{t: t}
 			if tt.wantCall {
 				svc.getSessions = func(_ context.Context, input GetSessionsInput) (*GetSessionsResponse, error) {
-					want := GetSessionsInput{UserID: testUserID, Page: tt.wantPage, Limit: tt.wantLimit}
+					want := GetSessionsInput{UserID: testUserID, SessionID: testSessionID, Page: tt.wantPage, Limit: tt.wantLimit}
 					if input != want {
 						t.Errorf("expected input %+v, got %+v", want, input)
 					}
