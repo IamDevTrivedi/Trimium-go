@@ -141,6 +141,7 @@ type Repository interface {
 	RevokeUserSession(ctx context.Context, userID, sessionID string, revokedAt int64, reason string) (bool, error)
 	RevokeOtherUserSessions(ctx context.Context, userID, keepSessionID string, revokedAt int64, reason string) (int64, error)
 	RevokeUserSessions(ctx context.Context, userID string, revokedAt int64, reason string) (int64, error)
+	RevokeExcessUserSessions(ctx context.Context, userID string, keep int, revokedAt int64, reason string) (int64, error)
 	UpdateSessionLastActiveAt(ctx context.Context, sessionID string, lastActiveAt int64) error
 	ListActiveSessions(ctx context.Context, userID string, now int64, skip, limit int) ([]session, int64, error)
 	ListPreviousSessions(ctx context.Context, userID string, now int64, limit int) ([]session, error)
@@ -594,6 +595,48 @@ func (r *repository) RevokeUserSessions(ctx context.Context, userID string, revo
 	}
 
 	return r.revokeSessions(ctx, bson.M{"user_id": userObjectID, "revoked_at": nil}, revokedAt, reason)
+}
+
+// RevokeExcessUserSessions revokes the least recently used live sessions of the user beyond the newest keep. It returns how many were revoked.
+func (r *repository) RevokeExcessUserSessions(ctx context.Context, userID string, keep int, revokedAt int64, reason string) (int64, error) {
+	userObjectID, err := objectIDFromHex(userID)
+	if err != nil {
+		return 0, err
+	}
+
+	collection := r.mongo.Collection(database.SessionsCollection)
+
+	cursor, err := collection.Find(ctx, bson.M{"user_id": userObjectID, "revoked_at": nil, "abs_expiry": bson.M{"$gt": revokedAt}}, options.Find().
+		SetSort(bson.D{{Key: "last_active_at", Value: -1}, {Key: "_id", Value: -1}}).
+		SetSkip(int64(keep)).
+		SetProjection(bson.M{"_id": 1}))
+	if err != nil {
+		return 0, fmt.Errorf("auth: find excess sessions: %w", err)
+	}
+
+	var docs []struct {
+		ID bson.ObjectID `bson:"_id"`
+	}
+	if err := cursor.All(ctx, &docs); err != nil {
+		return 0, fmt.Errorf("auth: read excess sessions: %w", err)
+	}
+	if len(docs) == 0 {
+		return 0, nil
+	}
+
+	ids := make(bson.A, 0, len(docs))
+	sessionIDs := make([]string, 0, len(docs))
+	for _, doc := range docs {
+		ids = append(ids, doc.ID)
+		sessionIDs = append(sessionIDs, doc.ID.Hex())
+	}
+
+	result, err := collection.UpdateMany(ctx, bson.M{"_id": bson.M{"$in": ids}, "revoked_at": nil}, bson.M{"$set": bson.M{"revoked_at": revokedAt, "revoked_reason": reason}})
+	if err != nil {
+		return 0, fmt.Errorf("auth: revoke excess sessions: %w", err)
+	}
+
+	return result.ModifiedCount, r.blockSessions(ctx, sessionIDs...)
 }
 
 // revokeSessions revokes every session matching filter and returns how many this call revoked.

@@ -80,7 +80,7 @@ docs {
   | `last_active_at` | `number` | When the session was last used, in epoch milliseconds. Every `Refresh` moves it forward. |
   | `abs_expiry` | `number` | When the session ends on its own, in epoch milliseconds. A sign-in lives 30 days at most. |
   | `revoked_at` | `number` or `null` | When the session was signed out. Null when it was not signed out. |
-  | `revoked_reason` | `string` or `null` | Why it was signed out: `logout`, `user_revoked`, `reuse_detected` or `password_change`. Null when it was not signed out. |
+  | `revoked_reason` | `string` or `null` | Why it was signed out: `logout`, `user_revoked`, `reuse_detected`, `password_change` or `evicted`. `evicted` means a newer sign-in pushed the account over its 5 live sessions. Null when it was not signed out. |
   
   ## Pagination
   | Field | Type | Description |

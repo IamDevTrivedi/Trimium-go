@@ -89,7 +89,8 @@ docs {
   
   - `refresh_tokens`: one document. `token_hash` is the SHA-256 hex of the refresh token. `expires_at` is `created_at` + 7 days, capped at the session `abs_expiry`. `used_at` and `replaced_by` are `null`.
   - `sessions`: one document with the IP address, location and device of this request. `abs_expiry` is `created_at` + 30 days. `last_active_at` equals `created_at`. `revoked_at` and `revoked_reason` are `null`.
-  
+  - `sessions` of the account that are over the cap: an account has at most 5 live sessions (`maxConcurrentSessions`). The least recently used ones beyond the 5 most recently used, the new session among them, get `revoked_at` = now and `revoked_reason` = `evicted`, and their access tokens are blocked at once. A failed eviction is logged and does not fail the sign-in.
+
   | Lifetime | Value | Constant |
   |---|---|---|
   | Access token | 15 minutes | `accessTokenExpiry` |
