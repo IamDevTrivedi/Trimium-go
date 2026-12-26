@@ -101,7 +101,7 @@ export function SignInCommonPage() {
         });
         toast.info({
           title: "Two-factor code needed",
-          description: "Enter the code from your authenticator app.",
+          description: "Enter the 6-digit code from your authenticator app.",
         });
         router.replace(SIGN_IN_WITH_MFA_ROUTE);
         return;
@@ -125,8 +125,8 @@ export function SignInCommonPage() {
 
   return (
     <AuthCard
-      title="Sign in"
-      description="Enter your email and password to sign in to your account."
+      title="Sign in to your account"
+      description="Enter your email address and password to continue."
       footer={
         <span className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           <span>

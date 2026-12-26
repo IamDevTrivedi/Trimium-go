@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { MfaForgotPage } from "@/features/auth/mfa/forgot-page";
 
 export const metadata: Metadata = {
-  title: "Turn off MFA",
+  title: "Turn off two-factor authentication",
   description:
-    "Enter your email, password, and a recovery code to turn off MFA on your Trimium account.",
+    "Enter your email address, password, and a recovery code to turn off two-factor authentication on your Trimium account.",
 };
 
 export default function Page() {

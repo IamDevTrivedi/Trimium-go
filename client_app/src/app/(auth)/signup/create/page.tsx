@@ -4,8 +4,9 @@ import { AuthCardSkeleton } from "@/components/auth-card";
 import { SignUpCreatePage } from "@/features/auth/sign-up/create-page";
 
 export const metadata: Metadata = {
-  title: "Finish your account",
-  description: "Enter your details to finish creating your Trimium account.",
+  title: "Finish creating your account",
+  description:
+    "Add your name, username, and password to finish creating your Trimium account.",
 };
 
 export default function Page({ searchParams }: PageProps<"/signup/create">) {

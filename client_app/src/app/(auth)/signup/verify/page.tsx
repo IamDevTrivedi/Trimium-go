@@ -5,7 +5,8 @@ import { SignUpVerifyPage } from "@/features/auth/sign-up/verify-page";
 
 export const metadata: Metadata = {
   title: "Verify your email",
-  description: "Verify the email address for your new Trimium account.",
+  description:
+    "Confirm your email address so you can finish creating your Trimium account.",
 };
 
 export default function Page({ searchParams }: PageProps<"/signup/verify">) {

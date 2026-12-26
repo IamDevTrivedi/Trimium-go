@@ -18,8 +18,9 @@ import { toast } from "@/lib/toast";
 
 const SERVER_ERROR_MESSAGE =
   "Something went wrong on our side. Try again in a moment.";
+const INCOMPLETE_LINK_TITLE = "This verification link is incomplete";
 const INCOMPLETE_LINK_MESSAGE =
-  "The link you opened is missing its verification code. Request a new email and open the fresh link.";
+  "It's missing part of its address. Request a new verification link to continue.";
 const COULD_NOT_VERIFY_TITLE = "Couldn't verify your email";
 
 function formatErrorMessage(error: ApiError): string {
@@ -51,7 +52,7 @@ export function SignUpVerifyPage({ cid }: { cid: string }) {
       if (lastNotifiedFailure.current !== INCOMPLETE_LINK_MESSAGE) {
         lastNotifiedFailure.current = INCOMPLETE_LINK_MESSAGE;
         toast.error({
-          title: COULD_NOT_VERIFY_TITLE,
+          title: INCOMPLETE_LINK_TITLE,
           description: INCOMPLETE_LINK_MESSAGE,
         });
       }
@@ -69,9 +70,9 @@ export function SignUpVerifyPage({ cid }: { cid: string }) {
   if (cid === "") {
     return (
       <AuthCard
-        title="Verification link incomplete"
+        title={INCOMPLETE_LINK_TITLE}
         description={INCOMPLETE_LINK_MESSAGE}
-        footer="Request a fresh link to continue."
+        footer="Open the full link in this browser on the same network you used to sign up."
       >
         <Button
           size="lg"
@@ -79,7 +80,7 @@ export function SignUpVerifyPage({ cid }: { cid: string }) {
           nativeButton={false}
           render={<Link href="/signup/init" />}
         >
-          Request a new email
+          Request a new verification link
         </Button>
       </AuthCard>
     );
@@ -89,11 +90,11 @@ export function SignUpVerifyPage({ cid }: { cid: string }) {
     return (
       <AuthCard
         title="Verifying your email"
-        footer="Keep this tab open while we verify your email."
+        description="Give us a moment while we confirm your email address."
+        footer="Keep this tab open until we're done."
       >
         <div className="flex flex-col items-center gap-3 py-4 text-center">
           <Spinner className="size-6" />
-          <p className="text-sm text-muted-foreground">Give us a moment</p>
         </div>
       </AuthCard>
     );
@@ -104,7 +105,8 @@ export function SignUpVerifyPage({ cid }: { cid: string }) {
   return (
     <AuthCard
       title="Couldn't verify your email"
-      footer="Open the link in the same browser and network you used to sign up."
+      description="Something kept this link from working. Check the details below or request a new verification link."
+      footer="Open the link in this browser on the same network you used to sign up."
     >
       <Alert variant="destructive">
         <AlertCircleIcon aria-hidden="true" />
@@ -126,7 +128,7 @@ export function SignUpVerifyPage({ cid }: { cid: string }) {
           nativeButton={false}
           render={<Link href="/signup/init" />}
         >
-          Request a new email
+          Request a new verification link
         </Button>
       </div>
     </AuthCard>

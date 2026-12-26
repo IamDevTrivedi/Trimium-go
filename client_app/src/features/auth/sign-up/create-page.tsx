@@ -78,7 +78,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
       toast.warning({
         title: "Verify your email first",
         description:
-          "Request a verification email, then open its link to create your account.",
+          "Request a verification link, then open it to create your account.",
       });
       router.replace("/signup/init");
     }
@@ -144,7 +144,8 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
         password: values.password,
       }).unwrap();
       toast.success({
-        title: "Account created. Sign in with your new account.",
+        title: "Account created",
+        description: "Sign in to get started.",
       });
       forgetVerifiedId(VERIFIED_ID_KEYS.signUpCreate);
       router.replace("/signin/common");
@@ -228,9 +229,9 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
   if (expired) {
     return (
       <AuthCard
-        title="Link expired"
-        description="This link has expired or was already used. Request a new one to continue."
-        footer="Verification links expire 10 minutes after opening the email."
+        title="This verification link can't be used"
+        description="It may have expired or already been used. Request a new verification link to continue."
+        footer="Verification links expire 10 minutes after you open the link in your email."
       >
         <Button
           size="lg"
@@ -238,7 +239,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
           nativeButton={false}
           render={<Link href="/signup/init" />}
         >
-          Request a new email
+          Request a new verification link
         </Button>
       </AuthCard>
     );
@@ -246,9 +247,9 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
 
   return (
     <AuthCard
-      title="Finish your account"
-      description="Enter your details to finish creating your account."
-      footer="This page stays valid for 10 minutes after you open the email link."
+      title="Finish creating your account"
+      description="Add your name, username, and password to finish up."
+      footer="This page stays valid for 10 minutes after you open the link in your email."
     >
       <form
         noValidate
@@ -267,7 +268,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
                     href="/signup/init"
                     className="underline underline-offset-4"
                   >
-                    Use a different email
+                    Use a different email address
                   </Link>
                 </>
               ) : null}
@@ -312,7 +313,8 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
                   aria-invalid={fieldState.invalid}
                 />
                 <FieldDescription>
-                  Letters, spaces, hyphens and apostrophes, up to 50 characters.
+                  Letters, spaces, hyphens, and apostrophes, up to 50
+                  characters.
                 </FieldDescription>
                 <FieldError errors={[fieldState.error]} />
               </Field>
@@ -355,7 +357,8 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
                   aria-invalid={fieldState.invalid}
                 />
                 <FieldDescription>
-                  Letters, spaces, hyphens and apostrophes, up to 50 characters.
+                  Letters, spaces, hyphens, and apostrophes, up to 50
+                  characters.
                 </FieldDescription>
                 <FieldError errors={[fieldState.error]} />
               </Field>
@@ -409,7 +412,7 @@ export function SignUpCreatePage({ cid }: { cid: string }) {
                   }}
                 />
                 <FieldDescription>
-                  3-30 characters: letters, numbers and underscores.
+                  3–30 characters: letters, numbers, and underscores.
                 </FieldDescription>
                 <FieldError errors={[fieldState.error]} />
                 {isUsernameChecking ? (

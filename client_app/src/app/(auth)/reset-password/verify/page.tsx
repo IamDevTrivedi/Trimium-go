@@ -5,7 +5,8 @@ import { ResetPasswordVerifyPage } from "@/features/auth/reset-password/verify-p
 
 export const metadata: Metadata = {
   title: "Verify your reset link",
-  description: "Verify the password reset link for your Trimium account.",
+  description:
+    "Confirm your password reset link so you can set a new password for your Trimium account.",
 };
 
 export default function Page({

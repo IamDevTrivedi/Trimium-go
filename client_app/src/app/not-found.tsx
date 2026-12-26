@@ -9,7 +9,8 @@ import { config } from "@/config/env";
 
 export const metadata: Metadata = {
   title: "Page not found",
-  description: "The page you're looking for doesn't exist or has moved.",
+  description:
+    "This Trimium page may have moved or never existed, or the link you followed may have expired. Double-check the address or head back home.",
 };
 
 export default function NotFound() {
@@ -51,8 +52,9 @@ export default function NotFound() {
               Page not found
             </h1>
             <p className="max-w-md text-sm/relaxed text-muted-foreground sm:text-base/relaxed">
-              The link you followed may have expired, moved, or never existed.
-              Double-check the address or head back home.
+              This page may have moved or never existed, or the link you
+              followed may have expired. Double-check the address or head back
+              home.
             </p>
           </div>
         </div>

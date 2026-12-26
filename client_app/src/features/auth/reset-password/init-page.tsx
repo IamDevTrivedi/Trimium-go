@@ -131,13 +131,15 @@ export function ResetPasswordInitPage() {
     return (
       <AuthCard
         title="Check your inbox"
-        footer="Open the link in this browser on the same network. Expires in 5 minutes."
+        description={
+          <>
+            If an account exists for{" "}
+            <strong className="font-medium text-foreground">{sentEmail}</strong>
+            , a password reset link is on its way.
+          </>
+        }
+        footer="Open the link in this browser on the same network. It expires in 5 minutes."
       >
-        <p className="text-center text-sm/relaxed text-muted-foreground">
-          If an account exists for{" "}
-          <strong className="font-medium text-foreground">{sentEmail}</strong>,
-          a password reset link is on its way.
-        </p>
         {formError ? (
           <Alert variant="destructive">
             <AlertCircleIcon aria-hidden="true" />
@@ -153,7 +155,7 @@ export function ResetPasswordInitPage() {
             onClick={() => void handleResend()}
           >
             {isLoading ? <Spinner data-icon="inline-start" /> : null}
-            Resend email
+            Resend reset link
           </Button>
           <Button
             type="button"
@@ -166,7 +168,7 @@ export function ResetPasswordInitPage() {
               setFormError(null);
             }}
           >
-            Use a different email
+            Use a different email address
           </Button>
         </div>
       </AuthCard>
@@ -184,7 +186,7 @@ export function ResetPasswordInitPage() {
             href="/signin/common"
             className="font-medium text-foreground underline underline-offset-4 transition-colors hover:text-foreground/80"
           >
-            Sign in to your account
+            Sign in
           </Link>
         </span>
       }
