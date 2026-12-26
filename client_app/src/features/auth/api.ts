@@ -16,6 +16,7 @@ import type {
   SignInWithMfaRequest,
   SignOutEmailRequest,
   SignOutOthersResponse,
+  SignOutSessionRequest,
   SignUpInitRequest,
   SignUpVerifyRequest,
 } from "./types";
@@ -97,6 +98,14 @@ export const authApi = api
         query: () => ({ url: "/auth/signout/others", method: "POST" }),
         invalidatesTags: ["Sessions"],
       }),
+      signOutSession: build.mutation<null, SignOutSessionRequest>({
+        query: (data) => ({
+          url: "/auth/signout/session",
+          method: "POST",
+          data,
+        }),
+        invalidatesTags: ["Sessions"],
+      }),
       getSessions: build.query<SessionsResponse, GetSessionsRequest>({
         query: (params) => ({ url: "/auth/sessions", method: "GET", params }),
         providesTags: ["Sessions"],
@@ -122,6 +131,7 @@ export const {
   useMfaForgotMutation,
   useChangePasswordMutation,
   useSignOutOthersMutation,
+  useSignOutSessionMutation,
   useGetSessionsQuery,
   useGetMfaStateQuery,
 } = authApi;

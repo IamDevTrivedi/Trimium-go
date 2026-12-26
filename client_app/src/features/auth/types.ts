@@ -50,6 +50,8 @@ export type ChangePasswordRequest = {
 
 export type SignOutOthersResponse = { signed_out: number };
 
+export type SignOutSessionRequest = { session_id: string };
+
 export type GetSessionsRequest = { page: number; limit: number };
 
 export type Session = {
@@ -62,6 +64,7 @@ export type Session = {
   abs_expiry: number;
   revoked_at: number | null;
   revoked_reason: string | null;
+  current: boolean;
 };
 
 export type SessionsPagination = {
