@@ -164,7 +164,7 @@ export function SignInWithMfaPage() {
 
   return (
     <AuthCard
-      title="Two-factor authentication"
+      title="Verify your sign-in"
       description={`Enter the 6-digit code from ${deviceLabel} to sign in as ${pendingSignIn.email}.`}
       footer={
         <span>

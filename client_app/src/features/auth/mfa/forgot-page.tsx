@@ -130,7 +130,7 @@ export function MfaForgotPage() {
   return (
     <AuthCard
       title="Turn off MFA"
-      description="Lost your authenticator? Turn off two-factor authentication with a recovery code."
+      description="Enter your email, password, and a recovery code to turn off MFA."
       footer={
         <span>
           Changed your mind?{" "}

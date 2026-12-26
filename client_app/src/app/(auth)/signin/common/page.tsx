@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { SignInCommonPage } from "@/features/auth/sign-in/common-page";
 
 export const metadata: Metadata = {
-  title: "Sign in — Trimium",
-  description: "Sign in to your Trimium account with your email and password.",
+  title: "Sign in",
+  description:
+    "Enter your email and password to sign in to your Trimium account.",
 };
 
 export default function Page() {

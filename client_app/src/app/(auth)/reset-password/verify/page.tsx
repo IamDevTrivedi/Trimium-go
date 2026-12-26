@@ -4,7 +4,7 @@ import { AuthCardSkeleton } from "@/components/auth-card";
 import { ResetPasswordVerifyPage } from "@/features/auth/reset-password/verify-page";
 
 export const metadata: Metadata = {
-  title: "Verify reset link — Trimium",
+  title: "Verify your reset link",
   description: "Verify the password reset link for your Trimium account.",
 };
 

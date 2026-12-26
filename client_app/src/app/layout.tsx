@@ -25,6 +25,10 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  title: {
+    default: "Trimium",
+    template: "%s | Trimium",
+  },
   manifest: "/site.webmanifest",
   icons: {
     icon: [
