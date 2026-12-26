@@ -812,7 +812,7 @@ func TestService_SignIn(t *testing.T) {
 			},
 			revokeExcessUserSessions: func(_ context.Context, userID string, keep int, revokedAt int64, reason string) (int64, error) {
 				order = append(order, "evict")
-				if userID != account.ID || keep != maxConcurrentSessions-1 || revokedAt != storedSess.CreatedAt || reason != sessionRevokedReasonEvicted {
+				if userID != account.ID || keep != maxConcurrentSessions || revokedAt != storedSess.CreatedAt || reason != sessionRevokedReasonEvicted {
 					t.Errorf("unexpected eviction call: user %s keep %d at %d reason %s", userID, keep, revokedAt, reason)
 				}
 				return 1, nil
@@ -1006,7 +1006,7 @@ func TestService_SignInWithMFA(t *testing.T) {
 			createSession:      func(context.Context, session) error { order = append(order, "session"); return nil },
 			revokeExcessUserSessions: func(_ context.Context, userID string, keep int, revokedAt int64, reason string) (int64, error) {
 				order = append(order, "evict")
-				if userID != account.ID || keep != maxConcurrentSessions-1 || revokedAt <= 0 || reason != sessionRevokedReasonEvicted {
+				if userID != account.ID || keep != maxConcurrentSessions || revokedAt <= 0 || reason != sessionRevokedReasonEvicted {
 					t.Errorf("unexpected eviction call: user %s keep %d at %d reason %s", userID, keep, revokedAt, reason)
 				}
 				return 0, nil

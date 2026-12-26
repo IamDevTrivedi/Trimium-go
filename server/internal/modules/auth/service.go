@@ -565,7 +565,7 @@ func (s *service) createSession(ctx context.Context, account *user, ip, location
 		return nil, err
 	}
 
-	evicted, err := s.repo.RevokeExcessUserSessions(ctx, account.ID, maxConcurrentSessions-1, now, sessionRevokedReasonEvicted)
+	evicted, err := s.repo.RevokeExcessUserSessions(ctx, account.ID, maxConcurrentSessions, now, sessionRevokedReasonEvicted)
 	if err != nil {
 		logger.Get().Error("auth: evict excess sessions", "user_id", account.ID, "error", err)
 	}

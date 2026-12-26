@@ -607,7 +607,7 @@ func (r *repository) RevokeExcessUserSessions(ctx context.Context, userID string
 	collection := r.mongo.Collection(database.SessionsCollection)
 
 	cursor, err := collection.Find(ctx, bson.M{"user_id": userObjectID, "revoked_at": nil, "abs_expiry": bson.M{"$gt": revokedAt}}, options.Find().
-		SetSort(bson.D{{Key: "last_active_at", Value: 1}, {Key: "_id", Value: 1}}).
+		SetSort(bson.D{{Key: "last_active_at", Value: -1}, {Key: "_id", Value: -1}}).
 		SetSkip(int64(keep)).
 		SetProjection(bson.M{"_id": 1}))
 	if err != nil {
