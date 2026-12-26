@@ -32,7 +32,6 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
     <Progress
       value={met}
       max={PASSWORD_REQUIREMENTS.length}
-      aria-label="Password strength"
       className="gap-1.5"
     >
       <ProgressLabel>Password strength</ProgressLabel>

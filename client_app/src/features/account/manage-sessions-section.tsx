@@ -115,36 +115,41 @@ export function ManageSessionsSection() {
       <Separator />
       <CardContent className="flex flex-col gap-5">
         <ItemGroup>
-          <Item render={<Link href={MANAGE_SESSIONS_ROUTE} />}>
-            <ItemMedia variant="icon">
-              <MonitorSmartphoneIcon aria-hidden="true" />
-            </ItemMedia>
-            <ItemContent>
-              <ItemTitle>
-                Manage sessions
-                {activeSessionCount !== undefined ? (
-                  <Badge variant="secondary">{activeSessionCount} active</Badge>
-                ) : null}
-              </ItemTitle>
-              <ItemDescription>
-                See each device and when it was last active, and sign out the
-                ones you don&apos;t recognise.
-              </ItemDescription>
-            </ItemContent>
-            <ItemActions>
-              <ChevronRightIcon
-                aria-hidden="true"
-                className="text-muted-foreground"
-              />
-            </ItemActions>
-          </Item>
+          {/* biome-ignore lint/a11y/useSemanticElements: ItemGroup renders a div[role=list], so li would be invalid HTML nesting */}
+          <div role="listitem">
+            <Item render={<Link href={MANAGE_SESSIONS_ROUTE} />}>
+              <ItemMedia variant="icon">
+                <MonitorSmartphoneIcon aria-hidden="true" />
+              </ItemMedia>
+              <ItemContent>
+                <ItemTitle>
+                  Manage sessions
+                  {activeSessionCount !== undefined ? (
+                    <Badge variant="secondary">
+                      {activeSessionCount} active
+                    </Badge>
+                  ) : null}
+                </ItemTitle>
+                <ItemDescription className="line-clamp-none">
+                  See each device and when it was last active, and sign out the
+                  ones you don&apos;t recognise.
+                </ItemDescription>
+              </ItemContent>
+              <ItemActions>
+                <ChevronRightIcon
+                  aria-hidden="true"
+                  className="size-4 text-muted-foreground"
+                />
+              </ItemActions>
+            </Item>
+          </div>
           <Item role="listitem">
             <ItemMedia variant="icon">
               <LogOutIcon aria-hidden="true" />
             </ItemMedia>
             <ItemContent>
               <ItemTitle>Sign out of this device</ItemTitle>
-              <ItemDescription>
+              <ItemDescription className="line-clamp-none">
                 Only this device. Your other devices stay signed in.
               </ItemDescription>
             </ItemContent>
@@ -156,7 +161,9 @@ export function ManageSessionsSection() {
                 disabled={isPending}
                 onClick={() => void handleSignOut()}
               >
-                {isSigningOut ? <Spinner data-icon="inline-start" /> : null}
+                {isSigningOut ? (
+                  <Spinner data-icon="inline-start" aria-hidden="true" />
+                ) : null}
                 Sign out
               </Button>
             </ItemActions>
@@ -167,7 +174,7 @@ export function ManageSessionsSection() {
             </ItemMedia>
             <ItemContent>
               <ItemTitle>Sign out of all other devices</ItemTitle>
-              <ItemDescription>
+              <ItemDescription className="line-clamp-none">
                 Every other device is signed out now and has to sign in again.
                 This device stays signed in.
               </ItemDescription>
@@ -181,7 +188,7 @@ export function ManageSessionsSection() {
                 onClick={() => void handleSignOutOthers()}
               >
                 {isSigningOutOthers ? (
-                  <Spinner data-icon="inline-start" />
+                  <Spinner data-icon="inline-start" aria-hidden="true" />
                 ) : null}
                 Sign out all
               </Button>

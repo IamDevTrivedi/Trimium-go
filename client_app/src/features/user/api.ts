@@ -20,7 +20,7 @@ export const userApi = api
         invalidatesTags: ["Profile"],
       }),
       updateProfilePhoto: build.mutation<Profile, File>({
-        async queryFn(file, _queryApi, _extraOptions, baseQuery) {
+        async queryFn(file, queryApi, _extraOptions, baseQuery) {
           const uploadUrl = await baseQuery({
             url: "/user/profile-photo/upload-url",
             method: "POST",
@@ -34,6 +34,8 @@ export const userApi = api
           try {
             await axios.put(url, file, {
               headers: { "Content-Type": file.type },
+              signal: queryApi.signal,
+              timeout: 60_000,
             });
           } catch (error) {
             return { error: toApiError(error) };
