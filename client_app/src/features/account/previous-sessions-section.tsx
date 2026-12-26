@@ -77,8 +77,8 @@ export function PreviousSessionsSection({ sessions }: { sessions: Session[] }) {
                 <ItemMedia variant="icon">
                   <HistoryIcon aria-hidden="true" />
                 </ItemMedia>
-                <ItemContent>
-                  <ItemTitle>
+                <ItemContent className="min-w-0">
+                  <ItemTitle className="flex-wrap">
                     {session.useragent}
                     <Badge variant="outline">
                       {getReasonLabel(session.revoked_reason)}

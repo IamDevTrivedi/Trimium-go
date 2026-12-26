@@ -7,9 +7,9 @@ const SKELETON_SECTIONS = ["active-sessions", "previous-sessions"] as const;
 export function ManageSessionsPageSkeleton() {
   return (
     <div className="flex flex-col gap-6" aria-hidden="true">
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <Skeleton className="h-7 w-32" />
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-1">
           <Skeleton className="h-8 w-44" />
           <Skeleton className="h-5 w-96 max-w-full" />
         </div>
