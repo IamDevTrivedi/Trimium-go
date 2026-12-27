@@ -26,8 +26,8 @@ import {
 } from "@/components/ui/item";
 import { Separator } from "@/components/ui/separator";
 import type { Session } from "@/features/auth/types";
+import { formatDateTime } from "@/lib/date";
 import {
-  formatSessionDate,
   formatSessionLocation,
   formatSessionRelativeTime,
 } from "./session-display";
@@ -93,7 +93,7 @@ export function PreviousSessionsSection({ sessions }: { sessions: Session[] }) {
                         Signed in
                       </dt>
                       <dd className="text-sm text-foreground">
-                        {formatSessionDate(session.created_at)}
+                        {formatDateTime(session.created_at)}
                       </dd>
                     </div>
                     <div className="flex flex-col gap-0.5">
@@ -107,7 +107,7 @@ export function PreviousSessionsSection({ sessions }: { sessions: Session[] }) {
                     <div className="flex flex-col gap-0.5">
                       <dt className="text-xs text-muted-foreground">Ended</dt>
                       <dd className="text-sm text-foreground">
-                        {formatSessionDate(
+                        {formatDateTime(
                           session.revoked_at ?? session.abs_expiry,
                         )}
                       </dd>

@@ -33,11 +33,11 @@ import {
 } from "@/features/auth/api";
 import type { Session, SessionsPagination } from "@/features/auth/types";
 import { type ApiError, toApiError } from "@/lib/api/response";
+import { formatDateTime } from "@/lib/date";
 import { toast } from "@/lib/toast";
 import { ActiveSessionsPagination } from "./active-sessions-pagination";
 import type { SessionPageSize } from "./manage-sessions-query";
 import {
-  formatSessionDate,
   formatSessionLocation,
   formatSessionRelativeTime,
 } from "./session-display";
@@ -167,7 +167,7 @@ export function ActiveSessionsSection({
                   <div className="flex flex-col gap-0.5">
                     <dt className="text-xs text-muted-foreground">Signed in</dt>
                     <dd className="text-sm text-foreground">
-                      {formatSessionDate(session.created_at)}
+                      {formatDateTime(session.created_at)}
                     </dd>
                   </div>
                   <div className="flex flex-col gap-0.5">
@@ -181,7 +181,7 @@ export function ActiveSessionsSection({
                   <div className="flex flex-col gap-0.5">
                     <dt className="text-xs text-muted-foreground">Ends</dt>
                     <dd className="text-sm text-foreground">
-                      {formatSessionDate(session.abs_expiry)}
+                      {formatDateTime(session.abs_expiry)}
                     </dd>
                   </div>
                 </dl>
