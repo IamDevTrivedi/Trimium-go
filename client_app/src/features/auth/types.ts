@@ -82,4 +82,16 @@ export type SessionsResponse = {
   pagination: SessionsPagination;
 };
 
-export type MfaStateResponse = { mfa_enabled: boolean };
+export type MfaInitRequest = { device_name: string; password: string };
+
+export type MfaInitResponse = { secret: string; url: string };
+
+export type MfaVerifyRequest = { code: string };
+
+export type MfaVerifyResponse = { recovery_codes: string[] };
+
+export type MfaOffRequest = { code: string; password: string };
+
+export type MfaOffResponse = { turned_off: boolean };
+
+export type MfaStateResponse = { mfa_enabled: boolean; device_name?: string };

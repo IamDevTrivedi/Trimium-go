@@ -6,7 +6,13 @@ import type {
   CreateUserRequest,
   GetSessionsRequest,
   MfaForgotRequest,
+  MfaInitRequest,
+  MfaInitResponse,
+  MfaOffRequest,
+  MfaOffResponse,
   MfaStateResponse,
+  MfaVerifyRequest,
+  MfaVerifyResponse,
   ResetPasswordCompleteRequest,
   ResetPasswordInitRequest,
   ResetPasswordVerifyRequest,
@@ -22,7 +28,7 @@ import type {
 } from "./types";
 
 export const authApi = api
-  .enhanceEndpoints({ addTagTypes: ["Sessions", "Profile"] })
+  .enhanceEndpoints({ addTagTypes: ["Sessions", "Profile", "MfaState"] })
   .injectEndpoints({
     endpoints: (build) => ({
       signIn: build.mutation<SignInResponse, SignInRequest>({
@@ -86,6 +92,16 @@ export const authApi = api
       mfaForgot: build.mutation<null, MfaForgotRequest>({
         query: (data) => ({ url: "/auth/mfa/forgot", method: "POST", data }),
       }),
+      mfaInit: build.mutation<MfaInitResponse, MfaInitRequest>({
+        query: (data) => ({ url: "/auth/mfa/init", method: "POST", data }),
+      }),
+      mfaVerify: build.mutation<MfaVerifyResponse, MfaVerifyRequest>({
+        query: (data) => ({ url: "/auth/mfa/verify", method: "POST", data }),
+      }),
+      mfaOff: build.mutation<MfaOffResponse, MfaOffRequest>({
+        query: (data) => ({ url: "/auth/mfa/off", method: "POST", data }),
+        invalidatesTags: ["MfaState"],
+      }),
       changePassword: build.mutation<null, ChangePasswordRequest>({
         query: (data) => ({
           url: "/auth/change-password",
@@ -112,6 +128,7 @@ export const authApi = api
       }),
       getMfaState: build.query<MfaStateResponse, void>({
         query: () => ({ url: "/auth/mfa/state" }),
+        providesTags: ["MfaState"],
       }),
     }),
   });
@@ -129,6 +146,9 @@ export const {
   useResetPasswordVerifyQuery,
   useResetPasswordCompleteMutation,
   useMfaForgotMutation,
+  useMfaInitMutation,
+  useMfaVerifyMutation,
+  useMfaOffMutation,
   useChangePasswordMutation,
   useSignOutOthersMutation,
   useSignOutSessionMutation,
