@@ -113,7 +113,7 @@ export function ManageMfaPage() {
       <Card className="w-full">
         <CardHeader>
           <CardTitle className="flex flex-wrap items-center gap-2">
-            Two-factor authentication
+            Status
             {mfaEnabled ? (
               <Badge variant="default">On</Badge>
             ) : (
@@ -122,7 +122,7 @@ export function ManageMfaPage() {
           </CardTitle>
           <CardDescription>
             {mfaEnabled
-              ? "Every sign-in asks for your password and a code from your authenticator app."
+              ? "Your account requires both your password and a 6-digit code to sign in."
               : "Your password alone protects your account."}
           </CardDescription>
         </CardHeader>
