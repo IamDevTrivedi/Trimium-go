@@ -5,12 +5,10 @@ import { SiteFooter } from "@/features/navigation/site-footer";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <>
+    <AuthenticatedGuard fallback={<AppPageSkeleton />}>
       <AppHeader />
-      <AuthenticatedGuard fallback={<AppPageSkeleton />}>
-        {children}
-      </AuthenticatedGuard>
+      {children}
       <SiteFooter />
-    </>
+    </AuthenticatedGuard>
   );
 }

@@ -9,7 +9,6 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -84,22 +83,20 @@ export function AccountMenu() {
         </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>
-            {profile ? (
-              <div className="flex min-w-0 flex-col">
-                <span className="truncate text-sm font-medium text-foreground">
-                  {fullName || "Account"}
-                </span>
-                <span className="truncate text-xs font-normal text-muted-foreground">
-                  {profile.email}
-                </span>
-              </div>
-            ) : (
-              "Account"
-            )}
-          </DropdownMenuLabel>
-        </DropdownMenuGroup>
+        <div className="px-1.5 py-1 text-xs font-medium text-muted-foreground">
+          {profile ? (
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-sm font-medium text-foreground">
+                {fullName || "Account"}
+              </span>
+              <span className="truncate text-xs font-normal text-muted-foreground">
+                {profile.email}
+              </span>
+            </div>
+          ) : (
+            "Account"
+          )}
+        </div>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuItem render={<Link href={ACCOUNT_ROUTE} />}>

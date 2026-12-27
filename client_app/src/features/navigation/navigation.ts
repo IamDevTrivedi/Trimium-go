@@ -48,6 +48,14 @@ export const APP_NAVIGATION_ITEMS: readonly NavigationItem[] = [
   },
 ];
 
+const AUTH_ENTRY_PREFIXES = [
+  "/signin",
+  "/signup",
+  "/reset-password",
+  "/mfa",
+  "/signout",
+] as const;
+
 export function isSafeNextPath(
   value: string | null | undefined,
 ): value is string {
@@ -72,7 +80,15 @@ export function isSafeNextPath(
       typeof window === "undefined"
         ? "http://localhost"
         : window.location.origin;
-    return new URL(value, baseOrigin).origin === baseOrigin;
+    const parsed = new URL(value, baseOrigin);
+    if (parsed.origin !== baseOrigin || parsed.pathname === "/") {
+      return false;
+    }
+
+    return !AUTH_ENTRY_PREFIXES.some(
+      (prefix) =>
+        parsed.pathname === prefix || parsed.pathname.startsWith(`${prefix}/`),
+    );
   } catch {
     return false;
   }

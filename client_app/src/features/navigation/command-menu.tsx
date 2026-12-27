@@ -36,7 +36,7 @@ const EXTERNAL_ITEMS = APP_NAVIGATION_ITEMS.filter(
   (item) => item.group === "external",
 );
 
-const GO_TO_ICONS: Record<string, LucideIcon> = {
+const GO_TO_ICONS: Partial<Record<string, LucideIcon>> = {
   workspaces: LayoutGridIcon,
   account: UserIcon,
   "manage-sessions": MonitorSmartphoneIcon,
@@ -132,7 +132,11 @@ export function CommandMenu({
                 onSelect={() => handleExternal(item.href)}
               >
                 {item.label}
-                <ArrowUpRightIcon className="ml-auto" aria-hidden="true" />
+                <ArrowUpRightIcon
+                  data-icon="inline-end"
+                  className="ml-auto"
+                  aria-hidden="true"
+                />
               </CommandItem>
             ))}
           </CommandGroup>
