@@ -2,7 +2,7 @@
 
 import { AlertCircleIcon } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { AuthCard, AuthCardSkeleton } from "@/components/auth-card";
@@ -21,6 +21,10 @@ import { Spinner } from "@/components/ui/spinner";
 import { useSignInMutation } from "@/features/auth/api";
 import { sessionSlice } from "@/features/auth/session-slice";
 import type { SignInRequest } from "@/features/auth/types";
+import {
+  isSafeNextPath,
+  resolveNextPath,
+} from "@/features/navigation/navigation";
 import { type ApiError, toApiError } from "@/lib/api/response";
 import { useAppSelector } from "@/lib/store/hooks";
 import { toast, toastInvalidForm } from "@/lib/toast";
@@ -34,7 +38,7 @@ import {
   passwordInputRequiredMessage,
 } from "@/lib/validation/password";
 import { rememberPendingSignIn } from "./pending-sign-in";
-import { SIGN_IN_WITH_MFA_ROUTE, WORKSPACES_ROUTE } from "./routes";
+import { SIGN_IN_WITH_MFA_ROUTE } from "./routes";
 
 type SignInCommonFormValues = {
   email: string;
@@ -63,6 +67,9 @@ export function SignInCommonPage() {
   "use no memo";
 
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextParam = searchParams.get("next");
+  const nextDestination = resolveNextPath(nextParam);
   const isAuthenticated = useAppSelector(
     sessionSlice.selectors.selectIsAuthenticated,
   );
@@ -80,9 +87,9 @@ export function SignInCommonPage() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      router.replace(WORKSPACES_ROUTE);
+      router.replace(nextDestination);
     }
-  }, [isAuthenticated, router]);
+  }, [isAuthenticated, nextDestination, router]);
 
   const onSubmit = async (values: SignInCommonFormValues) => {
     setFormError(null);
@@ -103,7 +110,11 @@ export function SignInCommonPage() {
           title: "Two-factor code needed",
           description: "Enter the 6-digit code from your authenticator app.",
         });
-        router.replace(SIGN_IN_WITH_MFA_ROUTE);
+        router.replace(
+          isSafeNextPath(nextParam)
+            ? `${SIGN_IN_WITH_MFA_ROUTE}?next=${encodeURIComponent(nextParam)}`
+            : SIGN_IN_WITH_MFA_ROUTE,
+        );
         return;
       }
       toast.success({ title: "Signed in" });
