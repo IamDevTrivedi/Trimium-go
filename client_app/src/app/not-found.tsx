@@ -28,7 +28,7 @@ export default function NotFound() {
         <Link
           href="/"
           aria-label="Trimium home"
-          className="flex size-12 items-center justify-center rounded-2xl border border-border bg-card shadow-xs transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="flex size-12 items-center justify-center rounded-2xl bg-card shadow-xs transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <Image
             src="/brand/brand-logo.svg"

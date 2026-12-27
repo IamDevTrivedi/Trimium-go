@@ -8,7 +8,7 @@ export function BrandTile({ size = "default" }: { size?: "default" | "sm" }) {
   return (
     <span
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-xl border border-border bg-card shadow-xs transition-transform duration-200 hover:scale-105",
+        "flex shrink-0 items-center justify-center rounded-xl bg-card shadow-xs transition-transform duration-200 hover:scale-105",
         size === "sm" ? "size-9" : "size-10",
       )}
     >
