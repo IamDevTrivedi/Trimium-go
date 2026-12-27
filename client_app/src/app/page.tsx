@@ -2,9 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { config } from "@/config/env";
 import { sessionSlice } from "@/features/auth/session-slice";
-import { WORKSPACES_ROUTE } from "@/features/auth/sign-in/routes";
+import {
+  SIGN_IN_COMMON_ROUTE,
+  WORKSPACES_ROUTE,
+} from "@/features/auth/sign-in/routes";
 import { useAppSelector } from "@/lib/store/hooks";
 
 export default function Home() {
@@ -15,7 +17,7 @@ export default function Home() {
     if (status === "authenticated") {
       router.replace(WORKSPACES_ROUTE);
     } else if (status === "anonymous" || status === "unavailable") {
-      window.location.replace(config.frontendLanderUrl);
+      router.replace(SIGN_IN_COMMON_ROUTE);
     }
   }, [router, status]);
 
