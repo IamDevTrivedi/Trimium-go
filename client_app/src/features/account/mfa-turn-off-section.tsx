@@ -34,6 +34,7 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item";
+import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { authApi, useMfaOffMutation } from "@/features/auth/api";
 import { type ApiError, toApiError } from "@/lib/api/response";
@@ -157,16 +158,18 @@ export function MfaTurnOffSection({ deviceName }: { deviceName?: string }) {
   if (!showForm) {
     return (
       <div className="flex flex-col gap-5">
-        <ItemGroup>
+        <ItemGroup className="gap-5">
           {deviceName ? (
             <Item role="listitem">
               <ItemMedia variant="icon">
                 <SmartphoneIcon aria-hidden="true" />
               </ItemMedia>
-              <ItemContent className="min-w-0">
-                <ItemTitle>Authenticator</ItemTitle>
+              <ItemContent className="min-w-0 gap-1.5">
+                <ItemTitle>Authenticator app</ItemTitle>
+                <p className="text-sm text-foreground">{deviceName}</p>
                 <ItemDescription className="line-clamp-none">
-                  {deviceName}
+                  To switch to another app or device, turn two-factor
+                  authentication off and set it up again.
                 </ItemDescription>
               </ItemContent>
             </Item>
@@ -175,11 +178,12 @@ export function MfaTurnOffSection({ deviceName }: { deviceName?: string }) {
             <ItemMedia variant="icon">
               <KeyRoundIcon aria-hidden="true" />
             </ItemMedia>
-            <ItemContent className="min-w-0">
-              <ItemTitle>Recovery codes</ItemTitle>
+            <ItemContent className="min-w-0 gap-1.5">
+              <ItemTitle>Lost your authenticator app?</ItemTitle>
               <ItemDescription className="line-clamp-none">
-                One code turns two-factor authentication off if you lose your
-                authenticator app.
+                Recovery codes were shown once during setup. Use one with your
+                password to turn two-factor authentication off and regain
+                access.
               </ItemDescription>
             </ItemContent>
             <ItemActions className="basis-full justify-end sm:basis-auto sm:justify-start">
@@ -192,18 +196,31 @@ export function MfaTurnOffSection({ deviceName }: { deviceName?: string }) {
             </ItemActions>
           </Item>
         </ItemGroup>
-        <div className="flex justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setFormError(null);
-              setShowForm(true);
-            }}
-          >
-            Turn off…
-          </Button>
-        </div>
+        <Separator />
+        <Item>
+          <ItemMedia variant="icon">
+            <ShieldOffIcon aria-hidden="true" />
+          </ItemMedia>
+          <ItemContent className="min-w-0 gap-1.5">
+            <ItemTitle>Turn off two-factor authentication</ItemTitle>
+            <ItemDescription className="line-clamp-none">
+              Requires your password and a code from your authenticator app.
+            </ItemDescription>
+          </ItemContent>
+          <ItemActions className="basis-full justify-end sm:basis-auto sm:justify-start">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setFormError(null);
+                setShowForm(true);
+              }}
+            >
+              Turn off…
+            </Button>
+          </ItemActions>
+        </Item>
       </div>
     );
   }
