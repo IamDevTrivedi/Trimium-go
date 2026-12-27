@@ -1,6 +1,10 @@
 "use client";
 
-import { AlertCircleIcon, MonitorSmartphoneIcon } from "lucide-react";
+import {
+  AlertCircleIcon,
+  LogOutIcon,
+  MonitorSmartphoneIcon,
+} from "lucide-react";
 import { useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +27,10 @@ import {
 } from "@/components/ui/item";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
-import { useSignOutSessionMutation } from "@/features/auth/api";
+import {
+  useSignOutOthersMutation,
+  useSignOutSessionMutation,
+} from "@/features/auth/api";
 import type { Session, SessionsPagination } from "@/features/auth/types";
 import { type ApiError, toApiError } from "@/lib/api/response";
 import { toast } from "@/lib/toast";
@@ -46,11 +53,18 @@ type ActiveSessionsSectionProps = {
 const SERVER_ERROR_MESSAGE =
   "Something went wrong on our side. Try again in a moment.";
 const COULD_NOT_SIGN_OUT_TITLE = "Couldn't sign out";
+const COULD_NOT_SIGN_OUT_OTHERS_TITLE = "Couldn't sign out other devices";
 
 function formatErrorMessage(error: ApiError): string {
   return error.status !== null && error.status >= 500
     ? SERVER_ERROR_MESSAGE
     : error.message;
+}
+
+function formatSignedOutOthers(count: number): string {
+  if (count === 0) return "No other devices were signed in.";
+  if (count === 1) return "1 device signed out. This device stays signed in.";
+  return `${count} devices signed out. This device stays signed in.`;
 }
 
 export function ActiveSessionsSection({
@@ -69,8 +83,13 @@ export function ActiveSessionsSection({
     null,
   );
   const [signOutSession] = useSignOutSessionMutation();
+  const [signOutOthers, { isLoading: isSigningOutOthers }] =
+    useSignOutOthersMutation();
 
-  const isActionLocked = signingOutSessionId !== null || isFetching;
+  const isActionLocked =
+    signingOutSessionId !== null || isSigningOutOthers || isFetching;
+  const hasOtherSessions =
+    pagination.total_items > 1 || sessions.some((session) => !session.current);
   const visibleFormError =
     formError !== null && formError.page === page && formError.limit === limit
       ? formError.message
@@ -94,6 +113,24 @@ export function ActiveSessionsSection({
       });
     } finally {
       setSigningOutSessionId(null);
+    }
+  }
+
+  async function handleSignOutOthers() {
+    setFormError(null);
+    try {
+      const { signed_out } = await signOutOthers().unwrap();
+      toast.success({
+        title: "Other devices signed out",
+        description: formatSignedOutOthers(signed_out),
+      });
+    } catch (error) {
+      const message = formatErrorMessage(toApiError(error));
+      setFormError({ message, page, limit });
+      toast.error({
+        title: COULD_NOT_SIGN_OUT_OTHERS_TITLE,
+        description: message,
+      });
     }
   }
 
@@ -182,6 +219,37 @@ export function ActiveSessionsSection({
               page={page}
               limit={limit}
             />
+          </>
+        ) : null}
+        {hasOtherSessions ? (
+          <>
+            <Separator />
+            <Item>
+              <ItemMedia variant="icon">
+                <LogOutIcon aria-hidden="true" />
+              </ItemMedia>
+              <ItemContent className="min-w-0 gap-1">
+                <ItemTitle>Sign out of all other devices</ItemTitle>
+                <ItemDescription className="line-clamp-none">
+                  Every other device is signed out now and has to sign in again.
+                  This device stays signed in.
+                </ItemDescription>
+              </ItemContent>
+              <ItemActions className="basis-full justify-end sm:basis-auto sm:justify-start">
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={isActionLocked}
+                  onClick={() => void handleSignOutOthers()}
+                >
+                  {isSigningOutOthers ? (
+                    <Spinner data-icon="inline-start" aria-hidden="true" />
+                  ) : null}
+                  Sign out all
+                </Button>
+              </ItemActions>
+            </Item>
           </>
         ) : null}
       </CardContent>
