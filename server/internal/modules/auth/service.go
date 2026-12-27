@@ -179,7 +179,8 @@ type MFAStateInput struct {
 }
 
 type MFAStateResponse struct {
-	MFAEnabled bool `json:"mfa_enabled"`
+	MFAEnabled bool   `json:"mfa_enabled"`
+	DeviceName string `json:"device_name,omitempty"`
 }
 
 type ChangePasswordInput struct {
@@ -1115,14 +1116,21 @@ func (s *service) MFAForgot(ctx context.Context, input MFAForgotInput) error {
 	return nil
 }
 
-// MFAState reports whether MFA is on for the account.
+// MFAState reports whether MFA is on for the account and the enrolled device name.
 func (s *service) MFAState(ctx context.Context, input MFAStateInput) (*MFAStateResponse, error) {
 	existing, err := s.repo.GetMFAByUserID(ctx, input.UserID)
 	if err != nil {
 		return nil, fmt.Errorf("auth: get mfa by user id: %w", err)
 	}
 
-	return &MFAStateResponse{MFAEnabled: existing != nil && existing.VerifiedAt > 0}, nil
+	if existing == nil || existing.VerifiedAt == 0 {
+		return &MFAStateResponse{MFAEnabled: false}, nil
+	}
+
+	return &MFAStateResponse{
+		MFAEnabled: true,
+		DeviceName: existing.DeviceName,
+	}, nil
 }
 
 func (s *service) ResetPasswordInit(ctx context.Context, input ResetPasswordInitInput) error {

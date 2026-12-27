@@ -25,7 +25,12 @@ tests {
     expect(body.success).to.be.true;
     expect(body.msg).to.equal("MFA state fetched successfully");
     expect(body.metadata.mfa_enabled).to.be.a("boolean");
-    expect(Object.keys(body.metadata)).to.have.lengthOf(1);
+    if (body.metadata.mfa_enabled) {
+      expect(body.metadata.device_name).to.be.a("string");
+      expect(Object.keys(body.metadata)).to.have.lengthOf(2);
+    } else {
+      expect(Object.keys(body.metadata)).to.have.lengthOf(1);
+    }
   });
 }
 
@@ -50,7 +55,7 @@ docs {
   ## Behaviour
   1. `AuthGuard` verifies the access token.
   2. The `mfa` document of the user is read by `user_id`. One read, nothing is written.
-  3. `mfa_enabled` is `true` when the document exists and its `verified_at` is set. It is `false` when there is no document, and also when a setup was started with `Init MFA` but never finished with `Verify MFA`. Such a pending setup is left as it is.
+  3. `mfa_enabled` is `true` when the document exists and its `verified_at` is set, and `device_name` is included. Both are absent or `false` when there is no document or when a setup was started with `Init MFA` but never finished with `Verify MFA`. Such a pending setup is left as it is.
 
   The account is the `sub` claim of the access token. The MFA state of other accounts is never read.
 
@@ -61,7 +66,8 @@ docs {
       "success": true,
       "msg": "MFA state fetched successfully",
       "metadata": {
-        "mfa_enabled": true
+        "mfa_enabled": true,
+        "device_name": "Phone"
       },
       "timestamp": 1732550000000
     }
