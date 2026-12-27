@@ -3,7 +3,7 @@
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { AlertCircleIcon } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { AuthCard, AuthCardSkeleton } from "@/components/auth-card";
@@ -25,11 +25,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { useSignInWithMfaMutation } from "@/features/auth/api";
 import { sessionSlice } from "@/features/auth/session-slice";
 import { usePendingSignIn } from "@/features/auth/sign-in/pending-sign-in";
-import {
-  SIGN_IN_COMMON_ROUTE,
-  WORKSPACES_ROUTE,
-} from "@/features/auth/sign-in/routes";
+import { SIGN_IN_COMMON_ROUTE } from "@/features/auth/sign-in/routes";
 import type { SignInWithMfaRequest } from "@/features/auth/types";
+import {
+  isSafeNextPath,
+  resolveNextPath,
+} from "@/features/navigation/navigation";
 import { type ApiError, toApiError } from "@/lib/api/response";
 import { useAppSelector } from "@/lib/store/hooks";
 import { toast, toastInvalidForm } from "@/lib/toast";
@@ -66,6 +67,12 @@ export function SignInWithMfaPage() {
   "use no memo";
 
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextParam = searchParams.get("next");
+  const nextDestination = resolveNextPath(nextParam);
+  const signInCommonHref = isSafeNextPath(nextParam)
+    ? `${SIGN_IN_COMMON_ROUTE}?next=${encodeURIComponent(nextParam)}`
+    : SIGN_IN_COMMON_ROUTE;
   const isAuthenticated = useAppSelector(
     sessionSlice.selectors.selectIsAuthenticated,
   );
@@ -84,8 +91,8 @@ export function SignInWithMfaPage() {
     });
 
   useEffect(() => {
-    if (isAuthenticated) router.replace(WORKSPACES_ROUTE);
-  }, [isAuthenticated, router]);
+    if (isAuthenticated) router.replace(nextDestination);
+  }, [isAuthenticated, nextDestination, router]);
 
   useEffect(() => {
     if (pendingSignIn === null) {
@@ -110,8 +117,14 @@ export function SignInWithMfaPage() {
       title: "Sign in to continue",
       description: "Enter your email address and password first.",
     });
-    router.replace(SIGN_IN_COMMON_ROUTE);
-  }, [pendingSignIn, isAuthenticated, isSessionUnknown, router]);
+    router.replace(signInCommonHref);
+  }, [
+    pendingSignIn,
+    isAuthenticated,
+    isSessionUnknown,
+    router,
+    signInCommonHref,
+  ]);
 
   const onSubmit = async (values: SignInWithMfaFormValues) => {
     if (pendingSignIn === null) {
@@ -146,7 +159,7 @@ export function SignInWithMfaPage() {
         apiError.status === 409 ||
         (apiError.status === 400 && EMAIL_FIELD_ERRORS.has(apiError.message));
       if (isCredentialsStale) {
-        router.replace(SIGN_IN_COMMON_ROUTE);
+        router.replace(signInCommonHref);
         return;
       }
       setFormError(message);
@@ -260,7 +273,7 @@ export function SignInWithMfaPage() {
             size="lg"
             className="w-full"
             disabled={isLoading}
-            onClick={() => router.replace(SIGN_IN_COMMON_ROUTE)}
+            onClick={() => router.replace(signInCommonHref)}
           >
             Use a different account
           </Button>
