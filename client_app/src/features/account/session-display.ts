@@ -1,10 +1,6 @@
-import { format, formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow } from "date-fns";
 import { enGB } from "date-fns/locale";
 import type { Session } from "@/features/auth/types";
-
-export function formatSessionDate(timestamp: number): string {
-  return format(timestamp, "d MMM yyyy", { locale: enGB });
-}
 
 export function formatSessionRelativeTime(timestamp: number): string {
   const clamped = Math.min(timestamp, Date.now());

@@ -1,7 +1,5 @@
 "use client";
 
-import { format } from "date-fns";
-import { enGB } from "date-fns/locale";
 import { AlertCircleIcon, CheckIcon, CopyIcon } from "lucide-react";
 import { type ChangeEvent, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -43,6 +41,7 @@ import {
 import type { Profile, UpdateProfileRequest } from "@/features/user/types";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { type ApiError, toApiError } from "@/lib/api/response";
+import { formatDateTime } from "@/lib/date";
 import { toast, toastInvalidForm } from "@/lib/toast";
 import {
   firstNameRequiredMessage,
@@ -603,9 +602,7 @@ export function ProfileSection({ profile }: { profile: Profile }) {
               Created
             </dt>
             <dd className="flex min-w-0 items-center gap-1.5 text-sm">
-              {format(new Date(profile.created_at), "d MMM yyyy", {
-                locale: enGB,
-              })}
+              {formatDateTime(profile.created_at)}
             </dd>
           </dl>
           <Separator />
@@ -614,9 +611,7 @@ export function ProfileSection({ profile }: { profile: Profile }) {
               Last updated
             </dt>
             <dd className="flex min-w-0 items-center gap-1.5 text-sm">
-              {format(new Date(profile.updated_at), "d MMM yyyy", {
-                locale: enGB,
-              })}
+              {formatDateTime(profile.updated_at)}
             </dd>
           </dl>
         </div>
