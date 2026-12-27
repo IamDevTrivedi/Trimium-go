@@ -6,6 +6,7 @@ export function useCommandMenuShortcut(onToggle: () => void) {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
+        event.repeat ||
         !(event.metaKey || event.ctrlKey) ||
         event.altKey ||
         event.shiftKey ||
@@ -14,7 +15,11 @@ export function useCommandMenuShortcut(onToggle: () => void) {
         return;
       }
 
-      if (document.querySelector('[role="dialog"]') !== null) {
+      if (
+        document.querySelector(
+          '[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"]',
+        ) !== null
+      ) {
         return;
       }
 
