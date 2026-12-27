@@ -84,6 +84,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={cn(
         "h-full",
+        "scroll-pt-20",
         "antialiased",
         geistSans.variable,
         geistMono.variable,

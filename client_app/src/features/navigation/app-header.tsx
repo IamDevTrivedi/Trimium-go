@@ -1,0 +1,65 @@
+"use client";
+
+import { SearchIcon } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
+import { WORKSPACES_ROUTE } from "@/features/auth/sign-in/routes";
+import { AccountMenu } from "./account-menu";
+import { BrandMark } from "./brand-mark";
+import { CommandMenu } from "./command-menu";
+import { useCommandMenuShortcut } from "./command-menu-shortcut";
+
+export function AppHeader() {
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [isApple, setIsApple] = useState(false);
+
+  useEffect(() => {
+    setIsApple(
+      /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent),
+    );
+  }, []);
+
+  const handleOpenCommandMenu = useCallback(() => {
+    setCommandOpen(true);
+  }, []);
+
+  useCommandMenuShortcut(handleOpenCommandMenu);
+
+  return (
+    <>
+      <header className="sticky top-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-12 w-full max-w-6xl items-center gap-3 rounded-2xl border bg-background/80 pr-1.5 pl-1.5 shadow-xs backdrop-blur-md">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <BrandMark href={WORKSPACES_ROUTE} label="Workspaces" />
+            <Link
+              href={WORKSPACES_ROUTE}
+              aria-label="Workspaces"
+              className="truncate text-sm font-medium text-foreground transition-opacity hover:opacity-80"
+            >
+              Trimium
+            </Link>
+          </div>
+          <div className="ml-auto flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label="Open search"
+              onClick={handleOpenCommandMenu}
+            >
+              <SearchIcon data-icon="inline-start" aria-hidden="true" />
+              <span className="hidden sm:inline">Search</span>
+              <Kbd className="hidden sm:inline-flex">
+                {isApple ? "⌘ K" : "Ctrl K"}
+              </Kbd>
+            </Button>
+            <AccountMenu />
+          </div>
+        </div>
+      </header>
+      <CommandMenu open={commandOpen} onOpenChange={setCommandOpen} />
+    </>
+  );
+}
