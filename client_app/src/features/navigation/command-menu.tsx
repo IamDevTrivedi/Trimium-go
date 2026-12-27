@@ -6,10 +6,13 @@ import {
   LogOutIcon,
   type LucideIcon,
   MonitorSmartphoneIcon,
+  MoonStarIcon,
   ShieldCheckIcon,
+  SunIcon,
   UserIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
 import {
   Command,
   CommandDialog,
@@ -57,11 +60,22 @@ export function CommandMenu({
   onOpenChange: (open: boolean) => void;
 }) {
   const router = useRouter();
+  const { resolvedTheme, setTheme } = useTheme();
   const [signOut, { isLoading: isSigningOut }] = useSignOutMutation();
+
+  const isDark = resolvedTheme === "dark";
+  const nextTheme = isDark ? "light" : "dark";
+  const themeLabel = isDark ? "Change theme to light" : "Change theme to dark";
+  const ThemeIcon = isDark ? SunIcon : MoonStarIcon;
 
   function handleNavigate(href: string) {
     onOpenChange(false);
     router.push(href);
+  }
+
+  function handleToggleTheme() {
+    onOpenChange(false);
+    setTheme(nextTheme);
   }
 
   function handleExternal(href: string) {
@@ -95,7 +109,7 @@ export function CommandMenu({
     >
       <Command>
         <CommandInput placeholder="Search pages and actions…" />
-        <CommandList>
+        <CommandList className="max-h-96">
           <CommandEmpty>No matches.</CommandEmpty>
           <CommandGroup heading="Go to">
             {GO_TO_ITEMS.map((item) => {
@@ -121,6 +135,17 @@ export function CommandMenu({
             >
               <LogOutIcon aria-hidden="true" />
               Sign out
+            </CommandItem>
+          </CommandGroup>
+          <CommandSeparator />
+          <CommandGroup heading="Appearance">
+            <CommandItem
+              value={themeLabel}
+              keywords={["theme", "mode", "toggle", "appearance", nextTheme]}
+              onSelect={handleToggleTheme}
+            >
+              <ThemeIcon aria-hidden="true" />
+              {themeLabel}
             </CommandItem>
           </CommandGroup>
           <CommandSeparator />
