@@ -84,20 +84,27 @@ export function MfaSetupSection() {
       defaultValues: { device_name: "", password: "" },
     });
 
+  const unmountCleanupRef = useRef({ dispatch, reset, resetInit });
+
+  useEffect(() => {
+    unmountCleanupRef.current = { dispatch, reset, resetInit };
+  }, [dispatch, reset, resetInit]);
+
   useEffect(() => {
     return () => {
+      const cleanup = unmountCleanupRef.current;
       if (reachedRecoveryRef.current) {
         reachedRecoveryRef.current = false;
-        dispatch(authApi.util.invalidateTags(["MfaState"]));
+        cleanup.dispatch(authApi.util.invalidateTags(["MfaState"]));
       }
-      resetInit();
-      reset();
+      cleanup.resetInit();
+      cleanup.reset();
       setRecoveryCodes([]);
       setStep("start");
       setStep1Error(null);
       setStep2Error(null);
     };
-  }, [dispatch, reset, resetInit]);
+  }, []);
 
   useEffect(() => {
     if (step === "details") {
