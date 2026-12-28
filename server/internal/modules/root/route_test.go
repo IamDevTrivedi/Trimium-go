@@ -9,7 +9,7 @@ import (
 
 func TestRegisterRoutes(t *testing.T) {
 	router := gin.New()
-	RegisterRoutes(router, noopRateLimiter, stubHandler{})
+	RegisterRoutes(router, RateLimiters{Index: noopRateLimiter}, stubHandler{})
 
 	routes := router.Routes()
 	if len(routes) != 1 {
