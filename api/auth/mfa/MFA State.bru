@@ -1,0 +1,86 @@
+meta {
+  name: MFA State
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{appURL}}/api/v1/auth/mfa/state
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("response reports the MFA state", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("MFA state fetched successfully");
+    expect(body.metadata.mfa_enabled).to.be.a("boolean");
+    expect(Object.keys(body.metadata)).to.have.lengthOf(1);
+  });
+}
+
+docs {
+  # MFA State
+
+  Reports whether MFA is on for the signed-in user.
+
+  ## Request
+  - **Method:** `GET`
+  - **Endpoint:** `/api/v1/auth/mfa/state`
+  - **Authentication:** `Authorization: Bearer <access token>` from `Signin` or `Refresh`
+  - **Rate Limit:** 60 requests/minute per IP (Key: `auth:mfa:state:<ip>`)
+
+  ```http
+  GET /api/v1/auth/mfa/state
+  Authorization: Bearer <access_token>
+  ```
+
+  No body, no query parameters and no cookies.
+
+  ## Behaviour
+  1. `AuthGuard` verifies the access token.
+  2. The `mfa` document of the user is read by `user_id`. One read, nothing is written.
+  3. `mfa_enabled` is `true` when the document exists and its `verified_at` is set. It is `false` when there is no document, and also when a setup was started with `Init MFA` but never finished with `Verify MFA`. Such a pending setup is left as it is.
+
+  The account is the `sub` claim of the access token. The MFA state of other accounts is never read.
+
+  ## Responses
+  - **200 OK:** The MFA state of the user named by the token.
+    ```json
+    {
+      "success": true,
+      "msg": "MFA state fetched successfully",
+      "metadata": {
+        "mfa_enabled": true
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+  - **401 Unauthorized:** The `Authorization` header is missing or does not start with `Bearer ` (`Access token is missing`), or the signature or the expiry check fails (`Access token is invalid or expired`). The same answer is given when the session of the token was signed out in the meantime.
+    ```json
+    {
+      "success": false,
+      "msg": "Access token is invalid or expired",
+      "metadata": null,
+      "timestamp": 1732550000000
+    }
+    ```
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** A dependency failed (`Failed to get MFA state`).
+
+  ## Notes
+  - `Signin` and `Refresh` store the access token in the `accessToken` variable. This request sends it.
+  - When the access token has expired, run `Refresh` first. It stores the new access token in the same variable.
+  - `Verify MFA` turns the flag on. `Off MFA` and `Forgot MFA` turn it off.
+  - The state is read from the `mfa` collection on every call, so it changes at once and the response is safe to cache only until the next MFA request.
+}

@@ -89,6 +89,7 @@ type mockRepository struct {
 	revokeUserSession             func(context.Context, string, string, int64, string) (bool, error)
 	revokeOtherUserSessions       func(context.Context, string, string, int64, string) (int64, error)
 	revokeUserSessions            func(context.Context, string, int64, string) (int64, error)
+	revokeExcessUserSessions      func(context.Context, string, int, int64, string) (int64, error)
 	updateSessionLastActiveAt     func(context.Context, string, int64) error
 	listActiveSessions            func(context.Context, string, int64, int, int) ([]session, int64, error)
 	listPreviousSessions          func(context.Context, string, int64, int) ([]session, error)
@@ -281,6 +282,13 @@ func (m *mockRepository) RevokeUserSessions(ctx context.Context, userID string, 
 		m.t.Fatalf("unexpected call to RevokeUserSessions")
 	}
 	return m.revokeUserSessions(ctx, userID, revokedAt, reason)
+}
+
+func (m *mockRepository) RevokeExcessUserSessions(ctx context.Context, userID string, keep int, revokedAt int64, reason string) (int64, error) {
+	if m.revokeExcessUserSessions == nil {
+		m.t.Fatalf("unexpected call to RevokeExcessUserSessions")
+	}
+	return m.revokeExcessUserSessions(ctx, userID, keep, revokedAt, reason)
 }
 
 func (m *mockRepository) UpdateSessionLastActiveAt(ctx context.Context, sessionID string, lastActiveAt int64) error {
@@ -802,6 +810,13 @@ func TestService_SignIn(t *testing.T) {
 				storedSess = s
 				return nil
 			},
+			revokeExcessUserSessions: func(_ context.Context, userID string, keep int, revokedAt int64, reason string) (int64, error) {
+				order = append(order, "evict")
+				if userID != account.ID || keep != maxConcurrentSessions || revokedAt != storedSess.CreatedAt || reason != sessionRevokedReasonEvicted {
+					t.Errorf("unexpected eviction call: user %s keep %d at %d reason %s", userID, keep, revokedAt, reason)
+				}
+				return 1, nil
+			},
 		}
 		q := &mockQueue{sendErr: sentinel}
 
@@ -809,8 +824,8 @@ func TestService_SignIn(t *testing.T) {
 		if err != nil {
 			t.Fatalf("expected failed email not to fail sign-in, got %v", err)
 		}
-		if !slices.Equal(order, []string{"token", "session"}) {
-			t.Errorf("expected write order [token session], got %v", order)
+		if !slices.Equal(order, []string{"token", "session", "evict"}) {
+			t.Errorf("expected write order [token session evict], got %v", order)
 		}
 		if got.Flow != signInFlowAccessGranted || got.SessionID != testSessionID {
 			t.Errorf("unexpected response: %+v", got)
@@ -878,6 +893,23 @@ func TestService_SignIn(t *testing.T) {
 		}
 		_, err = newTestService(repo, &mockQueue{}).SignIn(t.Context(), input)
 		requireWrapped(t, err, sentinel, "")
+	})
+
+	t.Run("failed eviction does not fail sign-in", func(t *testing.T) {
+		repo := &mockRepository{
+			t:                        t,
+			getUserByEmail:           func(context.Context, string) (*user, error) { return account, nil },
+			getMFAByUserID:           func(context.Context, string) (*mfa, error) { return nil, nil },
+			newSessionID:             func() string { return testSessionID },
+			newRefreshTokenID:        func() string { return testRefreshTokenID },
+			createRefreshToken:       func(context.Context, refreshToken) error { return nil },
+			createSession:            func(context.Context, session) error { return nil },
+			revokeExcessUserSessions: func(context.Context, string, int, int64, string) (int64, error) { return 0, sentinel },
+		}
+		got, err := newTestService(repo, &mockQueue{}).SignIn(t.Context(), input)
+		if err != nil || got.Flow != signInFlowAccessGranted {
+			t.Fatalf("expected failed eviction not to fail sign-in, got %+v %v", got, err)
+		}
 	})
 }
 
@@ -972,6 +1004,13 @@ func TestService_SignInWithMFA(t *testing.T) {
 			newRefreshTokenID:  func() string { return testRefreshTokenID },
 			createRefreshToken: func(context.Context, refreshToken) error { order = append(order, "token"); return nil },
 			createSession:      func(context.Context, session) error { order = append(order, "session"); return nil },
+			revokeExcessUserSessions: func(_ context.Context, userID string, keep int, revokedAt int64, reason string) (int64, error) {
+				order = append(order, "evict")
+				if userID != account.ID || keep != maxConcurrentSessions || revokedAt <= 0 || reason != sessionRevokedReasonEvicted {
+					t.Errorf("unexpected eviction call: user %s keep %d at %d reason %s", userID, keep, revokedAt, reason)
+				}
+				return 0, nil
+			},
 		}
 		q := &mockQueue{sendErr: sentinel}
 		got, err := newTestService(repo, q).SignInWithMFA(t.Context(), input)
@@ -981,7 +1020,7 @@ func TestService_SignInWithMFA(t *testing.T) {
 		if got.Flow != signInFlowAccessGranted || got.SessionID != testSessionID {
 			t.Errorf("unexpected response: %+v", got)
 		}
-		if !slices.Equal(order, []string{"token", "session"}) {
+		if !slices.Equal(order, []string{"token", "session", "evict"}) {
 			t.Errorf("expected write order [token session], got %v", order)
 		}
 		if len(q.emails) != 1 {
@@ -1686,6 +1725,47 @@ func TestService_MFAForgot(t *testing.T) {
 			"MFA is turned off on your Trimium account",
 			account.FirstName, account.LastName, testEmail, testDeviceName, testIP, testLocation, testUA)
 	})
+}
+
+func TestService_MFAState(t *testing.T) {
+	account := sampleAccount(t)
+	verifiedMFA, _ := sampleVerifiedMFA(t)
+	sentinel := errors.New("boom")
+
+	tests := []struct {
+		name        string
+		device      *mfa
+		repoErr     error
+		wantEnabled bool
+	}{
+		{name: "enabled", device: verifiedMFA, wantEnabled: true},
+		{name: "pending setup reports off", device: &mfa{DeviceName: testDeviceName}},
+		{name: "no device reports off"},
+		{name: "repo error", repoErr: sentinel},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &mockRepository{t: t, getMFAByUserID: func(_ context.Context, userID string) (*mfa, error) {
+				if userID != account.ID {
+					t.Errorf("expected user id %s, got %s", account.ID, userID)
+				}
+				return tt.device, tt.repoErr
+			}}
+
+			got, err := newTestService(repo, &mockQueue{}).MFAState(t.Context(), MFAStateInput{UserID: account.ID})
+			if tt.repoErr != nil {
+				requireWrapped(t, err, tt.repoErr, "auth: get mfa by user id:")
+				return
+			}
+			if err != nil {
+				t.Fatalf("MFAState: %v", err)
+			}
+			if got == nil || got.MFAEnabled != tt.wantEnabled {
+				t.Errorf("expected mfa_enabled %v, got %+v", tt.wantEnabled, got)
+			}
+		})
+	}
 }
 
 func TestService_ResetPasswordInit(t *testing.T) {

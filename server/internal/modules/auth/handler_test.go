@@ -59,6 +59,7 @@ type mockService struct {
 	mfaVerify                 func(context.Context, MFAVerifyInput) (*MFAVerifyResponse, error)
 	mfaOff                    func(context.Context, MFAOffInput) (*MFAOffResponse, error)
 	mfaForgot                 func(context.Context, MFAForgotInput) error
+	mfaState                  func(context.Context, MFAStateInput) (*MFAStateResponse, error)
 	resetPasswordInit         func(context.Context, ResetPasswordInitInput) error
 	resetPasswordVerify       func(context.Context, ResetPasswordVerifyInput) error
 	resetPasswordComplete     func(context.Context, ResetPasswordCompleteInput) error
@@ -175,6 +176,13 @@ func (m *mockService) MFAForgot(ctx context.Context, input MFAForgotInput) error
 		m.t.Fatalf("unexpected call to MFAForgot")
 	}
 	return m.mfaForgot(ctx, input)
+}
+
+func (m *mockService) MFAState(ctx context.Context, input MFAStateInput) (*MFAStateResponse, error) {
+	if m.mfaState == nil {
+		m.t.Fatalf("unexpected call to MFAState")
+	}
+	return m.mfaState(ctx, input)
 }
 
 func (m *mockService) ResetPasswordInit(ctx context.Context, input ResetPasswordInitInput) error {
@@ -1238,6 +1246,38 @@ func TestHandler_HandleMFAForgot(t *testing.T) {
 			router.POST("/test", NewHandler(svc, true).HandleMFAForgot)
 			w := serveAuthRequest(t, router, http.MethodPost, "/test", jsonBody(t, tt.body))
 			requireEnvelope(t, w, tt.wantStatus, tt.wantSuccess, tt.wantMsg, nil)
+		})
+	}
+}
+
+func TestHandler_HandleMFAState(t *testing.T) {
+	tests := []struct {
+		name         string
+		mfaEnabled   bool
+		serviceErr   error
+		wantStatus   int
+		wantSuccess  bool
+		wantMsg      string
+		wantMetadata map[string]any
+	}{
+		{name: "service error", serviceErr: errors.New("boom"), wantStatus: http.StatusInternalServerError, wantMsg: "Failed to get MFA state"},
+		{name: "mfa off", wantStatus: http.StatusOK, wantSuccess: true, wantMsg: "MFA state fetched successfully", wantMetadata: map[string]any{"mfa_enabled": false}},
+		{name: "mfa on", mfaEnabled: true, wantStatus: http.StatusOK, wantSuccess: true, wantMsg: "MFA state fetched successfully", wantMetadata: map[string]any{"mfa_enabled": true}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := &mockService{t: t, mfaState: func(_ context.Context, input MFAStateInput) (*MFAStateResponse, error) {
+				if input != (MFAStateInput{UserID: testUserID}) {
+					t.Errorf("expected input %+v, got %+v", MFAStateInput{UserID: testUserID}, input)
+				}
+				return &MFAStateResponse{MFAEnabled: tt.mfaEnabled}, tt.serviceErr
+			}}
+
+			router := newAuthTestRouter()
+			router.GET("/test", NewHandler(svc, true).HandleMFAState)
+			w := serveAuthRequest(t, router, http.MethodGet, "/test", "")
+			requireEnvelope(t, w, tt.wantStatus, tt.wantSuccess, tt.wantMsg, tt.wantMetadata)
 		})
 	}
 }

@@ -69,6 +69,7 @@ type authRateLimiters struct {
 	mfaVerify                  gin.HandlerFunc
 	mfaOff                     gin.HandlerFunc
 	mfaForgot                  gin.HandlerFunc
+	mfaState                   gin.HandlerFunc
 	resetPasswordInit          gin.HandlerFunc
 	resetPasswordVerify        gin.HandlerFunc
 	resetPasswordComplete      gin.HandlerFunc
@@ -79,7 +80,7 @@ func collectRateLimiters(store *database.Redis) authRateLimiters {
 		signIn, signInWithMFA, refresh,
 		signOutMe, signOutSession, signOutEmail, signOutOthers,
 		sessions, changePassword,
-		mfaInit, mfaVerify, mfaOff, mfaForgot,
+		mfaInit, mfaVerify, mfaOff, mfaForgot, mfaState,
 		resetPasswordInit, resetPasswordVerify, resetPasswordComplete := NewRateLimiters(store)
 
 	return authRateLimiters{
@@ -100,6 +101,7 @@ func collectRateLimiters(store *database.Redis) authRateLimiters {
 		mfaVerify:                  mfaVerify,
 		mfaOff:                     mfaOff,
 		mfaForgot:                  mfaForgot,
+		mfaState:                   mfaState,
 		resetPasswordInit:          resetPasswordInit,
 		resetPasswordVerify:        resetPasswordVerify,
 		resetPasswordComplete:      resetPasswordComplete,
@@ -216,6 +218,12 @@ func rateLimiterCases() []rateLimiterCase {
 			pick:  func(rl authRateLimiters) gin.HandlerFunc { return rl.mfaForgot },
 			limit: mfaForgotRateLimitPerMinute,
 			key:   "rl:auth:mfa:forgot:203.0.113.7",
+		},
+		{
+			name:  "mfa state",
+			pick:  func(rl authRateLimiters) gin.HandlerFunc { return rl.mfaState },
+			limit: mfaStateRateLimitPerMinute,
+			key:   "rl:auth:mfa:state:203.0.113.7",
 		},
 		{
 			name:  "reset password init",

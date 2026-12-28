@@ -15,6 +15,7 @@
 │   │   ├── mfa
 │   │   │   ├── Forgot MFA.bru
 │   │   │   ├── Init MFA.bru
+│   │   │   ├── MFA State.bru
 │   │   │   ├── Off MFA.bru
 │   │   │   ├── Verify MFA.bru
 │   │   │   └── folder.bru
@@ -77,7 +78,11 @@
 │   └── upload_random_profile_photo.py
 ├── server
 │   ├── .air.toml
+│   ├── .dockerignore
 │   ├── .golangci.yml
+│   ├── Dockerfile.api
+│   ├── Dockerfile.emailworker
+│   ├── Dockerfile.geoipupdate
 │   ├── Makefile
 │   ├── cmd
 │   │   ├── api
@@ -94,6 +99,7 @@
 │   │       └── .gitkeep
 │   ├── docker-compose.dev.yml
 │   ├── docker-compose.test.yml
+│   ├── docker-compose.yml
 │   ├── e2e
 │   │   ├── harness_test.go
 │   │   └── journeys_test.go
@@ -293,6 +299,16 @@
 │           ├── email.go
 │           ├── email_test.go
 │           └── integration_test.go
-└── skills-lock.json
+├── skills-lock.json
+└── terraform
+    └── server
+        ├── .terraform.lock.hcl
+        ├── iam.tf
+        ├── main.tf
+        ├── outputs.tf
+        ├── providers.tf
+        ├── terraform.tfvars.example
+        ├── variables.tf
+        └── versions.tf
 
-51 directories, 245 files
+53 directories, 259 files

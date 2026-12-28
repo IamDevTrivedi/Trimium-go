@@ -30,6 +30,7 @@ type Handler interface {
 	HandleMFAVerify(c *gin.Context)
 	HandleMFAOff(c *gin.Context)
 	HandleMFAForgot(c *gin.Context)
+	HandleMFAState(c *gin.Context)
 	HandleResetPasswordInit(c *gin.Context)
 	HandleResetPasswordVerify(c *gin.Context)
 	HandleResetPasswordComplete(c *gin.Context)
@@ -700,6 +701,16 @@ func (h *handler) HandleMFAForgot(c *gin.Context) {
 	}
 
 	response.Success(c, "MFA disabled successfully", nil)
+}
+
+func (h *handler) HandleMFAState(c *gin.Context) {
+	data, err := h.service.MFAState(c.Request.Context(), MFAStateInput{UserID: middleware.GetRequestUserID(c)})
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "Failed to get MFA state")
+		return
+	}
+
+	response.Success(c, "MFA state fetched successfully", data)
 }
 
 func (h *handler) HandleResetPasswordInit(c *gin.Context) {
