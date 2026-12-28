@@ -70,8 +70,8 @@ POST /api/v1/user/profile-photo/confirm takes a pending upload of the signed-in 
 Collection: workspaces
 ---
 _id              ObjectId      (PK)
-name             string        (length rules fixed with the workspace endpoints, then kept in internal/validation)
-description      string        (same as name)
+name             string        (1-50 chars of any script, emojis included; no leading/trailing space, no control characters; validation.IsValidWorkspaceName)
+description      string        (1-500 chars; same character rules as name; validation.IsValidWorkspaceDescription)
 created_by       ObjectId      (-> users._id; the creator is written as an admin in workspaceMembers; not indexed)
 created_at       int64         (epoch ms)
 updated_at       int64         (epoch ms; set on create and on each update)
@@ -83,7 +83,7 @@ Collection: workspaceMembers
 _id              ObjectId      (PK)
 workspace_id     ObjectId      (-> workspaces._id; UNIQUE index workspace_id_1_user_id_1 on {workspace_id: 1, user_id: 1}, ensured at API start)
 user_id          ObjectId      (-> users._id; index user_id_1 on {user_id: 1}, ensured at API start, for the workspaces of one user)
-role             string        (viewer | member | admin; viewer reads, member manages links and tags, admin manages members and settings)
+role             string        (viewer | member | admin; viewer reads, member manages links and tags, admin manages members and settings; checked with validation.IsOneOf against workspace.Roles)
 created_at       int64         (epoch ms; joined at)
 updated_at       int64         (epoch ms; set on create and on each role change)
 
@@ -99,7 +99,7 @@ status           string        (sent | accepted | rejected | cancelled; "sent" u
 invited_by       ObjectId      (-> users._id; not indexed)
 created_at       int64         (epoch ms)
 updated_at       int64         (epoch ms; set on create and on each status change)
-expires_at       int64         (epoch ms; the window is fixed with the endpoints)
+expires_at       int64         (epoch ms = created_at + InvitationExpiry, 7d, declared in internal/modules/workspace)
 
 
 One document per workspace and email. Inviting an address again overwrites its document: status back to "sent", with the new role, invited_by and expires_at. Accepting while signed in as that email writes the workspaceMembers document.
