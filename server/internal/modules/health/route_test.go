@@ -74,10 +74,12 @@ func TestRegisterRoutes_WiresMiddlewareAndHandlers(t *testing.T) {
 			h := &recordingHandler{}
 			router := gin.New()
 			RegisterRoutes(router,
-				func(c *gin.Context) { rl.Index(c) },
-				func(c *gin.Context) { rl.Redis(c) },
-				func(c *gin.Context) { rl.Mongo(c) },
-				func(c *gin.Context) { rl.S3(c) },
+				RateLimiters{
+					Index: func(c *gin.Context) { rl.Index(c) },
+					Redis: func(c *gin.Context) { rl.Redis(c) },
+					Mongo: func(c *gin.Context) { rl.Mongo(c) },
+					S3:    func(c *gin.Context) { rl.S3(c) },
+				},
 				h,
 			)
 
@@ -100,10 +102,12 @@ func TestRegisterRoutes_WiresMiddlewareAndHandlers(t *testing.T) {
 func TestRegisterRoutes_RegistersExpectedRoutes(t *testing.T) {
 	router := gin.New()
 	RegisterRoutes(router,
-		func(_ *gin.Context) { /* no-op */ },
-		func(_ *gin.Context) { /* no-op */ },
-		func(_ *gin.Context) { /* no-op */ },
-		func(_ *gin.Context) { /* no-op */ },
+		RateLimiters{
+			Index: func(_ *gin.Context) { /* no-op */ },
+			Redis: func(_ *gin.Context) { /* no-op */ },
+			Mongo: func(_ *gin.Context) { /* no-op */ },
+			S3:    func(_ *gin.Context) { /* no-op */ },
+		},
 		&recordingHandler{},
 	)
 
