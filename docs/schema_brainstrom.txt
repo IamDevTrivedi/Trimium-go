@@ -67,6 +67,56 @@ POST /api/v1/user/profile-photo/confirm takes a pending upload of the signed-in 
 
 
 ---
+Collection: workspaces
+---
+_id              ObjectId      (PK)
+name             string        (length rules fixed with the workspace endpoints, then kept in internal/validation)
+description      string        (same as name)
+created_by       ObjectId      (-> users._id; the creator is written as an admin in workspaceMembers; not indexed)
+created_at       int64         (epoch ms)
+updated_at       int64         (epoch ms; set on create and on each update)
+
+
+---
+Collection: workspaceMembers
+---
+_id              ObjectId      (PK)
+workspace_id     ObjectId      (-> workspaces._id; UNIQUE index workspace_id_1_user_id_1 on {workspace_id: 1, user_id: 1}, ensured at API start)
+user_id          ObjectId      (-> users._id; index user_id_1 on {user_id: 1}, ensured at API start, for the workspaces of one user)
+role             string        (viewer | member | admin; viewer reads, member manages links and tags, admin manages members and settings)
+created_at       int64         (epoch ms; joined at)
+updated_at       int64         (epoch ms; set on create and on each role change)
+
+
+---
+Collection: workspaceInvitations
+---
+_id              ObjectId      (PK)
+workspace_id     ObjectId      (-> workspaces._id; UNIQUE index workspace_id_1_email_1 on {workspace_id: 1, email: 1}, ensured at API start)
+email            string        (lowercase, as stored on users; the invited person may have no account yet; index email_1_status_1 on {email: 1, status: 1}, ensured at API start, for the invitations of one user)
+role             string        (viewer | member | admin; the role granted on acceptance)
+status           string        (sent | accepted | rejected | cancelled; "sent" until answered or withdrawn; a "sent" one with expires_at in the past is dead with no write)
+invited_by       ObjectId      (-> users._id; not indexed)
+created_at       int64         (epoch ms)
+updated_at       int64         (epoch ms; set on create and on each status change)
+expires_at       int64         (epoch ms; the window is fixed with the endpoints)
+
+
+One document per workspace and email. Inviting an address again overwrites its document: status back to "sent", with the new role, invited_by and expires_at. Accepting while signed in as that email writes the workspaceMembers document.
+
+---
+Collection: workspaceEvents
+---
+_id              ObjectId      (PK)
+workspace_id     ObjectId      (-> workspaces._id; compound index workspace_id_1_created_at_1 on {workspace_id: 1, created_at: 1}, ensured at API start)
+event            string        (dotted name such as member.invited; the full list is fixed with the endpoints)
+actor_id         ObjectId      (-> users._id; the user who caused it; not indexed)
+data             document      (only what the event needs, e.g. {user_id, from: "viewer", to: "member"}; absent when the event has no detail)
+created_at       int64         (epoch ms)
+
+Append-only: the repository inserts and never updates or deletes a document. Listing reads names from users with a lookup, so the event feed shows current names. Deleting a workspace deletes its workspaceMembers, workspaceInvitations and workspaceEvents documents with it, and later its links and analytics; nothing here is soft-deleted. Rules such as the last admin not being able to leave, or an existing member not being invited, are service logic and not part of the schema. Tags belong to the links design.
+
+---
 Redis keys (ephemeral)
 ---
 signup:cid:NON_VERIFIED:<cid>    JSON {email, IP, UA}   (TTL 5m; pending signup email verification)
