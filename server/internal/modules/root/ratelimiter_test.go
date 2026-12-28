@@ -40,19 +40,19 @@ func newTestRedis(t *testing.T) *database.Redis {
 }
 
 func TestNewRateLimiters(t *testing.T) {
-	if rl := NewRateLimiters(newTestRedis(t)); rl == nil {
+	if rl := NewRateLimiters(newTestRedis(t)); rl.Index == nil {
 		t.Fatal("expected NewRateLimiters to return a non-nil rate limiter")
 	}
 }
 
 func TestRateLimiter_EnforceLimit(t *testing.T) {
-	indexRL := NewRateLimiters(newTestRedis(t))
+	rl := NewRateLimiters(newTestRedis(t))
 
 	router := gin.New()
 	// The sliding window counts unique request IDs, so every request must
 	// carry one for the limit to ever be reached.
 	router.Use(middleware.RequestID())
-	router.GET("/test", indexRL, func(c *gin.Context) {
+	router.GET("/test", rl.Index, func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"ok": true})
 	})
 

@@ -2,33 +2,33 @@ package auth
 
 import "github.com/gin-gonic/gin"
 
-func RegisterRoutes(router gin.IRouter, signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, signOutMeRL, signOutSessionRL, signOutEmailRL, signOutOthersRL, sessionsRL, changePasswordRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, mfaStateRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL, authGuard gin.HandlerFunc, h Handler) {
-	router.POST("/api/v1/auth/signup/init", signUpInitRL, h.HandleSignUpInit)
-	router.POST("/api/v1/auth/signup/verify", signUpVerifyRL, h.HandleSignUpVerify)
-	router.POST("/api/v1/auth/signup/create", signUpCreateRL, h.HandleCreateUser)
-	router.GET("/api/v1/auth/signup/username-availability", signUpUsernameAvailabilityRL, h.HandleCheckUsernameAvailability)
+func RegisterRoutes(router gin.IRouter, rl RateLimiters, authGuard gin.HandlerFunc, h Handler) {
+	router.POST("/api/v1/auth/signup/init", rl.SignUpInit, h.HandleSignUpInit)
+	router.POST("/api/v1/auth/signup/verify", rl.SignUpVerify, h.HandleSignUpVerify)
+	router.POST("/api/v1/auth/signup/create", rl.SignUpCreate, h.HandleCreateUser)
+	router.GET("/api/v1/auth/signup/username-availability", rl.SignUpUsernameAvailability, h.HandleCheckUsernameAvailability)
 
-	router.POST("/api/v1/auth/signin/common", signInRL, h.HandleSignIn)
-	router.POST("/api/v1/auth/signin/with-mfa", signInWithMFARL, h.HandleSignInWithMFA)
+	router.POST("/api/v1/auth/signin/common", rl.SignIn, h.HandleSignIn)
+	router.POST("/api/v1/auth/signin/with-mfa", rl.SignInWithMFA, h.HandleSignInWithMFA)
 
-	router.POST("/api/v1/auth/refresh", refreshRL, h.HandleRefresh)
+	router.POST("/api/v1/auth/refresh", rl.Refresh, h.HandleRefresh)
 
-	router.POST("/api/v1/auth/signout/me", signOutMeRL, authGuard, h.HandleSignOut)
-	router.POST("/api/v1/auth/signout/session", signOutSessionRL, authGuard, h.HandleSignOutSession)
-	router.POST("/api/v1/auth/signout/others", signOutOthersRL, authGuard, h.HandleSignOutOthers)
-	router.POST("/api/v1/auth/signout/email", signOutEmailRL, h.HandleSignOutEmail)
+	router.POST("/api/v1/auth/signout/me", rl.SignOutMe, authGuard, h.HandleSignOut)
+	router.POST("/api/v1/auth/signout/session", rl.SignOutSession, authGuard, h.HandleSignOutSession)
+	router.POST("/api/v1/auth/signout/others", rl.SignOutOthers, authGuard, h.HandleSignOutOthers)
+	router.POST("/api/v1/auth/signout/email", rl.SignOutEmail, h.HandleSignOutEmail)
 
-	router.GET("/api/v1/auth/sessions", sessionsRL, authGuard, h.HandleGetSessions)
+	router.GET("/api/v1/auth/sessions", rl.Sessions, authGuard, h.HandleGetSessions)
 
-	router.POST("/api/v1/auth/mfa/init", mfaInitRL, authGuard, h.HandleMFAInit)
-	router.POST("/api/v1/auth/mfa/verify", mfaVerifyRL, authGuard, h.HandleMFAVerify)
-	router.POST("/api/v1/auth/mfa/off", mfaOffRL, authGuard, h.HandleMFAOff)
-	router.POST("/api/v1/auth/mfa/forgot", mfaForgotRL, h.HandleMFAForgot)
-	router.GET("/api/v1/auth/mfa/state", mfaStateRL, authGuard, h.HandleMFAState)
+	router.POST("/api/v1/auth/mfa/init", rl.MFAInit, authGuard, h.HandleMFAInit)
+	router.POST("/api/v1/auth/mfa/verify", rl.MFAVerify, authGuard, h.HandleMFAVerify)
+	router.POST("/api/v1/auth/mfa/off", rl.MFAOff, authGuard, h.HandleMFAOff)
+	router.POST("/api/v1/auth/mfa/forgot", rl.MFAForgot, h.HandleMFAForgot)
+	router.GET("/api/v1/auth/mfa/state", rl.MFAState, authGuard, h.HandleMFAState)
 
-	router.POST("/api/v1/auth/reset-password/init", resetPasswordInitRL, h.HandleResetPasswordInit)
-	router.POST("/api/v1/auth/reset-password/verify", resetPasswordVerifyRL, h.HandleResetPasswordVerify)
-	router.POST("/api/v1/auth/reset-password/complete", resetPasswordCompleteRL, h.HandleResetPasswordComplete)
+	router.POST("/api/v1/auth/reset-password/init", rl.ResetPasswordInit, h.HandleResetPasswordInit)
+	router.POST("/api/v1/auth/reset-password/verify", rl.ResetPasswordVerify, h.HandleResetPasswordVerify)
+	router.POST("/api/v1/auth/reset-password/complete", rl.ResetPasswordComplete, h.HandleResetPasswordComplete)
 
-	router.POST("/api/v1/auth/change-password", changePasswordRL, authGuard, h.HandleChangePassword)
+	router.POST("/api/v1/auth/change-password", rl.ChangePassword, authGuard, h.HandleChangePassword)
 }

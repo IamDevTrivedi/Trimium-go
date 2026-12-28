@@ -14,42 +14,30 @@ const updateMeRateLimitPerMinute = 10
 const createProfilePhotoUploadURLRateLimitPerMinute = 10
 const confirmProfilePhotoRateLimitPerMinute = 10
 
-func NewRateLimiters(store *database.Redis) (meRL, updateMeRL, createProfilePhotoUploadURLRL, confirmProfilePhotoRL gin.HandlerFunc) {
-	meRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  meRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "user:me:" + middleware.GetRequestIP(c)
-		},
-	})
+// RateLimiters holds one rate limiter per route of the module.
+type RateLimiters struct {
+	Me                          gin.HandlerFunc
+	UpdateMe                    gin.HandlerFunc
+	CreateProfilePhotoUploadURL gin.HandlerFunc
+	ConfirmProfilePhoto         gin.HandlerFunc
+}
 
-	updateMeRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  updateMeRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "user:me:update:" + middleware.GetRequestIP(c)
-		},
-	})
+func NewRateLimiters(store *database.Redis) RateLimiters {
+	perIP := func(key string, limit int) gin.HandlerFunc {
+		return middleware.RateLimiter(middleware.RateLimiterConfig{
+			Client: store.Client(),
+			Limit:  limit,
+			Window: 1 * time.Minute,
+			KeyGen: func(c *gin.Context) string {
+				return key + middleware.GetRequestIP(c)
+			},
+		})
+	}
 
-	createProfilePhotoUploadURLRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  createProfilePhotoUploadURLRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "user:profile-photo:upload-url:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	confirmProfilePhotoRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  confirmProfilePhotoRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "user:profile-photo:confirm:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	return meRL, updateMeRL, createProfilePhotoUploadURLRL, confirmProfilePhotoRL
+	return RateLimiters{
+		Me:                          perIP("user:me:", meRateLimitPerMinute),
+		UpdateMe:                    perIP("user:me:update:", updateMeRateLimitPerMinute),
+		CreateProfilePhotoUploadURL: perIP("user:profile-photo:upload-url:", createProfilePhotoUploadURLRateLimitPerMinute),
+		ConfirmProfilePhoto:         perIP("user:profile-photo:confirm:", confirmProfilePhotoRateLimitPerMinute),
+	}
 }

@@ -122,9 +122,9 @@ func requireRedisKeys(t *testing.T, store *database.Redis, want ...string) {
 }
 
 func TestNewRateLimiters(t *testing.T) {
-	meRL, updateMeRL, createProfilePhotoUploadURLRL, confirmProfilePhotoRL := NewRateLimiters(newTestRedis(t))
+	rl := NewRateLimiters(newTestRedis(t))
 
-	if meRL == nil || updateMeRL == nil || createProfilePhotoUploadURLRL == nil || confirmProfilePhotoRL == nil {
+	if rl.Me == nil || rl.UpdateMe == nil || rl.CreateProfilePhotoUploadURL == nil || rl.ConfirmProfilePhoto == nil {
 		t.Fatal("expected NewRateLimiters to return four non-nil rate limiters")
 	}
 }
@@ -133,8 +133,8 @@ func TestRateLimiter_EnforceLimit(t *testing.T) {
 	for _, tt := range rateLimiterCases() {
 		t.Run(tt.name, func(t *testing.T) {
 			store := newTestRedis(t)
-			meRL, updateMeRL, createProfilePhotoUploadURLRL, confirmProfilePhotoRL := NewRateLimiters(store)
-			router := newLimitedRouter(tt.pick(meRL, updateMeRL, createProfilePhotoUploadURLRL, confirmProfilePhotoRL))
+			rl := NewRateLimiters(store)
+			router := newLimitedRouter(tt.pick(rl.Me, rl.UpdateMe, rl.CreateProfilePhotoUploadURL, rl.ConfirmProfilePhoto))
 
 			for i := 1; i <= tt.limit+1; i++ {
 				w := serveLimitedRequest(t, router, http.MethodGet, "/test")
@@ -160,8 +160,8 @@ func TestRateLimiter_Keys(t *testing.T) {
 	for _, tt := range rateLimiterCases() {
 		t.Run(tt.name, func(t *testing.T) {
 			store := newTestRedis(t)
-			meRL, updateMeRL, createProfilePhotoUploadURLRL, confirmProfilePhotoRL := NewRateLimiters(store)
-			router := newLimitedRouter(tt.pick(meRL, updateMeRL, createProfilePhotoUploadURLRL, confirmProfilePhotoRL))
+			rl := NewRateLimiters(store)
+			router := newLimitedRouter(tt.pick(rl.Me, rl.UpdateMe, rl.CreateProfilePhotoUploadURL, rl.ConfirmProfilePhoto))
 
 			w := serveLimitedRequest(t, router, http.MethodGet, "/test")
 

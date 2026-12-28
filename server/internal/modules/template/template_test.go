@@ -65,14 +65,14 @@ func TestNewHandler(t *testing.T) {
 func TestNewRateLimiter(t *testing.T) {
 	store := newTestRedis(t)
 
-	indexRL := NewRateLimiter(store)
-	if indexRL == nil {
+	rl := NewRateLimiters(store)
+	if rl.Index == nil {
 		t.Fatal("expected NewRateLimiter to return a non-nil rate limiter")
 	}
 
 	router := gin.New()
 	router.Use(middleware.RequestIP())
-	router.GET("/test", indexRL, func(c *gin.Context) {
+	router.GET("/test", rl.Index, func(c *gin.Context) {
 		c.Status(http.StatusNoContent)
 	})
 
@@ -100,7 +100,7 @@ func TestNewRateLimiter(t *testing.T) {
 func TestRegisterRoutes(t *testing.T) {
 	router := gin.New()
 
-	RegisterRoutes(router, nil, nil)
+	RegisterRoutes(router, RateLimiters{}, nil)
 
 	if got := len(router.Routes()); got != 0 {
 		t.Errorf("expected 0 routes, got %d: %+v", got, router.Routes())
