@@ -15,6 +15,7 @@
 │   │   ├── mfa
 │   │   │   ├── Forgot MFA.bru
 │   │   │   ├── Init MFA.bru
+│   │   │   ├── MFA State.bru
 │   │   │   ├── Off MFA.bru
 │   │   │   ├── Verify MFA.bru
 │   │   │   └── folder.bru
@@ -300,13 +301,14 @@
 │           └── integration_test.go
 ├── skills-lock.json
 └── terraform
-    ├── .terraform.lock.hcl
-    ├── iam.tf
-    ├── main.tf
-    ├── outputs.tf
-    ├── providers.tf
-    ├── terraform.tfvars.example
-    ├── variables.tf
-    └── versions.tf
+    └── server
+        ├── .terraform.lock.hcl
+        ├── iam.tf
+        ├── main.tf
+        ├── outputs.tf
+        ├── providers.tf
+        ├── terraform.tfvars.example
+        ├── variables.tf
+        └── versions.tf
 
-52 directories, 258 files
+53 directories, 259 files
