@@ -16,9 +16,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <main className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-background px-6 py-10 text-foreground">
-      <div
-        aria-hidden="true"
-      />
+      <div aria-hidden="true" />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute top-1/2 left-1/2 h-64 w-md -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/5 blur-3xl"
@@ -83,9 +81,7 @@ export default function NotFound() {
 
         <div className="flex w-full max-w-xs flex-col items-center gap-3">
           <Separator />
-          <p className="font-mono text-xs text-muted-foreground">
-            Trimium
-          </p>
+          <p className="font-mono text-xs text-muted-foreground">Trimium</p>
         </div>
       </div>
     </main>
