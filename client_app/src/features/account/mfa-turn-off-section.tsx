@@ -160,7 +160,7 @@ export function MfaTurnOffSection({ deviceName }: { deviceName?: string }) {
       <div className="flex flex-col gap-5">
         <ItemGroup className="gap-5">
           {deviceName ? (
-            <Item role="listitem">
+            <Item>
               <ItemMedia variant="icon">
                 <SmartphoneIcon aria-hidden="true" />
               </ItemMedia>
@@ -174,7 +174,7 @@ export function MfaTurnOffSection({ deviceName }: { deviceName?: string }) {
               </ItemContent>
             </Item>
           ) : null}
-          <Item role="listitem">
+          <Item>
             <ItemMedia variant="icon">
               <KeyRoundIcon aria-hidden="true" />
             </ItemMedia>

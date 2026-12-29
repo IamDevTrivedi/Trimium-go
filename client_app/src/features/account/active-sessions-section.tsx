@@ -149,7 +149,7 @@ export function ActiveSessionsSection({
       <CardContent className="flex flex-col gap-5">
         <ItemGroup className="gap-6">
           {sessions.map((session) => (
-            <Item key={session.id} role="listitem">
+            <Item key={session.id}>
               <ItemMedia variant="icon">
                 <MonitorSmartphoneIcon aria-hidden="true" />
               </ItemMedia>

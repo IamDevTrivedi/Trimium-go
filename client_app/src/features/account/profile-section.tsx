@@ -281,7 +281,7 @@ export function ProfileSection({ profile }: { profile: Profile }) {
       <CardContent className="flex flex-col gap-5">
         <div className="flex flex-col gap-3">
           <ItemGroup>
-            <Item role="listitem">
+            <Item>
               <ItemMedia>
                 <Avatar className="size-14">
                   <AvatarImage

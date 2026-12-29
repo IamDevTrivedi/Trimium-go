@@ -73,7 +73,7 @@ export function PreviousSessionsSection({ sessions }: { sessions: Session[] }) {
         ) : (
           <ItemGroup className="gap-6">
             {sessions.map((session) => (
-              <Item key={session.id} role="listitem">
+              <Item key={session.id}>
                 <ItemMedia variant="icon">
                   <HistoryIcon aria-hidden="true" />
                 </ItemMedia>
