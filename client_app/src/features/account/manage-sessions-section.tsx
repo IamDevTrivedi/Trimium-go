@@ -113,8 +113,7 @@ export function ManageSessionsSection() {
       <Separator />
       <CardContent className="flex flex-col gap-5">
         <ItemGroup>
-          {/* biome-ignore lint/a11y/useSemanticElements: ItemGroup renders a div[role=list], so li would be invalid HTML nesting */}
-          <div role="listitem">
+          <div>
             <Item render={<Link href={MANAGE_SESSIONS_ROUTE} />}>
               <ItemMedia variant="icon">
                 <MonitorSmartphoneIcon aria-hidden="true" />
@@ -141,7 +140,7 @@ export function ManageSessionsSection() {
               </ItemActions>
             </Item>
           </div>
-          <Item role="listitem">
+          <Item>
             <ItemMedia variant="icon">
               <LogOutIcon aria-hidden="true" />
             </ItemMedia>
@@ -166,7 +165,7 @@ export function ManageSessionsSection() {
               </Button>
             </ItemActions>
           </Item>
-          <Item role="listitem">
+          <Item>
             <ItemMedia variant="icon">
               <LogOutIcon aria-hidden="true" />
             </ItemMedia>

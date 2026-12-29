@@ -45,8 +45,7 @@ export function ManageMfaSection() {
       <Separator />
       <CardContent className="flex flex-col gap-5">
         <ItemGroup>
-          {/* biome-ignore lint/a11y/useSemanticElements: ItemGroup renders a div[role=list], so li would be invalid HTML nesting */}
-          <div role="listitem">
+          <div>
             <Item render={<Link href={MANAGE_MFA_ROUTE} />}>
               <ItemMedia variant="icon">
                 <ShieldCheckIcon aria-hidden="true" />

@@ -1,3 +1,6 @@
+"use client";
+
+import * as React from "react";
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 import { cn } from "cn";
 
@@ -14,6 +17,19 @@ function Slider({
     : Array.isArray(defaultValue)
       ? defaultValue
       : [min, max];
+
+  // Thumbs are positional: their identity must stay stable while their values
+  // change during a drag, so they are keyed by generated per-slot ids instead
+  // of values or array indices.
+  const baseThumbId = React.useId();
+  const thumbIds = React.useMemo(
+    () =>
+      Array.from(
+        { length: _values.length },
+        (_, position) => `${baseThumbId}-${position}`,
+      ),
+    [baseThumbId, _values.length],
+  );
 
   return (
     <SliderPrimitive.Root
@@ -36,10 +52,10 @@ function Slider({
             className="bg-primary select-none data-horizontal:h-full data-vertical:w-full"
           />
         </SliderPrimitive.Track>
-        {Array.from({ length: _values.length }, (_, index) => (
+        {thumbIds.map((thumbId) => (
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"
-            key={index}
+            key={thumbId}
             className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50"
           />
         ))}
