@@ -235,20 +235,22 @@
 │       │   │   ├── route.go
 │       │   │   ├── service.go
 │       │   │   └── template_test.go
-│       │   └── user
-│       │       ├── constant.go
-│       │       ├── handler.go
-│       │       ├── handler_test.go
-│       │       ├── integration_test.go
-│       │       ├── module.go
-│       │       ├── ratelimiter.go
-│       │       ├── ratelimiter_test.go
-│       │       ├── repository.go
-│       │       ├── repository_test.go
-│       │       ├── route.go
-│       │       ├── route_test.go
-│       │       ├── service.go
-│       │       └── service_test.go
+│       │   ├── user
+│       │   │   ├── constant.go
+│       │   │   ├── handler.go
+│       │   │   ├── handler_test.go
+│       │   │   ├── integration_test.go
+│       │   │   ├── module.go
+│       │   │   ├── ratelimiter.go
+│       │   │   ├── ratelimiter_test.go
+│       │   │   ├── repository.go
+│       │   │   ├── repository_test.go
+│       │   │   ├── route.go
+│       │   │   ├── route_test.go
+│       │   │   ├── service.go
+│       │   │   └── service_test.go
+│       │   └── workspace
+│       │       └── constant.go
 │       ├── pagination
 │       │   ├── pagination.go
 │       │   ├── pagination_fuzz_test.go
@@ -274,6 +276,7 @@
 │       ├── validation
 │       │   ├── email.go
 │       │   ├── email_test.go
+│       │   ├── enum.go
 │       │   ├── fuzz_test.go
 │       │   ├── limit.go
 │       │   ├── limit_test.go
@@ -294,7 +297,8 @@
 │       │   ├── username_test.go
 │       │   ├── validation_bench_test.go
 │       │   ├── wholenumber.go
-│       │   └── wholenumber_test.go
+│       │   ├── wholenumber_test.go
+│       │   └── workspace.go
 │       └── workers
 │           ├── email.go
 │           ├── email_test.go
@@ -311,4 +315,4 @@
         ├── variables.tf
         └── versions.tf
 
-53 directories, 259 files
+54 directories, 262 files

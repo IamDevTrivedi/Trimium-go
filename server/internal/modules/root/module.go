@@ -11,7 +11,7 @@ func Register(router gin.IRouter, redis *database.Redis, mongo *database.Mongo, 
 	repo := NewRepository(redis, mongo, s3)
 	svc := NewService(repo, queue)
 	h := NewHandler(svc)
-	indexRL := NewRateLimiters(redis)
+	rl := NewRateLimiters(redis)
 
-	RegisterRoutes(router, indexRL, h)
+	RegisterRoutes(router, rl, h)
 }

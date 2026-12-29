@@ -16,42 +16,30 @@ const (
 	s3RatePerMinute    = 20
 )
 
-func NewRateLimiters(store *database.Redis) (indexRL, redisRL, mongoRL, s3RL gin.HandlerFunc) {
-	indexRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  indexRatePerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "health:index:" + middleware.GetRequestIP(c)
-		},
-	})
+// RateLimiters holds one rate limiter per route of the module.
+type RateLimiters struct {
+	Index gin.HandlerFunc
+	Redis gin.HandlerFunc
+	Mongo gin.HandlerFunc
+	S3    gin.HandlerFunc
+}
 
-	redisRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  redisRatePerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "health:redis:" + middleware.GetRequestIP(c)
-		},
-	})
+func NewRateLimiters(store *database.Redis) RateLimiters {
+	perIP := func(key string, limit int) gin.HandlerFunc {
+		return middleware.RateLimiter(middleware.RateLimiterConfig{
+			Client: store.Client(),
+			Limit:  limit,
+			Window: 1 * time.Minute,
+			KeyGen: func(c *gin.Context) string {
+				return key + middleware.GetRequestIP(c)
+			},
+		})
+	}
 
-	mongoRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  mongoRatePerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "health:mongo:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	s3RL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  s3RatePerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "health:s3:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	return indexRL, redisRL, mongoRL, s3RL
+	return RateLimiters{
+		Index: perIP("health:index:", indexRatePerMinute),
+		Redis: perIP("health:redis:", redisRatePerMinute),
+		Mongo: perIP("health:mongo:", mongoRatePerMinute),
+		S3:    perIP("health:s3:", s3RatePerMinute),
+	}
 }

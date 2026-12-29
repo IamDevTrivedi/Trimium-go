@@ -76,35 +76,30 @@ type authRateLimiters struct {
 }
 
 func collectRateLimiters(store *database.Redis) authRateLimiters {
-	signUpInit, signUpVerify, signUpCreate, signUpUsernameAvailability,
-		signIn, signInWithMFA, refresh,
-		signOutMe, signOutSession, signOutEmail, signOutOthers,
-		sessions, changePassword,
-		mfaInit, mfaVerify, mfaOff, mfaForgot, mfaState,
-		resetPasswordInit, resetPasswordVerify, resetPasswordComplete := NewRateLimiters(store)
+	rl := NewRateLimiters(store)
 
 	return authRateLimiters{
-		signUpInit:                 signUpInit,
-		signUpVerify:               signUpVerify,
-		signUpCreate:               signUpCreate,
-		signUpUsernameAvailability: signUpUsernameAvailability,
-		signIn:                     signIn,
-		signInWithMFA:              signInWithMFA,
-		refresh:                    refresh,
-		signOutMe:                  signOutMe,
-		signOutSession:             signOutSession,
-		signOutEmail:               signOutEmail,
-		signOutOthers:              signOutOthers,
-		sessions:                   sessions,
-		changePassword:             changePassword,
-		mfaInit:                    mfaInit,
-		mfaVerify:                  mfaVerify,
-		mfaOff:                     mfaOff,
-		mfaForgot:                  mfaForgot,
-		mfaState:                   mfaState,
-		resetPasswordInit:          resetPasswordInit,
-		resetPasswordVerify:        resetPasswordVerify,
-		resetPasswordComplete:      resetPasswordComplete,
+		signUpInit:                 rl.SignUpInit,
+		signUpVerify:               rl.SignUpVerify,
+		signUpCreate:               rl.SignUpCreate,
+		signUpUsernameAvailability: rl.SignUpUsernameAvailability,
+		signIn:                     rl.SignIn,
+		signInWithMFA:              rl.SignInWithMFA,
+		refresh:                    rl.Refresh,
+		signOutMe:                  rl.SignOutMe,
+		signOutSession:             rl.SignOutSession,
+		signOutEmail:               rl.SignOutEmail,
+		signOutOthers:              rl.SignOutOthers,
+		sessions:                   rl.Sessions,
+		changePassword:             rl.ChangePassword,
+		mfaInit:                    rl.MFAInit,
+		mfaVerify:                  rl.MFAVerify,
+		mfaOff:                     rl.MFAOff,
+		mfaForgot:                  rl.MFAForgot,
+		mfaState:                   rl.MFAState,
+		resetPasswordInit:          rl.ResetPasswordInit,
+		resetPasswordVerify:        rl.ResetPasswordVerify,
+		resetPasswordComplete:      rl.ResetPasswordComplete,
 	}
 }
 

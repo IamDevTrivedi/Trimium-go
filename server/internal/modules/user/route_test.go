@@ -78,10 +78,12 @@ func TestRegisterRoutes_WiresMiddlewareAndHandlers(t *testing.T) {
 			router := gin.New()
 			RegisterRoutes(
 				router,
-				rec.step("me limiter"),
-				rec.step("update me limiter"),
-				rec.step("create profile photo upload url limiter"),
-				rec.step("confirm profile photo limiter"),
+				RateLimiters{
+					Me:                          rec.step("me limiter"),
+					UpdateMe:                    rec.step("update me limiter"),
+					CreateProfilePhotoUploadURL: rec.step("create profile photo upload url limiter"),
+					ConfirmProfilePhoto:         rec.step("confirm profile photo limiter"),
+				},
 				rec.step("auth guard"),
 				rec,
 			)
@@ -101,7 +103,7 @@ func TestRegisterRoutes_WiresMiddlewareAndHandlers(t *testing.T) {
 
 func TestRegisterRoutes_RegistersExpectedRoutes(t *testing.T) {
 	router := gin.New()
-	RegisterRoutes(router, noopMiddleware, noopMiddleware, noopMiddleware, noopMiddleware, noopMiddleware, &callRecorder{})
+	RegisterRoutes(router, RateLimiters{Me: noopMiddleware, UpdateMe: noopMiddleware, CreateProfilePhotoUploadURL: noopMiddleware, ConfirmProfilePhoto: noopMiddleware}, noopMiddleware, &callRecorder{})
 
 	routes := router.Routes()
 	got := make([]string, 0, len(routes))

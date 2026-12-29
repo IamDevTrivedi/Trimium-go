@@ -39,195 +39,64 @@ const (
 	resetPasswordCompleteRateLimitPerMinute = 5
 )
 
-func NewRateLimiters(store *database.Redis) (signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, signOutMeRL, signOutSessionRL, signOutEmailRL, signOutOthersRL, sessionsRL, changePasswordRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, mfaStateRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL gin.HandlerFunc) {
-	signUpInitRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  signUpInitRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:signup:init:" + middleware.GetRequestIP(c)
-		},
-	})
+// RateLimiters holds one rate limiter per route of the module.
+type RateLimiters struct {
+	SignUpInit                 gin.HandlerFunc
+	SignUpVerify               gin.HandlerFunc
+	SignUpCreate               gin.HandlerFunc
+	SignUpUsernameAvailability gin.HandlerFunc
+	SignIn                     gin.HandlerFunc
+	SignInWithMFA              gin.HandlerFunc
+	Refresh                    gin.HandlerFunc
+	SignOutMe                  gin.HandlerFunc
+	SignOutSession             gin.HandlerFunc
+	SignOutEmail               gin.HandlerFunc
+	SignOutOthers              gin.HandlerFunc
+	Sessions                   gin.HandlerFunc
+	ChangePassword             gin.HandlerFunc
+	MFAInit                    gin.HandlerFunc
+	MFAVerify                  gin.HandlerFunc
+	MFAOff                     gin.HandlerFunc
+	MFAForgot                  gin.HandlerFunc
+	MFAState                   gin.HandlerFunc
+	ResetPasswordInit          gin.HandlerFunc
+	ResetPasswordVerify        gin.HandlerFunc
+	ResetPasswordComplete      gin.HandlerFunc
+}
 
-	signUpVerifyRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  signUpVerifyRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:signup:verify:" + middleware.GetRequestIP(c)
-		},
-	})
+func NewRateLimiters(store *database.Redis) RateLimiters {
+	perIP := func(key string, limit int) gin.HandlerFunc {
+		return middleware.RateLimiter(middleware.RateLimiterConfig{
+			Client: store.Client(),
+			Limit:  limit,
+			Window: 1 * time.Minute,
+			KeyGen: func(c *gin.Context) string {
+				return key + middleware.GetRequestIP(c)
+			},
+		})
+	}
 
-	signUpCreateRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  signUpCreateRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:signup:create:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	signUpUsernameAvailabilityRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  signUpUsernameAvailabilityRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:signup:username-availability:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	signInRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  signInRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:signin:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	signInWithMFARL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  signInWithMFARateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:signin:with-mfa:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	refreshRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  refreshRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:refresh:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	signOutMeRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  signOutMeRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:signout:me:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	signOutSessionRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  signOutSessionRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:signout:session:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	signOutEmailRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  signOutEmailRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:signout:email:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	signOutOthersRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  signOutOthersRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:signout:others:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	sessionsRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  sessionsRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:sessions:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	changePasswordRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  changePasswordRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:change-password:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	mfaInitRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  mfaInitRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:mfa:init:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	mfaVerifyRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  mfaVerifyRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:mfa:verify:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	mfaOffRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  mfaOffRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:mfa:off:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	mfaForgotRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  mfaForgotRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:mfa:forgot:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	mfaStateRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  mfaStateRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:mfa:state:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	resetPasswordInitRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  resetPasswordInitRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:reset-password:init:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	resetPasswordVerifyRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  resetPasswordVerifyRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:reset-password:verify:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	resetPasswordCompleteRL = middleware.RateLimiter(middleware.RateLimiterConfig{
-		Client: store.Client(),
-		Limit:  resetPasswordCompleteRateLimitPerMinute,
-		Window: 1 * time.Minute,
-		KeyGen: func(c *gin.Context) string {
-			return "auth:reset-password:complete:" + middleware.GetRequestIP(c)
-		},
-	})
-
-	return signUpInitRL, signUpVerifyRL, signUpCreateRL, signUpUsernameAvailabilityRL, signInRL, signInWithMFARL, refreshRL, signOutMeRL, signOutSessionRL, signOutEmailRL, signOutOthersRL, sessionsRL, changePasswordRL, mfaInitRL, mfaVerifyRL, mfaOffRL, mfaForgotRL, mfaStateRL, resetPasswordInitRL, resetPasswordVerifyRL, resetPasswordCompleteRL
+	return RateLimiters{
+		SignUpInit:                 perIP("auth:signup:init:", signUpInitRateLimitPerMinute),
+		SignUpVerify:               perIP("auth:signup:verify:", signUpVerifyRateLimitPerMinute),
+		SignUpCreate:               perIP("auth:signup:create:", signUpCreateRateLimitPerMinute),
+		SignUpUsernameAvailability: perIP("auth:signup:username-availability:", signUpUsernameAvailabilityRateLimitPerMinute),
+		SignIn:                     perIP("auth:signin:", signInRateLimitPerMinute),
+		SignInWithMFA:              perIP("auth:signin:with-mfa:", signInWithMFARateLimitPerMinute),
+		Refresh:                    perIP("auth:refresh:", refreshRateLimitPerMinute),
+		SignOutMe:                  perIP("auth:signout:me:", signOutMeRateLimitPerMinute),
+		SignOutSession:             perIP("auth:signout:session:", signOutSessionRateLimitPerMinute),
+		SignOutEmail:               perIP("auth:signout:email:", signOutEmailRateLimitPerMinute),
+		SignOutOthers:              perIP("auth:signout:others:", signOutOthersRateLimitPerMinute),
+		Sessions:                   perIP("auth:sessions:", sessionsRateLimitPerMinute),
+		ChangePassword:             perIP("auth:change-password:", changePasswordRateLimitPerMinute),
+		MFAInit:                    perIP("auth:mfa:init:", mfaInitRateLimitPerMinute),
+		MFAVerify:                  perIP("auth:mfa:verify:", mfaVerifyRateLimitPerMinute),
+		MFAOff:                     perIP("auth:mfa:off:", mfaOffRateLimitPerMinute),
+		MFAForgot:                  perIP("auth:mfa:forgot:", mfaForgotRateLimitPerMinute),
+		MFAState:                   perIP("auth:mfa:state:", mfaStateRateLimitPerMinute),
+		ResetPasswordInit:          perIP("auth:reset-password:init:", resetPasswordInitRateLimitPerMinute),
+		ResetPasswordVerify:        perIP("auth:reset-password:verify:", resetPasswordVerifyRateLimitPerMinute),
+		ResetPasswordComplete:      perIP("auth:reset-password:complete:", resetPasswordCompleteRateLimitPerMinute),
+	}
 }
