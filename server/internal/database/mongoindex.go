@@ -23,6 +23,11 @@ var mongoIndexes = []mongoIndex{
 	{collection: SessionsCollection, keys: bson.D{{Key: "user_id", Value: 1}, {Key: "revoked_at", Value: 1}}},
 	{collection: RefreshTokensCollection, keys: bson.D{{Key: "token_hash", Value: 1}}, unique: true},
 	{collection: UploadsCollection, keys: bson.D{{Key: "user_id", Value: 1}, {Key: "status", Value: 1}}},
+	{collection: WorkspaceMembersCollection, keys: bson.D{{Key: "workspace_id", Value: 1}, {Key: "user_id", Value: 1}}, unique: true},
+	{collection: WorkspaceMembersCollection, keys: bson.D{{Key: "user_id", Value: 1}}},
+	{collection: WorkspaceInvitationsCollection, keys: bson.D{{Key: "workspace_id", Value: 1}, {Key: "email", Value: 1}}, unique: true},
+	{collection: WorkspaceInvitationsCollection, keys: bson.D{{Key: "email", Value: 1}, {Key: "status", Value: 1}}},
+	{collection: WorkspaceEventsCollection, keys: bson.D{{Key: "workspace_id", Value: 1}, {Key: "created_at", Value: 1}}},
 }
 
 func ensureIndexes(ctx context.Context, db *mongo.Database) error {

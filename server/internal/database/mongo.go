@@ -8,7 +8,9 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+	"go.mongodb.org/mongo-driver/v2/mongo/readconcern"
 	"go.mongodb.org/mongo-driver/v2/mongo/readpref"
+	"go.mongodb.org/mongo-driver/v2/mongo/writeconcern"
 )
 
 type MongoOptions struct {
@@ -93,6 +95,23 @@ func (m *Mongo) Collection(name string) *mongo.Collection {
 
 func (m *Mongo) Ping(ctx context.Context) error {
 	return m.client.Ping(ctx, readpref.Primary())
+}
+
+// InTransaction runs fn inside a MongoDB transaction, which needs a replica set, and runs fn again when MongoDB asks for a retry, so fn must be safe to repeat. The context fn receives carries the transaction to every call made with it.
+func (m *Mongo) InTransaction(ctx context.Context, fn func(ctx context.Context) error) error {
+	return m.client.UseSession(ctx, func(sessCtx context.Context) error {
+		sess := mongo.SessionFromContext(sessCtx)
+
+		_, err := sess.WithTransaction(
+			sessCtx,
+			func(txCtx context.Context) (any, error) {
+				return nil, fn(txCtx)
+			},
+			options.Transaction().SetReadConcern(readconcern.Snapshot()).SetWriteConcern(writeconcern.Majority()),
+		)
+
+		return err
+	})
 }
 
 func (m *Mongo) Close(ctx context.Context) error {

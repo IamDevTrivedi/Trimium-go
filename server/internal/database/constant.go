@@ -2,11 +2,15 @@ package database
 
 // MongoDB
 const (
-	UsersCollection         = "users"
-	MFACollection           = "mfa"
-	SessionsCollection      = "sessions"
-	RefreshTokensCollection = "refresh_tokens"
-	UploadsCollection       = "uploads"
+	UsersCollection                = "users"
+	MFACollection                  = "mfa"
+	SessionsCollection             = "sessions"
+	RefreshTokensCollection        = "refresh_tokens"
+	UploadsCollection              = "uploads"
+	WorkspacesCollection           = "workspaces"
+	WorkspaceMembersCollection     = "workspaceMembers"
+	WorkspaceInvitationsCollection = "workspaceInvitations"
+	WorkspaceEventsCollection      = "workspaceEvents"
 )
 
 // S3 prefixes
