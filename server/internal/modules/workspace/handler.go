@@ -44,8 +44,12 @@ func (h *handler) HandleCreateWorkspace(c *gin.Context) {
 		return
 	}
 
-	if msg := validateWorkspaceText(req.Name, req.Description); msg != "" {
-		response.Error(c, http.StatusBadRequest, msg)
+	if !validation.IsValidWorkspaceName(req.Name) {
+		response.Error(c, http.StatusBadRequest, validation.WorkspaceNameValidationMessage())
+		return
+	}
+	if !validation.IsValidWorkspaceDescription(req.Description) {
+		response.Error(c, http.StatusBadRequest, validation.WorkspaceDescriptionValidationMessage())
 		return
 	}
 
@@ -68,8 +72,16 @@ func (h *handler) HandleUpdateWorkspace(c *gin.Context) {
 		return
 	}
 
-	if msg := validateUpdateWorkspace(req); msg != "" {
-		response.Error(c, http.StatusBadRequest, msg)
+	if !validation.IsValidWorkspaceID(req.WorkspaceID) {
+		response.Error(c, http.StatusBadRequest, validation.WorkspaceIDValidationMessage())
+		return
+	}
+	if !validation.IsValidWorkspaceName(req.Name) {
+		response.Error(c, http.StatusBadRequest, validation.WorkspaceNameValidationMessage())
+		return
+	}
+	if !validation.IsValidWorkspaceDescription(req.Description) {
+		response.Error(c, http.StatusBadRequest, validation.WorkspaceDescriptionValidationMessage())
 		return
 	}
 
@@ -112,25 +124,4 @@ func (h *handler) HandleGetWorkspaces(c *gin.Context) {
 	}
 
 	response.Success(c, "Workspaces fetched successfully", data)
-}
-
-// validateUpdateWorkspace returns the message of the first broken rule, or an empty string when the request is valid.
-func validateUpdateWorkspace(req updateWorkspaceRequest) string {
-	if !validation.IsValidWorkspaceID(req.WorkspaceID) {
-		return validation.WorkspaceIDValidationMessage()
-	}
-
-	return validateWorkspaceText(req.Name, req.Description)
-}
-
-// validateWorkspaceText returns the message of the first broken rule of a workspace name and description, or an empty string when both follow their rules.
-func validateWorkspaceText(name, description string) string {
-	if !validation.IsValidWorkspaceName(name) {
-		return validation.WorkspaceNameValidationMessage()
-	}
-	if !validation.IsValidWorkspaceDescription(description) {
-		return validation.WorkspaceDescriptionValidationMessage()
-	}
-
-	return ""
 }
