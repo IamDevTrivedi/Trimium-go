@@ -5,6 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";
+import { splitCodeLines } from "@/components/ui/code-block-lines";
 import { CheckIcon, CopyIcon } from "lucide-react";
 
 const codeBlockVariants = cva(
@@ -128,20 +129,6 @@ function CodeBlockCopyButton({
       </span>
     </>
   );
-}
-
-// Derives stable keys from the character range each rendered line occupies in
-// the source text, so repeated lines still get unique keys.
-function splitCodeLines(code: string) {
-  let offset = 0;
-  return code
-    .replace(/\n$/, "")
-    .split("\n")
-    .map((line) => {
-      const lineKey = `${offset}:${line}`;
-      offset += line.length + 1;
-      return { lineKey, line };
-    });
 }
 
 function CodeBlockContent({

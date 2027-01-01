@@ -10,7 +10,15 @@
     "lint:check": "biome lint --error-on-warnings",
     "format": "biome format --write",
     "format:check": "biome format",
-    "check": "bun run build && bun run lint:check && bun run format:check"
+    "check": "bun run build && bun run lint:check && bun run format:check",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:unit": "vitest run --project unit",
+    "test:fuzz": "vitest run --project fuzz",
+    "test:integration": "vitest run --project integration",
+    "test:coverage": "vitest run --project unit --coverage.enabled",
+    "test:bench": "vitest bench --run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
@@ -40,13 +48,23 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.2",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^4",
+    "@vitest/coverage-v8": "^4",
     "babel-plugin-react-compiler": "1.0.0",
+    "fast-check": "^3",
+    "jsdom": "^31.3.0",
+    "msw": "^2",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4"
   },
   "packageManager": "bun@1.5.0",
   "ignoreScripts": [
