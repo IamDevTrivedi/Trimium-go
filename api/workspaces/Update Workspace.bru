@@ -102,7 +102,7 @@ docs {
     }
     ```
   - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), or a field breaks its rule (`Invalid workspace id`, `Workspace name must be 1-50 characters`, `Workspace description must be 1-500 characters`).
-  - **401 Unauthorized:** No or bad access token, or the session is revoked (`Access token is missing`, `Access token is invalid or expired`), or the account behind the token no longer exists (`User not found`).
+  - **401 Unauthorized:** No or bad access token, or the session is revoked (`Access token is missing`, `Access token is invalid or expired`).
   - **403 Forbidden:** The signed-in user is a member of the workspace without the `admin` role (`Only workspace admins can update the workspace`).
   - **404 Not Found:** The workspace does not exist or the signed-in user is not a member (`Workspace not found`).
   - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
