@@ -1,0 +1,333 @@
+name: Client CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: client_app
+
+jobs:
+  quality:
+    name: Quality (lint, format)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NEXT_PUBLIC_FRONTEND_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_FRONTEND_LANDER_URL: http://localhost:3001
+      NEXT_PUBLIC_BACKEND_API_URL: http://localhost:8080
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Lint
+        run: bun run lint:check
+
+      - name: Check formatting
+        run: bun run format:check
+
+  build:
+    name: Build (Next.js production bundle)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NEXT_PUBLIC_FRONTEND_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_FRONTEND_LANDER_URL: http://localhost:3001
+      NEXT_PUBLIC_BACKEND_API_URL: http://localhost:8080
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build production bundle
+        run: bun run build
+
+  test-unit:
+    name: Test (unit)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_PUBLIC_FRONTEND_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_FRONTEND_LANDER_URL: http://localhost:3001
+      NEXT_PUBLIC_BACKEND_API_URL: http://localhost:8080
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run unit tests
+        run: bun run test:unit
+
+  test-coverage:
+    name: Test (coverage)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_PUBLIC_FRONTEND_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_FRONTEND_LANDER_URL: http://localhost:3001
+      NEXT_PUBLIC_BACKEND_API_URL: http://localhost:8080
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run coverage tests
+        run: bun run test:coverage
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: client_app/coverage/
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  security:
+    name: Security (osv-scanner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Scan for vulnerabilities
+        uses: google/osv-scanner/actions/scanner@v2
+        with:
+          scan-args: --lockfile=client_app/bun.lock
+
+  test-integration:
+    name: Test (integration)
+    needs: [build, test-unit]
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_FRONTEND_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_FRONTEND_LANDER_URL: http://localhost:3001
+      NEXT_PUBLIC_BACKEND_API_URL: http://localhost:8080
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run integration tests
+        run: bun run test:integration
+
+  test-e2e:
+    name: Test (e2e)
+    needs: [build, test-unit]
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_FRONTEND_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_FRONTEND_LANDER_URL: http://localhost:3001
+      NEXT_PUBLIC_BACKEND_API_URL: http://localhost:3000
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps chromium
+
+      - name: Build production bundle
+        env:
+          NEXT_PUBLIC_FRONTEND_APP_URL: http://localhost:3000
+          NEXT_PUBLIC_FRONTEND_LANDER_URL: http://localhost:3001
+          NEXT_PUBLIC_BACKEND_API_URL: http://localhost:3000
+        run: bun run build
+
+      - name: Run end-to-end journeys
+        run: bun run test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: client_app/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
+      - name: Upload Playwright test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-test-results
+          path: client_app/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
+  test-fuzz:
+    name: Test (fuzz)
+    needs: [build, test-unit]
+    if: >-
+      !cancelled() && (
+        github.event_name == 'schedule' ||
+        (needs.build.result == 'success' && needs.test-unit.result == 'success')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_FRONTEND_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_FRONTEND_LANDER_URL: http://localhost:3001
+      NEXT_PUBLIC_BACKEND_API_URL: http://localhost:8080
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run full fuzz suite
+        run: bun run test:fuzz
+
+  test-bench:
+    name: Test (benchmark)
+    needs: [build, test-unit]
+    if: >-
+      !cancelled() && (
+        github.event_name == 'schedule' ||
+        (needs.build.result == 'success' && needs.test-unit.result == 'success')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_FRONTEND_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_FRONTEND_LANDER_URL: http://localhost:3001
+      NEXT_PUBLIC_BACKEND_API_URL: http://localhost:8080
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run benchmarks
+        shell: bash
+        run: bun run test:bench | tee bench.txt
+
+      - name: Publish benchmark summary
+        run: |
+          {
+            echo "## Benchmarks"
+            echo '```text'
+            cat bench.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@v7
+        with:
+          name: bench-report
+          path: client_app/bench.txt
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
+  ci:
+    name: CI
+    if: always()
+    needs:
+      - quality
+      - build
+      - test-unit
+      - test-coverage
+      - security
+      - test-integration
+      - test-e2e
+      - test-fuzz
+      - test-bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Show job results
+        run: echo '${{ toJSON(needs) }}'
+
+      - name: Fail if any required job failed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
