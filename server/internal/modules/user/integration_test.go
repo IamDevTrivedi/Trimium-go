@@ -194,7 +194,7 @@ func TestRegister_HTTPStack_Integration(t *testing.T) {
 		AccessTokenSecret: intgUserAccessSecret,
 		Client:            redisStore.Client(),
 	})
-	Register(router, authGuard, redisStore, mongoStore, s3Store)
+	Register(router, authGuard, redisStore, mongoStore, s3Store, nil)
 
 	doReq := func(method, bearer, body string) *httptest.ResponseRecorder {
 		var req *http.Request

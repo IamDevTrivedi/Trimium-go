@@ -194,8 +194,8 @@ func run() error {
 	root.Register(router, redisStore, mongoStore, s3Store, taskQueue)
 	health.Register(router, redisStore, mongoStore, s3Store, taskQueue)
 	auth.Register(router, authGuard, cfg.FrontendAppURL, cfg.AccessTokenSecret, cfg.MFAEncryptionKey, cfg.EmailSignOutSecret, cfg.AppEnv == "production", redisStore, mongoStore, s3Store, taskQueue)
-	user.Register(router, authGuard, redisStore, mongoStore, s3Store)
-	workspace.Register(router, authGuard, redisStore, mongoStore)
+	user.Register(router, authGuard, redisStore, mongoStore, s3Store, taskQueue)
+	workspace.Register(router, authGuard, redisStore, mongoStore, s3Store, taskQueue)
 
 	// starting the HTTP server
 	srv := &http.Server{

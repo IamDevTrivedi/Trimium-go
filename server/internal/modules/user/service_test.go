@@ -145,7 +145,7 @@ func requireWrappedError(t *testing.T, err, wantErr error, wantSub string) {
 }
 
 func TestNewService(t *testing.T) {
-	if svc := NewService(&mockRepository{}); svc == nil {
+	if svc := NewService(&mockRepository{}, nil); svc == nil {
 		t.Fatal("expected NewService to return a non-nil service")
 	}
 }
@@ -197,7 +197,7 @@ func TestService_GetProfile(t *testing.T) {
 				}
 			}
 
-			got, err := NewService(repo).GetProfile(t.Context(), GetProfileInput{UserID: userID})
+			got, err := NewService(repo, nil).GetProfile(t.Context(), GetProfileInput{UserID: userID})
 
 			if tt.wantErr != nil {
 				requireWrappedError(t, err, tt.wantErr, tt.wantErrSub)
@@ -331,7 +331,7 @@ func TestService_UpdateProfile(t *testing.T) {
 			}
 
 			before := time.Now().UnixMilli()
-			got, err := NewService(repo).UpdateProfile(t.Context(), input)
+			got, err := NewService(repo, nil).UpdateProfile(t.Context(), input)
 			after := time.Now().UnixMilli()
 
 			if tt.wantErr != nil {
@@ -379,7 +379,7 @@ func TestService_UpdateProfile_ReturnsWriteErrorUnchanged(t *testing.T) {
 		return writeErr
 	}
 
-	got, err := NewService(repo).UpdateProfile(t.Context(), UpdateProfileInput{
+	got, err := NewService(repo, nil).UpdateProfile(t.Context(), UpdateProfileInput{
 		UserID:    account.ID,
 		FirstName: "Jane",
 		LastName:  "Roe",

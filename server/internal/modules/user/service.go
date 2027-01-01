@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/queue"
 	"github.com/IamDevTrivedi/Trimium-go/server/internal/validation"
 )
 
@@ -63,11 +64,15 @@ type Service interface {
 }
 
 type service struct {
-	repo Repository
+	repo  Repository
+	queue queue.Queue
 }
 
-func NewService(repo Repository) Service {
-	return &service{repo: repo}
+func NewService(repo Repository, queue queue.Queue) Service {
+	return &service{
+		repo:  repo,
+		queue: queue,
+	}
 }
 
 func (s *service) GetProfile(ctx context.Context, input GetProfileInput) (*ProfileResponse, error) {

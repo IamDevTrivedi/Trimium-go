@@ -159,7 +159,7 @@ func TestRegister_RoutesCarryTheirOwnLimiter(t *testing.T) {
 			router.Use(middleware.RequestID(), middleware.RequestIP())
 			Register(router, func(c *gin.Context) {
 				c.AbortWithStatus(http.StatusTeapot)
-			}, store, nil, nil)
+			}, store, nil, nil, nil)
 
 			w := serveLimitedRequest(t, router, tt.method, tt.path)
 

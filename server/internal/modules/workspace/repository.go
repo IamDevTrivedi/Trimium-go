@@ -84,11 +84,17 @@ type Repository interface {
 }
 
 type repository struct {
+	redis *database.Redis
 	mongo *database.Mongo
+	s3    *database.S3
 }
 
-func NewRepository(mongo *database.Mongo) Repository {
-	return &repository{mongo: mongo}
+func NewRepository(redis *database.Redis, mongo *database.Mongo, s3 *database.S3) Repository {
+	return &repository{
+		redis: redis,
+		mongo: mongo,
+		s3:    s3,
+	}
 }
 
 // InTransaction runs fn inside a MongoDB transaction and runs fn again when MongoDB asks for a retry, so fn must be safe to repeat.
