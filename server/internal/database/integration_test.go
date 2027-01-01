@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	intgDefaultMongoURI      = "mongodb://root:root@127.0.0.1:15002/?authSource=admin" // #nosec G101 -- local docker-compose test credential
+	intgDefaultMongoURI      = "mongodb://root:root@127.0.0.1:15002/?authSource=admin&directConnection=true" // #nosec G101 -- local docker-compose test credential
 	intgDefaultRedisHost     = "127.0.0.1"
 	intgDefaultRedisPort     = 15001
 	intgDefaultS3Endpoint    = "http://127.0.0.1:15008"

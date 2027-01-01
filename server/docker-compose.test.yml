@@ -15,13 +15,24 @@ services:
 
   mongodb:
     image: mongo:7.0.40
+    hostname: mongodb
+    command:
+      [
+        "bash",
+        "-c",
+        "keyfile=$$(mktemp) && openssl rand -base64 756 > \"$$keyfile\" && chmod 600 \"$$keyfile\" && chown mongodb:mongodb \"$$keyfile\" && exec docker-entrypoint.sh mongod --replSet rs0 --keyFile \"$$keyfile\"",
+      ]
     ports:
       - "15002:27017"
     environment:
       MONGO_INITDB_ROOT_USERNAME: root
       MONGO_INITDB_ROOT_PASSWORD: root
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      test:
+        [
+          "CMD-SHELL",
+          "mongosh --quiet -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval \"try { rs.status().ok } catch (e) { rs.initiate() }\" --eval \"db.adminCommand('hello').isWritablePrimary || quit(1)\"",
+        ]
       interval: 2s
       timeout: 3s
       retries: 20
