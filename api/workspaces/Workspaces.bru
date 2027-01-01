@@ -1,0 +1,127 @@
+meta {
+  name: Workspaces
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{appURL}}/api/v1/workspaces?page=1&limit=10
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response returns workspaces and pagination", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("Workspaces fetched successfully");
+    expect(body.metadata.workspaces).to.be.an("array");
+    expect(body.metadata.pagination.page).to.equal(1);
+    expect(body.metadata.pagination.limit).to.equal(10);
+    expect(body.metadata.pagination.total_items).to.be.at.least(body.metadata.workspaces.length);
+  });
+}
+
+docs {
+  # Workspaces
+  
+  Returns a paginated list of workspaces that the signed-in user is a member of, ordered newest joined first.
+  
+  ## Request
+  - **Method:** `GET`
+  - **Endpoint:** `/api/v1/workspaces`
+  - **Authentication:** `Authorization: Bearer <access token>` from `Signin`, `Signin With MFA` or `Refresh`
+  - **Rate Limit:** 60 requests/minute per IP (Key: `workspace:list:<ip>`)
+  
+  ```http
+  GET /api/v1/workspaces?page=1&limit=10
+  Authorization: Bearer <access_token>
+  ```
+  
+  No body.
+  
+  ## Query Parameters
+  Both are optional.
+  
+  | Field | Type | Required | Rule |
+  |---|---|---|---|
+  | `page` | `string` | No | A whole number of 1 or more, digits only. Default 1. |
+  | `limit` | `string` | No | A whole number from 1 to 100, digits only. Default 10. |
+  
+  ## Behaviour
+  1. `AuthGuard` verifies the access token and checks that its session is not revoked.
+  2. `page` and `limit` are read. An absent one takes its default. When one breaks its rule, it is answered and nothing is read.
+  3. Performs two plain reads with no transaction:
+     - Counts the user's rows in `workspaceMembers`.
+     - Lists the user's rows in `workspaceMembers` sorted newest joined first (`created_at` descending, `_id` descending) with `skip` and `limit`, then loads the corresponding documents from `workspaces`.
+  4. Each item includes the user's `role` in that workspace. A user with no workspace receives `[]`.
+  
+  ## Workspace Item
+  | Field | Type | Description |
+  |---|---|---|
+  | `id` | `string` | The `_id` of the workspace. |
+  | `name` | `string` | The workspace name. |
+  | `description` | `string` | The workspace description. |
+  | `created_by` | `string` | The user id of the workspace creator. |
+  | `created_at` | `number` | When the workspace was created, in epoch milliseconds. |
+  | `updated_at` | `number` | When the workspace was last updated, in epoch milliseconds. |
+  | `role` | `string` | The signed-in user's role in this workspace (`admin`, `member` or `viewer`). |
+  
+  ## Pagination
+  | Field | Type | Description |
+  |---|---|---|
+  | `page` | `number` | The page that was returned. |
+  | `limit` | `number` | How many workspaces a page holds at most. |
+  | `total_items` | `number` | How many workspaces the user belongs to. |
+  | `total_pages` | `number` | How many pages of `limit` workspaces they fill. 0 when there are no workspaces. |
+  | `has_next_page` | `boolean` | Whether a page after this one exists. |
+  | `has_prev_page` | `boolean` | Whether a page before this one exists. |
+  
+  ## Responses
+  - **200 OK:** The list of workspaces and the pagination metadata.
+    ```json
+    {
+      "success": true,
+      "msg": "Workspaces fetched successfully",
+      "metadata": {
+        "workspaces": [
+          {
+            "id": "000000000000000000000001",
+            "name": "Product Design",
+            "description": "Brand, product, and design systems",
+            "created_by": "000000000000000000000000",
+            "created_at": 1732550000000,
+            "updated_at": 1732550500000,
+            "role": "admin"
+          }
+        ],
+        "pagination": {
+          "page": 1,
+          "limit": 10,
+          "total_items": 1,
+          "total_pages": 1,
+          "has_next_page": false,
+          "has_prev_page": false
+        }
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** `page` breaks its rule (`Page must be a whole number of 1 or more`), or `limit` breaks its rule (`Limit must be a whole number from 1 to 100`).
+  - **401 Unauthorized:** No or bad access token, or the session is revoked (`Access token is missing`, `Access token is invalid or expired`).
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** A dependency failed (`Failed to fetch workspaces`).
+  
+  ## Notes
+  - An empty list is `[]`, never `null`.
+  - A page past the last one is `200` with an empty `workspaces` array, `has_next_page` = false and `has_prev_page` = true.
+}

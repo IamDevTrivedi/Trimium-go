@@ -19,6 +19,11 @@ func TestMongoIndexes(t *testing.T) {
 		{collection: "sessions", keys: bson.D{{Key: "user_id", Value: 1}, {Key: "revoked_at", Value: 1}}},
 		{collection: "refresh_tokens", keys: bson.D{{Key: "token_hash", Value: 1}}, unique: true},
 		{collection: "uploads", keys: bson.D{{Key: "user_id", Value: 1}, {Key: "status", Value: 1}}},
+		{collection: "workspaceMembers", keys: bson.D{{Key: "workspace_id", Value: 1}, {Key: "user_id", Value: 1}}, unique: true},
+		{collection: "workspaceMembers", keys: bson.D{{Key: "user_id", Value: 1}}},
+		{collection: "workspaceInvitations", keys: bson.D{{Key: "workspace_id", Value: 1}, {Key: "email", Value: 1}}, unique: true},
+		{collection: "workspaceInvitations", keys: bson.D{{Key: "email", Value: 1}, {Key: "status", Value: 1}}},
+		{collection: "workspaceEvents", keys: bson.D{{Key: "workspace_id", Value: 1}, {Key: "created_at", Value: 1}}},
 	}
 
 	if !reflect.DeepEqual(mongoIndexes, want) {
