@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Server CI architecture · Trimium</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:       #f5f5f5;
+      --color-paper-2:     #ececec;
+      --color-ink:         #2d3142;
+      --color-muted:       #4f5d75;
+      --color-soft:        #5a6580;
+      --color-rule:        rgba(45, 49, 66, 0.12);
+      --color-rule-solid:  #bfc0c0;
+      --color-accent:      #bf4520;
+      --color-accent-tint: rgba(191, 69, 32, 0.08);
+      --color-link:        #2e5aa8;
+      --font-sans:         'Geist', system-ui, sans-serif;
+      --font-serif:        'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:         'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      min-height: 100vh;
+      padding: 3rem 2rem;
+      color: var(--color-ink);
+    }
+
+    .container { max-width: 1280px; margin: 0 auto; }
+
+    .header { margin-bottom: 2.5rem; }
+
+    .header-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.75rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.75rem, 3vw + 1rem, 2.5rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      color: var(--color-ink);
+      margin-bottom: 0.5rem;
+    }
+
+    .subtitle {
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      line-height: 1.55;
+      color: var(--color-muted);
+      max-width: 68ch;
+    }
+
+    .diagram-container {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 0;
+      overflow-x: auto;
+    }
+
+    svg { width: 100%; min-width: 1280px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+
+    .footer {
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid rgba(45, 49, 66, 0.10);
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      letter-spacing: 0.04em;
+      color: var(--color-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <p class="header-eyebrow">CI · GitHub Actions</p>
+      <h1>How Server CI runs</h1>
+      <p class="subtitle">Triggers, job dependency groups on Ubuntu runners, and the required CI gate that protects main.</p>
+    </div>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="server-ci-architecture-title server-ci-architecture-desc">
+        <title id="server-ci-architecture-title">Server CI workflow architecture</title>
+        <desc id="server-ci-architecture-desc">Architecture of the Server CI workflow: pull requests, pushes to main, manual runs, and a daily schedule drive eleven jobs (thirteen runs with the image matrix) across initial jobs with no dependencies, dependent test suites, a container image build matrix, and the CI aggregator gate that protects main.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+          </marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+          </marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+          </marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+        <!-- Zones are painted first, then connectors, then nodes. -->
+        <rect x="40" y="8" width="1200" height="84" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <rect x="48" y="12" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="52" y="21" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="start" letter-spacing="0.14em">TRIGGERS</text>
+
+        <rect x="40" y="120" width="1200" height="156" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <rect x="48" y="124" width="112" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="52" y="133" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="start" letter-spacing="0.14em">NO NEEDS · PARALLEL</text>
+
+        <rect x="40" y="332" width="1200" height="152" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <rect x="48" y="336" width="136" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="52" y="345" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="start" letter-spacing="0.14em">NEEDS: BUILD, TEST-UNIT</text>
+
+        <!-- Connectors are drawn before node boxes so lines sit behind fills. -->
+        <!-- Triggers -> initial jobs (code events run all five jobs with no needs). -->
+        <line x1="160" y1="84" x2="160" y2="148" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="400" y1="84" x2="400" y2="148" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="640" y1="84" x2="640" y2="148" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="880" y1="84" x2="880" y2="148" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 960,84 V 96 Q 960,104 968,104 H 1072 Q 1080,104 1080,112 V 148" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- Triggers -> Security (daily schedule runs Security). -->
+        <line x1="1140" y1="84" x2="1140" y2="148" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+
+        <!-- Initial jobs -> Build image & CI collector rails routed outside the dependent test jobs (left: quality + build; right: unit + coverage + security). -->
+        <path d="M 160,268 V 284" fill="none" stroke="#4f5d75" stroke-width="1"/>
+        <path d="M 344,268 V 276 Q 344,284 336,284 H 28 Q 20,284 20,292 V 604 Q 20,612 28,612 H 48" fill="none" stroke="#4f5d75" stroke-width="1" marker-end="url(#arrow)"/>
+        <line x1="20" y1="536" x2="48" y2="536" stroke="#4f5d75" stroke-width="1" marker-end="url(#arrow)"/>
+        <circle cx="160" cy="284" r="2.2" fill="#4f5d75"/>
+        <circle cx="20" cy="536" r="2.2" fill="#4f5d75"/>
+
+        <path d="M 640,268 V 276 Q 640,284 648,284 H 1252 Q 1260,284 1260,292 V 604 Q 1260,612 1252,612 H 1232" fill="none" stroke="#4f5d75" stroke-width="1" marker-end="url(#arrow)"/>
+        <line x1="1260" y1="536" x2="1232" y2="536" stroke="#4f5d75" stroke-width="1" marker-end="url(#arrow)"/>
+        <path d="M 880,268 V 284" fill="none" stroke="#4f5d75" stroke-width="1"/>
+        <path d="M 1120,268 V 284" fill="none" stroke="#4f5d75" stroke-width="1"/>
+        <circle cx="880" cy="284" r="2.2" fill="#4f5d75"/>
+        <circle cx="1120" cy="284" r="2.2" fill="#4f5d75"/>
+        <circle cx="1260" cy="536" r="2.2" fill="#4f5d75"/>
+
+        <!-- Initial jobs -> dependent test jobs gating bus (needs: [build, test-unit]). -->
+        <path d="M 420,268 V 304" fill="none" stroke="#4f5d75" stroke-width="1.2"/>
+        <path d="M 592,268 V 304" fill="none" stroke="#4f5d75" stroke-width="1.2"/>
+        <line x1="216" y1="304" x2="968" y2="304" stroke="#4f5d75" stroke-width="1.2"/>
+        <path d="M 216,304 Q 208,304 208,312 V 356" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="448" y1="304" x2="448" y2="356" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="744" y1="304" x2="744" y2="356" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 968,304 Q 976,304 976,312 V 356" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <circle cx="420" cy="304" r="2.2" fill="#4f5d75"/>
+        <circle cx="592" cy="304" r="2.2" fill="#4f5d75"/>
+        <circle cx="448" cy="304" r="2.2" fill="#4f5d75"/>
+        <circle cx="744" cy="304" r="2.2" fill="#4f5d75"/>
+
+        <!-- Build -> Test (e2e) artifact handoff (server-binaries; hops over needs rail at y=304). -->
+        <path d="M 484,268 V 296 a 8,8 0 0,0 0,16 V 356" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+
+        <!-- Daily schedule -> test-fuzz and test-bench (hops over solid rails at y=104 and y=284). -->
+        <path d="M 1016,56 H 1008 Q 1000,56 1000,64 V 96 a 8,8 0 0,0 0,16 V 276 a 8,8 0 0,0 0,16 V 320" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3"/>
+        <path d="M 1000,320 H 984 a 8,8 0 0,0 -16,0 H 832 Q 824,320 824,328 V 356" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <path d="M 1000,320 H 1112 Q 1120,320 1120,328 V 356" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <circle cx="1000" cy="320" r="2.2" fill="#4f5d75"/>
+
+        <!-- Dependent test jobs -> Build image (build-image). -->
+        <line x1="208" y1="476" x2="208" y2="508" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="496" y1="476" x2="496" y2="508" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="784" y1="476" x2="784" y2="508" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="1072" y1="476" x2="1072" y2="508" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- Build image -> CI gate. -->
+        <line x1="640" y1="564" x2="640" y2="584" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- Connector label backing masks & labels (drawn before nodes). -->
+        <rect x="236" y="310" width="84" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="278" y="319" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">BUILD + UNIT</text>
+
+        <rect x="494" y="312" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="522" y="321" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">BINARIES</text>
+
+        <!-- Trigger: code events -->
+        <rect x="56" y="32" width="928" height="52" rx="6" fill="#f5f5f5"/>
+        <rect x="56" y="32" width="928" height="52" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+        <rect x="64" y="36" width="44" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.40)" stroke-width="0.8"/>
+        <text x="86" y="45" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">TRIGGER</text>
+        <text x="72" y="63" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif">Code events</text>
+        <text x="72" y="77" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">pull_request (cancel-in-progress) · push main · workflow_dispatch</text>
+        <text x="972" y="53" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="end" letter-spacing="0.14em">FULL RUN</text>
+        <text x="972" y="71" fill="#2d3142" font-size="9" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="end" letter-spacing="0.06em">ALL 11 JOBS · 13 RUNS</text>
+
+        <!-- Trigger: daily schedule -->
+        <rect x="1016" y="32" width="208" height="52" rx="6" fill="#f5f5f5"/>
+        <rect x="1016" y="32" width="208" height="52" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+        <rect x="1024" y="36" width="32" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.40)" stroke-width="0.8"/>
+        <text x="1040" y="45" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CRON</text>
+        <text x="1032" y="63" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif">Daily schedule</text>
+        <text x="1032" y="77" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">03:17 UTC · sec, fuzz, bench</text>
+
+        <!-- Job: Quality -->
+        <rect x="56" y="148" width="208" height="120" rx="6" fill="#f5f5f5"/>
+        <rect x="56" y="148" width="208" height="120" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="64" y="152" width="84" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="106" y="161" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">UBUNTU-LATEST</text>
+        <text x="160" y="178" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Quality</text>
+        <line x1="68" y1="186" x2="252" y2="186" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="68" y="198" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">go mod verify · tidy -diff</text>
+        <text x="68" y="210" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">gofmt · golangci-lint v2.14.0</text>
+        <text x="68" y="222" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">fmt --diff · go vet ./...</text>
+        <line x1="68" y1="250" x2="252" y2="250" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="68" y="262" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" letter-spacing="0.08em">PR · PUSH · MANUAL · 10M</text>
+
+        <!-- Job: Build -->
+        <rect x="296" y="148" width="208" height="120" rx="6" fill="#f5f5f5"/>
+        <rect x="296" y="148" width="208" height="120" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="304" y="152" width="84" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="346" y="161" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">UBUNTU-LATEST</text>
+        <text x="400" y="178" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Build</text>
+        <line x1="308" y1="186" x2="492" y2="186" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="308" y="198" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">go build ./...</text>
+        <text x="308" y="210" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">bin/api · bin/emailworker</text>
+        <text x="308" y="222" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">compile integration + e2e</text>
+        <rect x="308" y="230" width="184" height="16" rx="4" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="0.9"/>
+        <text x="400" y="241" fill="#4f5d75" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.04em">ARTIFACT · server-binaries · 1d</text>
+        <line x1="308" y1="250" x2="492" y2="250" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="308" y="262" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" letter-spacing="0.08em">PR · PUSH · MANUAL · 10M</text>
+
+        <!-- Job: Test (unit) -->
+        <rect x="536" y="148" width="208" height="120" rx="6" fill="#f5f5f5"/>
+        <rect x="536" y="148" width="208" height="120" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="544" y="152" width="84" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="586" y="161" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">UBUNTU-LATEST</text>
+        <text x="640" y="178" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Test (unit)</text>
+        <line x1="548" y1="186" x2="732" y2="186" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="548" y="198" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">go test ./...</text>
+        <text x="548" y="210" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">-race -count=1</text>
+        <text x="548" y="222" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">standalone · no services</text>
+        <line x1="548" y1="250" x2="732" y2="250" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="548" y="262" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" letter-spacing="0.08em">PR · PUSH · MANUAL · 15M</text>
+
+        <!-- Job: Test (coverage) -->
+        <rect x="776" y="148" width="208" height="120" rx="6" fill="#f5f5f5"/>
+        <rect x="776" y="148" width="208" height="120" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="784" y="152" width="84" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="826" y="161" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">UBUNTU-LATEST</text>
+        <text x="880" y="178" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Test (coverage)</text>
+        <line x1="788" y1="186" x2="972" y2="186" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="788" y="198" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">go test ./... -count=1</text>
+        <text x="788" y="210" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">-coverprofile=coverage.out</text>
+        <text x="788" y="222" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">-covermode=count · html</text>
+        <rect x="788" y="230" width="184" height="16" rx="4" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="0.9"/>
+        <text x="880" y="241" fill="#4f5d75" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.04em">ARTIFACT · coverage-report · 7d</text>
+        <line x1="788" y1="250" x2="972" y2="250" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="788" y="262" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" letter-spacing="0.08em">PR · PUSH · MANUAL · 15M</text>
+
+        <!-- Job: Security -->
+        <rect x="1016" y="148" width="208" height="120" rx="6" fill="#f5f5f5"/>
+        <rect x="1016" y="148" width="208" height="120" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="1024" y="152" width="84" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="1066" y="161" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">UBUNTU-LATEST</text>
+        <text x="1120" y="178" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Security</text>
+        <line x1="1028" y1="186" x2="1212" y2="186" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="1028" y="198" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">govulncheck@v1.9.0 ./...</text>
+        <text x="1028" y="210" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">reachable vulnerabilities</text>
+        <text x="1028" y="222" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">Go advisory DB</text>
+        <line x1="1028" y1="250" x2="1212" y2="250" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="1028" y="262" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" letter-spacing="0.08em">ALL EVENTS · 10M</text>
+
+        <!-- Job: Test (integration) -->
+        <rect x="80" y="356" width="256" height="120" rx="6" fill="#f5f5f5"/>
+        <rect x="80" y="356" width="256" height="120" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="88" y="360" width="84" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="130" y="369" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">UBUNTU-LATEST</text>
+        <text x="208" y="386" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Test (integration)</text>
+        <line x1="92" y1="394" x2="324" y2="394" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="92" y="406" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">docker compose (test stack)</text>
+        <text x="92" y="418" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">redis · mongo · mailpit · seaweedfs</text>
+        <text x="92" y="430" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">go test -tags=integration -race -p 1</text>
+        <rect x="92" y="438" width="232" height="16" rx="4" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="0.9"/>
+        <text x="208" y="449" fill="#4f5d75" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.04em">ON FAIL · integration-logs · 7d</text>
+        <line x1="92" y1="458" x2="324" y2="458" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="92" y="470" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" letter-spacing="0.08em">PR · PUSH · MANUAL · 20M</text>
+
+        <!-- Job: Test (e2e) -->
+        <rect x="368" y="356" width="256" height="120" rx="6" fill="#f5f5f5"/>
+        <rect x="368" y="356" width="256" height="120" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="376" y="360" width="84" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="418" y="369" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">UBUNTU-LATEST</text>
+        <text x="496" y="386" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Test (e2e)</text>
+        <line x1="380" y1="394" x2="612" y2="394" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="380" y="406" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">download server-binaries · chmod +x</text>
+        <text x="380" y="418" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">docker compose (test stack)</text>
+        <text x="380" y="430" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">go test -tags=e2e -race ./e2e/...</text>
+        <rect x="380" y="438" width="232" height="16" rx="4" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="0.9"/>
+        <text x="496" y="449" fill="#4f5d75" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.04em">ON FAIL · e2e-logs · 7d</text>
+        <line x1="380" y1="458" x2="612" y2="458" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="380" y="470" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" letter-spacing="0.08em">PR · PUSH · MANUAL · 20M</text>
+
+        <!-- Job: Test (fuzz) -->
+        <rect x="656" y="356" width="256" height="120" rx="6" fill="#f5f5f5"/>
+        <rect x="656" y="356" width="256" height="120" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="664" y="360" width="84" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="706" y="369" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">UBUNTU-LATEST</text>
+        <text x="784" y="386" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Test (fuzz)</text>
+        <line x1="668" y1="394" x2="900" y2="394" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="668" y="406" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">11 fuzz targets · 1m each</text>
+        <text x="668" y="418" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">crypto (5) · validation · pagination</text>
+        <text x="668" y="430" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">request · email · middleware · tasks</text>
+        <rect x="668" y="438" width="232" height="16" rx="4" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="0.9"/>
+        <text x="784" y="449" fill="#4f5d75" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.04em">ON FAIL · fuzz-crashers · 14d</text>
+        <line x1="668" y1="458" x2="900" y2="458" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="668" y="470" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" letter-spacing="0.08em">ALL EVENTS · 30M</text>
+
+        <!-- Job: Test (benchmark) -->
+        <rect x="944" y="356" width="256" height="120" rx="6" fill="#f5f5f5"/>
+        <rect x="944" y="356" width="256" height="120" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="952" y="360" width="84" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="994" y="369" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">UBUNTU-LATEST</text>
+        <text x="1072" y="386" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Test (benchmark)</text>
+        <line x1="956" y1="394" x2="1188" y2="394" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="956" y="406" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">go test -run='^$' -bench=. -benchmem</text>
+        <text x="956" y="418" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">-count=5 -benchtime=1s ./...</text>
+        <text x="956" y="430" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace">tee bench.txt → step summary</text>
+        <rect x="956" y="438" width="232" height="16" rx="4" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="0.9"/>
+        <text x="1072" y="449" fill="#4f5d75" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.04em">ARTIFACT · bench-report · 14d</text>
+        <line x1="956" y1="458" x2="1188" y2="458" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="956" y="470" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" letter-spacing="0.08em">ALL EVENTS · 20M</text>
+
+        <!-- Job: Build image (matrix x3) -->
+        <rect x="48" y="508" width="1184" height="56" rx="6" fill="#f5f5f5"/>
+        <rect x="48" y="508" width="1184" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="56" y="512" width="104" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="108" y="521" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">MATRIX · 3 IMAGES</text>
+        <text x="68" y="540" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif">Build image</text>
+        <text x="68" y="554" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">needs: all 9 jobs · != schedule · fail-fast: false · 20m</text>
+
+        <rect x="432" y="516" width="128" height="40" rx="4" fill="#ffffff" stroke="#2d3142" stroke-width="0.8"/>
+        <text x="496" y="533" fill="#2d3142" font-size="10" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">api</text>
+        <text x="496" y="546" fill="#4f5d75" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Dockerfile.api</text>
+
+        <rect x="576" y="516" width="128" height="40" rx="4" fill="#ffffff" stroke="#2d3142" stroke-width="0.8"/>
+        <text x="640" y="533" fill="#2d3142" font-size="10" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">emailworker</text>
+        <text x="640" y="546" fill="#4f5d75" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Dockerfile.emailworker</text>
+
+        <rect x="720" y="516" width="128" height="40" rx="4" fill="#ffffff" stroke="#2d3142" stroke-width="0.8"/>
+        <text x="784" y="533" fill="#2d3142" font-size="10" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">geoipupdate</text>
+        <text x="784" y="546" fill="#4f5d75" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Dockerfile.geoipupdate</text>
+
+        <text x="1216" y="523" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="end" letter-spacing="0.14em">GHCR.IO · LINUX/ARM64</text>
+        <text x="1216" y="540" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace" text-anchor="end" letter-spacing="0.04em">trimium-{image}:latest · push on main</text>
+        <text x="1216" y="554" fill="#5a6580" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="end">packages: write · buildx + cache: gha</text>
+
+        <!-- Gate: the required aggregator check -->
+        <rect x="48" y="584" width="1184" height="56" rx="6" fill="#f5f5f5"/>
+        <rect x="48" y="584" width="1184" height="56" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.2"/>
+        <rect x="56" y="588" width="72" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.40)" stroke-width="0.8"/>
+        <text x="92" y="597" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">AGGREGATOR</text>
+        <text x="68" y="616" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif">CI</text>
+        <text x="68" y="630" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">needs: all 10 jobs · if: always() · 5m · working-directory: .</text>
+        <text x="1216" y="599" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="end" letter-spacing="0.14em">REQUIRED CHECK</text>
+        <text x="1216" y="616" fill="#2d3142" font-size="9" font-family="'Geist Mono', monospace" text-anchor="end" letter-spacing="0.04em">FAILURE / CANCELLED = FAIL</text>
+        <text x="1216" y="630" fill="#5a6580" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="end">prints needs JSON · skipped jobs do not fail</text>
+
+        <!-- Legend strip -->
+        <line x1="32" y1="652" x2="1248" y2="652" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="32" y="670" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">LEGEND</text>
+
+        <rect x="116" y="661" width="14" height="10" rx="2" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="0.8"/>
+        <text x="136" y="670" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Trigger</text>
+
+        <rect x="260" y="661" width="14" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="0.8"/>
+        <text x="280" y="670" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Job</text>
+
+        <rect x="396" y="661" width="14" height="10" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="0.8"/>
+        <text x="416" y="670" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Artifact</text>
+
+        <rect x="540" y="661" width="14" height="10" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="0.8"/>
+        <text x="560" y="670" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Gate</text>
+
+        <line x1="676" y1="666" x2="706" y2="666" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="714" y="670" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Full run / gate dep</text>
+
+        <line x1="880" y1="666" x2="910" y2="666" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <text x="918" y="670" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Schedule path</text>
+
+        <line x1="1072" y1="666" x2="1102" y2="666" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <text x="1110" y="670" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Artifact handoff</text>
+      </svg>
+    </div>
+
+    <div class="footer">
+      <span>ELEVEN JOBS (13 RUNS) · checkout@v7 → setup-go@v7 (go.mod, Go 1.27.5) → server/</span>
+      <span>SOURCE · .github/workflows/server-ci.yml · server/docker-compose.test.yml · server/Dockerfile.*</span>
+    </div>
+  </div>
+</body>
+</html>
