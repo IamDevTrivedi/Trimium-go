@@ -1,0 +1,113 @@
+meta {
+  name: Update Workspace
+  type: http
+  seq: 2
+}
+
+patch {
+  url: {{appURL}}/api/v1/workspaces
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "workspace_id": "{{workspaceId}}",
+    "name": "Product Design",
+    "description": "Brand, product, and design systems"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  test("response returns the updated workspace", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("Workspace updated successfully");
+    expect(body.metadata.id).to.be.a("string").and.not.empty;
+    const workspaceId = bru.getVar("workspaceId");
+    if (workspaceId) {
+      expect(body.metadata.id).to.equal(workspaceId);
+    }
+    expect(body.metadata.name).to.equal("Product Design");
+    expect(body.metadata.description).to.equal("Brand, product, and design systems");
+    expect(body.metadata.created_by).to.be.a("string").and.not.empty;
+    expect(body.metadata.created_at).to.be.a("number");
+    expect(body.metadata.updated_at).to.be.a("number");
+  });
+}
+
+docs {
+  # Update Workspace
+  
+  Updates the name and description of a workspace. Only an `admin` member of the workspace can update it.
+  
+  ## Request
+  - **Method:** `PATCH`
+  - **Endpoint:** `/api/v1/workspaces`
+  - **Authentication:** `Authorization: Bearer <access token>` from `Signin`, `Signin With MFA` or `Refresh`
+  - **Rate Limit:** 10 requests/minute per IP (Key: `workspace:update:<ip>`)
+  
+  ## Request Body
+  All three fields are required. Both `name` and `description` must pass their rules even when unchanged.
+  
+  | Field | Type | Required | Rule |
+  |---|---|---|---|
+  | `workspace_id` | `string` | Yes | 24 lowercase hex characters (a MongoDB ObjectId). |
+  | `name` | `string` | Yes | 1-50 characters. No leading or trailing spaces, and no control characters. |
+  | `description` | `string` | Yes | 1-500 characters. No leading or trailing spaces, and no control characters. |
+  
+  ```json
+  {
+    "workspace_id": "000000000000000000000001",
+    "name": "Product Design",
+    "description": "Brand, product, and design systems"
+  }
+  ```
+  
+  ## Behaviour
+  1. `AuthGuard` verifies the access token and checks that its session is not revoked.
+  2. `workspace_id`, `name` and `description` are checked against their rules. The first one that fails is answered.
+  3. Inside a single MongoDB transaction:
+     - Touches the caller's row in `workspaceMembers` (`$inc` `updated_at` by `+1` then `-1`, leaving `updated_at` unchanged) so MongoDB retries the transaction on a concurrent role change race.
+     - If no membership row exists, rejects with `404`. If the caller's role is not `admin`, rejects with `403`.
+     - Executes a single `FindOneAndUpdate` on `workspaces` setting `name`, `description` and `updated_at` = now (returning `404` if no workspace document matches).
+     - Writes a `workspace.updated` event to `workspaceEvents` with `from`/`to` entries in `data` only for fields whose values changed.
+  4. An unchanged save (same `name` and `description`) still returns `200`, moves `updated_at` forward, and writes no event.
+  
+  ## Responses
+  - **200 OK:** The updated workspace.
+    ```json
+    {
+      "success": true,
+      "msg": "Workspace updated successfully",
+      "metadata": {
+        "id": "000000000000000000000001",
+        "name": "Product Design",
+        "description": "Brand, product, and design systems",
+        "created_by": "000000000000000000000000",
+        "created_at": 1732550000000,
+        "updated_at": 1732550500000
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), or a field breaks its rule (`Invalid workspace id`, `Workspace name must be 1-50 characters`, `Workspace description must be 1-500 characters`).
+  - **401 Unauthorized:** No or bad access token, or the session is revoked (`Access token is missing`, `Access token is invalid or expired`), or the account behind the token no longer exists (`User not found`).
+  - **403 Forbidden:** The signed-in user is a member of the workspace without the `admin` role (`Only workspace admins can update the workspace`).
+  - **404 Not Found:** The workspace does not exist or the signed-in user is not a member (`Workspace not found`).
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** A dependency failed (`Failed to update workspace`).
+  
+  ## Notes
+  - `Create Workspace` stores the created id in the `workspaceId` variable. This request sends it.
+}

@@ -1,0 +1,109 @@
+meta {
+  name: Create Workspace
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{appURL}}/api/v1/workspaces
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "name": "Design",
+    "description": "Brand and product"
+  }
+}
+
+script:post-response {
+  if (res.body && res.body.metadata && res.body.metadata.id) {
+    bru.setVar("workspaceId", res.body.metadata.id);
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.status).to.equal(201);
+  });
+  
+  test("response returns the created workspace", function() {
+    const body = res.body;
+    expect(body).to.be.an("object");
+    expect(body.success).to.be.true;
+    expect(body.msg).to.equal("Workspace created successfully");
+    expect(body.metadata.id).to.be.a("string").and.not.empty;
+    expect(body.metadata.name).to.equal("Design");
+    expect(body.metadata.description).to.equal("Brand and product");
+    expect(body.metadata.created_by).to.be.a("string").and.not.empty;
+    expect(body.metadata.created_at).to.be.a("number");
+    expect(body.metadata.updated_at).to.be.a("number");
+  });
+}
+
+docs {
+  # Create Workspace
+  
+  Creates a new workspace owned by the signed-in user and assigns the creator the `admin` role.
+  
+  ## Request
+  - **Method:** `POST`
+  - **Endpoint:** `/api/v1/workspaces`
+  - **Authentication:** `Authorization: Bearer <access token>` from `Signin`, `Signin With MFA` or `Refresh`
+  - **Rate Limit:** 10 requests/minute per IP (Key: `workspace:create:<ip>`)
+  
+  ## Request Body
+  Both fields are required.
+  
+  | Field | Type | Required | Rule |
+  |---|---|---|---|
+  | `name` | `string` | Yes | 1-50 characters. No leading or trailing spaces, and no control characters. |
+  | `description` | `string` | Yes | 1-500 characters. No leading or trailing spaces, and no control characters. |
+  
+  ```json
+  {
+    "name": "Design",
+    "description": "Brand and product"
+  }
+  ```
+  
+  ## Behaviour
+  1. `AuthGuard` verifies the access token and checks that its session is not revoked.
+  2. `name` and `description` are checked against their rules. The first one that fails is answered.
+  3. Inside a single MongoDB transaction:
+     - Inserts the new document into `workspaces` with `created_by` = the authenticated user id and `created_at` = `updated_at` = now.
+     - Inserts the creator's `admin` membership row into `workspaceMembers`.
+     - Inserts a `workspace.created` event into `workspaceEvents` without `data`.
+  4. The created workspace is returned in `metadata`.
+  
+  ## Responses
+  - **201 Created:** The created workspace.
+    ```json
+    {
+      "success": true,
+      "msg": "Workspace created successfully",
+      "metadata": {
+        "id": "000000000000000000000001",
+        "name": "Design",
+        "description": "Brand and product",
+        "created_by": "000000000000000000000000",
+        "created_at": 1732550000000,
+        "updated_at": 1732550000000
+      },
+      "timestamp": 1732550000000
+    }
+    ```
+  - **400 Bad Request:** The request body is not valid JSON (`Invalid request body`), or a field breaks its rule (`Workspace name must be 1-50 characters`, `Workspace description must be 1-500 characters`).
+  - **401 Unauthorized:** No or bad access token, or the session is revoked (`Access token is missing`, `Access token is invalid or expired`), or the account behind the token no longer exists (`User not found`).
+  - **429 Too Many Requests:** Rate limit exceeded (`Rate limit exceeded`, with `Retry-After` header).
+  - **500 Internal Server Error:** A dependency failed (`Failed to create workspace`).
+  
+  ## Notes
+  - This request stores `metadata.id` in the `workspaceId` variable for `Update Workspace`.
+}
