@@ -177,15 +177,13 @@ func (s *service) GetWorkspaces(ctx context.Context, input GetWorkspacesInput) (
 	workspaces := make([]DetailWithRoleResponse, 0, len(rows))
 	for _, row := range rows {
 		workspaces = append(workspaces, DetailWithRoleResponse{
-			DetailResponse: DetailResponse{
-				ID:          row.ID,
-				Name:        row.Name,
-				Description: row.Description,
-				CreatedBy:   row.CreatedBy,
-				CreatedAt:   row.CreatedAt,
-				UpdatedAt:   row.UpdatedAt,
-			},
-			Role: row.Role,
+			ID:          row.ID,
+			Name:        row.Name,
+			Description: row.Description,
+			CreatedBy:   row.CreatedBy,
+			CreatedAt:   row.CreatedAt,
+			UpdatedAt:   row.UpdatedAt,
+			Role:        row.Role,
 		})
 	}
 
