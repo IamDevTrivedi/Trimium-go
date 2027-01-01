@@ -21,6 +21,7 @@ import (
 	"github.com/IamDevTrivedi/Trimium-go/server/internal/modules/health"
 	"github.com/IamDevTrivedi/Trimium-go/server/internal/modules/root"
 	"github.com/IamDevTrivedi/Trimium-go/server/internal/modules/user"
+	"github.com/IamDevTrivedi/Trimium-go/server/internal/modules/workspace"
 	"github.com/IamDevTrivedi/Trimium-go/server/internal/queue"
 )
 
@@ -194,6 +195,7 @@ func run() error {
 	health.Register(router, redisStore, mongoStore, s3Store, taskQueue)
 	auth.Register(router, authGuard, cfg.FrontendAppURL, cfg.AccessTokenSecret, cfg.MFAEncryptionKey, cfg.EmailSignOutSecret, cfg.AppEnv == "production", redisStore, mongoStore, s3Store, taskQueue)
 	user.Register(router, authGuard, redisStore, mongoStore, s3Store)
+	workspace.Register(router, authGuard, redisStore, mongoStore)
 
 	// starting the HTTP server
 	srv := &http.Server{
