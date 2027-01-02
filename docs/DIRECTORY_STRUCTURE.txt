@@ -5,6 +5,7 @@
 │       ├── directory-structure.yml
 │       └── server-ci.yml
 ├── .gitignore
+├── FEAT.md
 ├── README.md
 ├── api
 │   ├── auth
@@ -58,23 +59,296 @@
 │   ├── root
 │   │   ├── Root Index.bru
 │   │   └── folder.bru
-│   └── user
-│       ├── Me.bru
-│       ├── Update Me.bru
-│       ├── folder.bru
-│       └── profile-photo
-│           ├── Confirm Profile Photo.bru
-│           ├── Profile Photo Upload URL.bru
-│           └── folder.bru
+│   ├── user
+│   │   ├── Me.bru
+│   │   ├── Update Me.bru
+│   │   ├── folder.bru
+│   │   └── profile-photo
+│   │       ├── Confirm Profile Photo.bru
+│   │       ├── Profile Photo Upload URL.bru
+│   │       └── folder.bru
+│   └── workspaces
+│       ├── Create Workspace.bru
+│       ├── Update Workspace.bru
+│       ├── Workspaces.bru
+│       └── folder.bru
 ├── client_app
-│   └── .gitkeep
+│   ├── .gitignore
+│   ├── AGENTS.md
+│   ├── README.md
+│   ├── biome.json
+│   ├── bun.lock
+│   ├── components.json
+│   ├── next.config.ts
+│   ├── package.json
+│   ├── public
+│   │   ├── android-chrome-192x192.png
+│   │   ├── android-chrome-512x512.png
+│   │   ├── apple-touch-icon-120x120.png
+│   │   ├── apple-touch-icon-152x152.png
+│   │   ├── apple-touch-icon-precomposed.png
+│   │   ├── apple-touch-icon.png
+│   │   ├── brand
+│   │   │   ├── brand-logo-badge-dark.svg
+│   │   │   ├── brand-logo-badge-light.png
+│   │   │   ├── brand-logo-badge-light.svg
+│   │   │   ├── brand-logo-dark.png
+│   │   │   ├── brand-logo-dark.svg
+│   │   │   ├── brand-logo-light.png
+│   │   │   ├── brand-logo-light.svg
+│   │   │   ├── brand-logo.png
+│   │   │   └── brand-logo.svg
+│   │   ├── browserconfig.xml
+│   │   ├── favicon-128x128.png
+│   │   ├── favicon-16x16.png
+│   │   ├── favicon-196x196.png
+│   │   ├── favicon-32x32.png
+│   │   ├── favicon-48x48.png
+│   │   ├── favicon-96x96.png
+│   │   ├── favicon.ico
+│   │   ├── favicon.png
+│   │   ├── favicon.svg
+│   │   ├── maskable-icon-192x192.png
+│   │   ├── maskable-icon-512x512.png
+│   │   ├── mstile-150x150.png
+│   │   ├── mstile-310x150.png
+│   │   ├── mstile-310x310.png
+│   │   ├── mstile-70x70.png
+│   │   ├── safari-pinned-tab.svg
+│   │   └── site.webmanifest
+│   ├── src
+│   │   ├── app
+│   │   │   ├── (app)
+│   │   │   │   ├── account
+│   │   │   │   │   ├── layout.tsx
+│   │   │   │   │   ├── manage-mfa
+│   │   │   │   │   │   └── page.tsx
+│   │   │   │   │   ├── manage-sessions
+│   │   │   │   │   │   └── page.tsx
+│   │   │   │   │   └── page.tsx
+│   │   │   │   ├── layout.tsx
+│   │   │   │   └── workspaces
+│   │   │   │       └── page.tsx
+│   │   │   ├── (auth)
+│   │   │   │   ├── layout.tsx
+│   │   │   │   ├── mfa
+│   │   │   │   │   └── forgot
+│   │   │   │   │       └── page.tsx
+│   │   │   │   ├── reset-password
+│   │   │   │   │   ├── complete
+│   │   │   │   │   │   └── page.tsx
+│   │   │   │   │   ├── init
+│   │   │   │   │   │   └── page.tsx
+│   │   │   │   │   └── verify
+│   │   │   │   │       └── page.tsx
+│   │   │   │   ├── signin
+│   │   │   │   │   ├── common
+│   │   │   │   │   │   └── page.tsx
+│   │   │   │   │   └── with-mfa
+│   │   │   │   │       └── page.tsx
+│   │   │   │   ├── signout
+│   │   │   │   │   └── email
+│   │   │   │   │       └── page.tsx
+│   │   │   │   └── signup
+│   │   │   │       ├── create
+│   │   │   │       │   └── page.tsx
+│   │   │   │       ├── init
+│   │   │   │       │   └── page.tsx
+│   │   │   │       └── verify
+│   │   │   │           └── page.tsx
+│   │   │   ├── debug-auth
+│   │   │   │   └── page.tsx
+│   │   │   ├── globals.css
+│   │   │   ├── layout.tsx
+│   │   │   ├── not-found.tsx
+│   │   │   ├── page.tsx
+│   │   │   └── providers.tsx
+│   │   ├── components
+│   │   │   ├── auth-card.tsx
+│   │   │   ├── password-checklist.tsx
+│   │   │   ├── password-input.tsx
+│   │   │   └── ui
+│   │   │       ├── accordion.tsx
+│   │   │       ├── alert-dialog.tsx
+│   │   │       ├── alert.tsx
+│   │   │       ├── aspect-ratio.tsx
+│   │   │       ├── attachment.tsx
+│   │   │       ├── avatar.tsx
+│   │   │       ├── badge.tsx
+│   │   │       ├── breadcrumb.tsx
+│   │   │       ├── bubble.tsx
+│   │   │       ├── button-group.tsx
+│   │   │       ├── button.tsx
+│   │   │       ├── calendar.tsx
+│   │   │       ├── card.tsx
+│   │   │       ├── carousel.tsx
+│   │   │       ├── chart.tsx
+│   │   │       ├── checkbox.tsx
+│   │   │       ├── code-block.tsx
+│   │   │       ├── collapsible.tsx
+│   │   │       ├── combobox.tsx
+│   │   │       ├── command.tsx
+│   │   │       ├── context-menu.tsx
+│   │   │       ├── dialog.tsx
+│   │   │       ├── direction.tsx
+│   │   │       ├── drawer.tsx
+│   │   │       ├── dropdown-menu.tsx
+│   │   │       ├── empty.tsx
+│   │   │       ├── field.tsx
+│   │   │       ├── hover-card.tsx
+│   │   │       ├── input-group.tsx
+│   │   │       ├── input-otp.tsx
+│   │   │       ├── input.tsx
+│   │   │       ├── item.tsx
+│   │   │       ├── kbd.tsx
+│   │   │       ├── label.tsx
+│   │   │       ├── marker.tsx
+│   │   │       ├── menubar.tsx
+│   │   │       ├── message-scroller.tsx
+│   │   │       ├── message.tsx
+│   │   │       ├── native-select.tsx
+│   │   │       ├── navigation-menu.tsx
+│   │   │       ├── pagination.tsx
+│   │   │       ├── popover.tsx
+│   │   │       ├── progress.tsx
+│   │   │       ├── questionnaire.tsx
+│   │   │       ├── radio-group.tsx
+│   │   │       ├── resizable.tsx
+│   │   │       ├── scroll-area.tsx
+│   │   │       ├── select.tsx
+│   │   │       ├── separator.tsx
+│   │   │       ├── sheet.tsx
+│   │   │       ├── sidebar.tsx
+│   │   │       ├── skeleton.tsx
+│   │   │       ├── slider.tsx
+│   │   │       ├── spinner.tsx
+│   │   │       ├── switch.tsx
+│   │   │       ├── table.tsx
+│   │   │       ├── tabs.tsx
+│   │   │       ├── textarea.tsx
+│   │   │       ├── toast.tsx
+│   │   │       ├── toggle-group.tsx
+│   │   │       ├── toggle.tsx
+│   │   │       ├── tooltip.tsx
+│   │   │       └── trace.tsx
+│   │   ├── config
+│   │   │   └── env.ts
+│   │   ├── features
+│   │   │   ├── account
+│   │   │   │   ├── account-page-skeleton.tsx
+│   │   │   │   ├── account-page.tsx
+│   │   │   │   ├── active-sessions-pagination.tsx
+│   │   │   │   ├── active-sessions-section.tsx
+│   │   │   │   ├── change-password-section.tsx
+│   │   │   │   ├── manage-mfa-page-skeleton.tsx
+│   │   │   │   ├── manage-mfa-page.tsx
+│   │   │   │   ├── manage-mfa-section.tsx
+│   │   │   │   ├── manage-sessions-page-skeleton.tsx
+│   │   │   │   ├── manage-sessions-page.tsx
+│   │   │   │   ├── manage-sessions-query.ts
+│   │   │   │   ├── manage-sessions-section.tsx
+│   │   │   │   ├── mfa-setup-authenticator-step.tsx
+│   │   │   │   ├── mfa-setup-recovery-codes-step.tsx
+│   │   │   │   ├── mfa-setup-section.tsx
+│   │   │   │   ├── mfa-turn-off-section.tsx
+│   │   │   │   ├── password-strength-meter.tsx
+│   │   │   │   ├── previous-sessions-section.tsx
+│   │   │   │   ├── profile-section.tsx
+│   │   │   │   ├── routes.ts
+│   │   │   │   └── session-display.ts
+│   │   │   ├── auth
+│   │   │   │   ├── api.ts
+│   │   │   │   ├── authenticated-guard.tsx
+│   │   │   │   ├── mfa
+│   │   │   │   │   └── forgot-page.tsx
+│   │   │   │   ├── reset-password
+│   │   │   │   │   ├── complete-page.tsx
+│   │   │   │   │   ├── init-page.tsx
+│   │   │   │   │   └── verify-page.tsx
+│   │   │   │   ├── restore-session.ts
+│   │   │   │   ├── session-slice.ts
+│   │   │   │   ├── sign-in
+│   │   │   │   │   ├── common-page.tsx
+│   │   │   │   │   ├── pending-sign-in-guard.tsx
+│   │   │   │   │   ├── pending-sign-in.ts
+│   │   │   │   │   ├── routes.ts
+│   │   │   │   │   └── with-mfa-page.tsx
+│   │   │   │   ├── sign-out
+│   │   │   │   │   └── email-page.tsx
+│   │   │   │   ├── sign-up
+│   │   │   │   │   ├── create-page.tsx
+│   │   │   │   │   ├── init-page.tsx
+│   │   │   │   │   └── verify-page.tsx
+│   │   │   │   ├── types.ts
+│   │   │   │   └── verified-id.ts
+│   │   │   ├── navigation
+│   │   │   │   ├── account-menu.tsx
+│   │   │   │   ├── app-header.tsx
+│   │   │   │   ├── app-page-skeleton.tsx
+│   │   │   │   ├── auth-header.tsx
+│   │   │   │   ├── brand-mark.tsx
+│   │   │   │   ├── command-menu-shortcut.ts
+│   │   │   │   ├── command-menu.tsx
+│   │   │   │   ├── navigation.ts
+│   │   │   │   ├── site-footer.tsx
+│   │   │   │   └── theme-switcher.tsx
+│   │   │   └── user
+│   │   │       ├── api.ts
+│   │   │       ├── types.ts
+│   │   │       └── use-profile.ts
+│   │   ├── hooks
+│   │   │   ├── use-debounced-value.ts
+│   │   │   ├── use-highlighted-code.ts
+│   │   │   └── use-mobile.ts
+│   │   └── lib
+│   │       ├── api
+│   │       │   ├── auth-bridge.ts
+│   │       │   ├── http.ts
+│   │       │   ├── response.ts
+│   │       │   ├── rtk-query.ts
+│   │       │   └── single-flight.ts
+│   │       ├── date.ts
+│   │       ├── highlighter.tsx
+│   │       ├── store
+│   │       │   ├── hooks.ts
+│   │       │   └── store.ts
+│   │       ├── toast.ts
+│   │       ├── utils.ts
+│   │       └── validation
+│   │           ├── email.ts
+│   │           ├── mfa.ts
+│   │           ├── name.ts
+│   │           ├── password.ts
+│   │           ├── profile-photo.ts
+│   │           └── username.ts
+│   └── tsconfig.json
 ├── client_lander
 │   └── .gitkeep
 ├── docs
 │   ├── DIRECTORY_STRUCTURE.txt
-│   ├── schema_brainstrom.txt
-│   └── server-ci-architecture.html
+│   ├── diagrams
+│   │   ├── DESIGN.md
+│   │   ├── html
+│   │   │   ├── app-architecture-request-flow.html
+│   │   │   ├── mongodb-collections-er.html
+│   │   │   ├── reset-password-flow.html
+│   │   │   ├── server-ci-architecture.html
+│   │   │   ├── session-lifecycle-state.html
+│   │   │   ├── session-refresh-flow.html
+│   │   │   ├── signin-flow.html
+│   │   │   └── signup-flow.html
+│   │   └── png
+│   │       ├── app-architecture-request-flow.png
+│   │       ├── mongodb-collections-er.png
+│   │       ├── reset-password-flow.png
+│   │       ├── server-ci-architecture.png
+│   │       ├── session-lifecycle-state.png
+│   │       ├── session-refresh-flow.png
+│   │       ├── signin-flow.png
+│   │       └── signup-flow.png
+│   └── schema_brainstrom.txt
 ├── scripts
+│   ├── generate_brand_assets.py
 │   └── upload_random_profile_photo.py
 ├── server
 │   ├── .air.toml
@@ -250,7 +524,13 @@
 │       │   │   ├── service.go
 │       │   │   └── service_test.go
 │       │   └── workspace
-│       │       └── constant.go
+│       │       ├── constant.go
+│       │       ├── handler.go
+│       │       ├── module.go
+│       │       ├── ratelimiter.go
+│       │       ├── repository.go
+│       │       ├── route.go
+│       │       └── service.go
 │       ├── pagination
 │       │   ├── pagination.go
 │       │   ├── pagination_fuzz_test.go
@@ -298,7 +578,8 @@
 │       │   ├── validation_bench_test.go
 │       │   ├── wholenumber.go
 │       │   ├── wholenumber_test.go
-│       │   └── workspace.go
+│       │   ├── workspace.go
+│       │   └── workspaceid.go
 │       └── workers
 │           ├── email.go
 │           ├── email_test.go
@@ -315,4 +596,4 @@
         ├── variables.tf
         └── versions.tf
 
-54 directories, 262 files
+102 directories, 495 files
